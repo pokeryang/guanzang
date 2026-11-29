@@ -13,6 +13,8 @@
     mural: { module: 'mural', entity: 'mural', view: 'view-mural' }
   };
   var current = null;
+  /* 云端增量合入后才需要补渲染的 tab（首次渲染已等待就绪，通常为空） */
+  var dirty = {};
 
   /* 导航搜索：壁画 / 寺庙 tab 共用一条输入框，各自记住关键词 */
   var SEARCH_TABS = { mural: '', temple: '' };
@@ -154,6 +156,7 @@
     if (!instant) pulseGlider();
 
     var mod = window.Tabs[meta.module];
+    if (dirty[key] && mod && mod.render) { delete dirty[key]; mod.render(); }
     if (mod && mod.enter) mod.enter();
 
     var enterLabel = $('#enterLabel');
@@ -190,12 +193,6 @@
       if (el && mod.init) mod.init(el);
     });
 
-    if (mods.sect) mods.sect.render();
-    if (mods.event) mods.event.render();
-    if (mods.figure) mods.figure.render();
-    if (mods.temple) mods.temple.render();
-    if (mods.mural) mods.mural.render();
-
     UI.$$('.nav__tab').forEach(function (btn) {
       btn.addEventListener('click', function () { setTab(btn.dataset.tab); });
     });
@@ -216,7 +213,34 @@
       });
     }
 
-    setTab('deity', true);
+    /* 首屏等后端探测/云端增量合入完成后再渲染一次，避免先用种子数据渲染、
+     * 之后云端补丁（如设主图）合入却不刷新列表；超时则先渲染再按实体补渲染。 */
+    var painted = false;
+    function renderAll() {
+      if (mods.sect) mods.sect.render();
+      if (mods.event) mods.event.render();
+      if (mods.figure) mods.figure.render();
+      if (mods.temple) mods.temple.render();
+      if (mods.mural) mods.mural.render();
+    }
+    function firstPaint() {
+      if (painted) return;
+      painted = true;
+      renderAll();
+      setTab('deity', true);
+    }
+    if (window.MuralAPI && MuralAPI.onReady) {
+      MuralAPI.onReady(function (touched) {
+        if (!painted) { firstPaint(); return; }
+        Object.keys(NAV).forEach(function (key) {
+          if (!touched || !touched[NAV[key].entity]) return;
+          var mod = window.Tabs[NAV[key].module];
+          if (key === current) { if (mod && mod.render) mod.render(); }
+          else dirty[key] = true;
+        });
+      });
+    }
+    setTimeout(firstPaint, 1200);
     window.addEventListener('resize', function () { moveGlider(true); });
 
     if (document.fonts && document.fonts.ready) {

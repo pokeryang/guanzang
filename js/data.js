@@ -71,6 +71,18 @@
   });
   var listeners = [];
 
+  /* 远端增量异步合入后，通知界面「哪些实体已变化」再按需重渲染；
+   * 否则首屏用种子数据渲染的列表会一直停留在旧值（如设主图刷新后又变回去）。 */
+  var readyDone = false;
+  var readyListeners = [];
+  function fireReady(touched) {
+    if (readyDone) return;
+    readyDone = true;
+    var map = touched || {};
+    readyListeners.slice().forEach(function (fn) { try { fn(map); } catch (e) { console.error(e); } });
+    readyListeners.length = 0;
+  }
+
   var PREFIX = { sect: 'S', temple: 'T', person: 'P', event: 'E', mural: 'M' };
 
   function nextId(entity) {
@@ -421,21 +433,28 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         backend = 'local';
         if (hadLocalPending) savePersist();
+        fireReady({});
       })
       .catch(function () {
         clearTimeout(timer);
         backend = 'supabase';
         supabaseFetch().then(function (remote) {
+          var touched = {};
           if (remote && remote.v === 1) {
+            ['adds', 'patches', 'dels'].forEach(function (k) {
+              Object.keys(remote[k] || {}).forEach(function (e) { touched[e] = 1; });
+            });
             mergeDelta(persist, remote);
             applyPersist();
             emit();
           }
           if (hadLocalPending) savePersist();
+          fireReady(touched);
         }).catch(function (err) {
           console.warn('Supabase 读取失败', err);
           /* 读不到远端时不要回写，否则会用旧视图覆盖云端 */
           showSyncWarning('云端数据读取失败，修改会先暂存本机，下次打开自动重试。', true);
+          fireReady({});
         });
       });
   }
@@ -475,6 +494,7 @@
     };
     if (document.body) warnFileMode();
     else document.addEventListener('DOMContentLoaded', warnFileMode);
+    fireReady({});
   } else {
     probeBackend();
   }
@@ -507,6 +527,13 @@
     sources: DATA.sources || [],
 
     onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
+    /* 后端探测 + 远端增量合入完成时回调一次；已就绪则异步立刻回调。
+     * 参数是本次远端带来改动的实体集合，界面据此只重渲染受影响的 tab。 */
+    onReady: function (fn) {
+      if (readyDone) { setTimeout(function () { try { fn({}); } catch (e) { console.error(e); } }, 0); return function () {}; }
+      readyListeners.push(fn);
+      return function () { readyListeners = readyListeners.filter(function (f) { return f !== fn; }); };
+    },
 
     regionName: function (id) {
       var hit = REGIONS.filter(function (r) { return r.id === id; })[0];
