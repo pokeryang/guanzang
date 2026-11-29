@@ -55,6 +55,15 @@ SECT_COVERS = {
     '宁玛派': 'assets/design/sect/S01.jpg',
     '噶举派': 'assets/design/sect/S03.jpg',
     '萨迦派': 'assets/design/sect/S02.jpg',
+    # 设计稿 21:68867 右侧 7 张卡片（paint_86:7176/7730/7982/8453/7808/8220/8979），
+    # 依据人物图像特征与教派对应落盘；如发现错位可在此调整路径。
+    '苯教': 'assets/design/sect/S05.jpg',
+    '觉囊派': 'assets/design/sect/S06.jpg',
+    '噶当派': 'assets/design/sect/S07.jpg',
+    '直贡噶举': 'assets/design/sect/S09.jpg',
+    '夏鲁派': 'assets/design/sect/S13.jpg',
+    '噶玛噶举': 'assets/design/sect/S14.jpg',
+    '帕竹噶举': 'assets/design/sect/S19.jpg',
 }
 LARGE_MAX = 720
 LARGE_Q = 72

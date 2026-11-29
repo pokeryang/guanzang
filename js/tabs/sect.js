@@ -16,6 +16,10 @@
     return hit ? hit.name : id;
   }
 
+  function hasCover(item) {
+    return !!(item && (item.thumb || (item.images && item.images[0])));
+  }
+
   function card(item, first) {
     var el = UI.el('button', 'sect-card' + (first ? ' sect-card--first' : ''));
     el.type = 'button';
@@ -31,7 +35,7 @@
         '<span class="sect-card__stats">' +
           stat(48, '创始人', refName(persons, item.founder)) +
           stat(64, '创派时间', compactYear(item.foundedYear)) +
-          stat(48, '寺庙数', item.templeCount) +
+          stat(64, '祖寺', refName(temples, item.motherTemple)) +
         '</span>' +
       '</span>';
     el.addEventListener('click', function () {
@@ -55,6 +59,8 @@
     if (!root) return;
     API.list('sect').then(function (res) {
       items = (res.items || []).filter(function (s) { return s.name !== '无'; });
+      /* 有封面的教派优先，组内保持原有顺序 */
+      items.sort(function (a, b) { return (hasCover(b) ? 1 : 0) - (hasCover(a) ? 1 : 0); });
       return Promise.all([API.list('person'), API.list('temple')]).then(function (refs) {
         persons = refs[0].items || [];
         temples = refs[1].items || [];
