@@ -61,7 +61,7 @@
         '</span>' +
         '<span class="event-row__intro">' + UI.esc(item.intro || '暂无简介') + '</span>' +
         '<span class="event-row__meta">' +
-          '<span class="event-meta"><span class="event-meta__k">时间地点：</span><span class="event-meta__v">' + UI.dash(API.regionName(item.regionId)) + '</span></span>' +
+          '<span class="event-meta"><span class="event-meta__k">事件地点：</span><span class="event-meta__v">' + UI.dash(API.regionName(item.regionId)) + '</span></span>' +
           '<span class="event-meta"><span class="event-meta__k">关联人物：</span><span class="event-meta__v">' + UI.dash(personNames(item.personIds)) + '</span></span>' +
         '</span>' +
       '</span>';
