@@ -1,0 +1,591 @@
+/* =============================================================================
+ * 观·藏密壁画 — 数据接口层
+ * -----------------------------------------------------------------------------
+ * 所有页面只通过 window.MuralAPI 取数，不直接读本地变量。
+ * 本地数据来自 js/data.generated.js（由 tools/import_data.py 从 Excel 生成）。
+ * 后端就绪后设置 window.MURAL_CONFIG = { baseURL: 'https://api.example.com' }
+ * 即可切换到真实接口；接口契约见下方 ENDPOINTS。
+ *
+ * ENDPOINTS（REST，均返回 JSON；列表返回 { items, total }）
+ *   GET    /sects                  GET    /sects/:id
+ *   POST   /sects                  PUT    /sects/:id          DELETE /sects/:id
+ *   GET    /temples                GET    /temples/:id
+ *   POST   /temples                PUT    /temples/:id        DELETE /temples/:id
+ *   GET    /persons                GET    /persons/:id
+ *   POST   /persons                PUT    /persons/:id        DELETE /persons/:id
+ *   GET    /events                 GET    /events/:id
+ *   POST   /events                 PUT    /events/:id         DELETE /events/:id
+ *   GET    /murals                 GET    /murals/:id
+ *   POST   /murals                 PUT    /murals/:id         DELETE /murals/:id
+ *   GET    /relations/person-murals?personId=&muralId=
+ *   GET    /relations/person-events?personId=&eventId=
+ *   GET    /enums                  （地区 / 身份 / 题材 / 流派）
+ *
+ * 字段命名（与 PRD 数据表一一对应，camelCase；* 为必填）：
+ *   sect   { id, name*, pinyin, founder, foundedYear, eraText, eraPrecision,
+ *            motherTemple, templeCount, buddhaCount, intro, images[], thumb,
+ *            sourceId, sources[], note }
+ *   temple { id, name*, pinyin, builtYear, eraText, eraPrecision, regionId,
+ *            lng, lat, builder, sectId, intro, images[], thumb,
+ *            sourceId, sources[], note }
+ *   person { id, name*, pinyin, identityId*, aliases, honorific, birthYear,
+ *            eraText, eraPrecision, sectId, intro, muralStyle, model3dUrl,
+ *            images[], thumb, sourceId, sources[], note }
+ *   event  { id, name*, pinyin, year*, eraText, eraPrecision, regionId,
+ *            personIds[], intro, images[], thumb, sourceId, sources[], note }
+ *   mural  { id, name*, pinyin, images[]*, thumb, subjectId, personIds[],
+ *            eventIds[], period, eraText, eraPrecision, templeId, location,
+ *            artSchoolId, imageSource, sourceId, sources[], note }
+ *   personMural { id, personId, muralId, image, sourceId, sources[], note }
+ *   personEvent { id, personId, eventId, sourceId, sources[], note }
+ *
+ * 关联一律存 id：founder / motherTemple / builder / sectId / templeId /
+ * personIds / eventIds / regionId / identityId / subjectId / artSchoolId。
+ * 展示名称由页面按 id 反查，筛选直接比较 id。
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var DATA = window.MURAL_DATA || {
+    enums: { identity: [], subject: [], artSchool: [] },
+    regions: [], sources: [],
+    entities: { sect: [], temple: [], person: [], event: [], mural: [], personMural: [], personEvent: [] },
+    meta: {}
+  };
+
+  var ENUMS = DATA.enums || { identity: [], subject: [], artSchool: [] };
+  var REGIONS = DATA.regions || [];
+
+  var CONFIG = window.MURAL_CONFIG || {};
+  var state = {
+    mode: CONFIG.baseURL ? 'http' : 'local',
+    loading: false
+  };
+
+  function clone(list) { return (list || []).map(function (row) { return Object.assign({}, row); }); }
+
+  var store = {};
+  ['sect', 'temple', 'person', 'event', 'mural', 'personMural', 'personEvent'].forEach(function (k) {
+    store[k] = clone(DATA.entities && DATA.entities[k]);
+  });
+  var listeners = [];
+
+  var PREFIX = { sect: 'S', temple: 'T', person: 'P', event: 'E', mural: 'M' };
+
+  function nextId(entity) {
+    var prefix = PREFIX[entity] || 'X';
+    var max = 0;
+    (store[entity] || []).forEach(function (row) {
+      var m = new RegExp('^' + prefix + '(\\d+)$').exec(String(row.id || ''));
+      if (m) max = Math.max(max, +m[1]);
+    });
+    var width = entity === 'sect' ? 2 : 3;
+    return prefix + String(max + 1).padStart(width, '0');
+  }
+
+  function request(path, options) {
+    var base = (window.MURAL_CONFIG && window.MURAL_CONFIG.baseURL || '').replace(/\/$/, '');
+    if (!base) return Promise.resolve(null);
+    return fetch(base + path, Object.assign({
+      headers: { 'Content-Type': 'application/json' }
+    }, options)).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status + ' ' + path);
+      return res.status === 204 ? null : res.json();
+    });
+  }
+
+  function emit() {
+    listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
+  }
+
+  /* ------------------------------ 关联同步 ------------------------------ */
+  function syncMuralPersons(mural) {
+    store.personMural = store.personMural.filter(function (r) { return r.muralId !== mural.id; });
+    (mural.personIds || []).forEach(function (pid, i) {
+      store.personMural.push({
+        id: 'PM_' + mural.id + '_' + i,
+        personId: pid,
+        muralId: mural.id,
+        image: mural.thumb || (mural.images || [])[0] || '',
+        sourceId: mural.sourceId || null,
+        sources: mural.sources || [],
+        note: ''
+      });
+    });
+  }
+
+  function syncEventPersons(event) {
+    store.personEvent = store.personEvent.filter(function (r) { return r.eventId !== event.id; });
+    (event.personIds || []).forEach(function (pid, i) {
+      store.personEvent.push({
+        id: 'PE_' + event.id + '_' + i,
+        personId: pid,
+        eventId: event.id,
+        sourceId: event.sourceId || null,
+        sources: event.sources || [],
+        note: ''
+      });
+    });
+  }
+
+  function removeRow(entity, id) {
+    store[entity] = store[entity].filter(function (r) { return r.id !== id; });
+    if (entity === 'mural') store.personMural = store.personMural.filter(function (r) { return r.muralId !== id; });
+    if (entity === 'event') store.personEvent = store.personEvent.filter(function (r) { return r.eventId !== id; });
+    if (entity === 'person') {
+      store.personMural = store.personMural.filter(function (r) { return r.personId !== id; });
+      store.personEvent = store.personEvent.filter(function (r) { return r.personId !== id; });
+    }
+  }
+
+  /* --------------------------- 修改持久化 ---------------------------
+   * 新增 / 修改 / 删除作为增量存到后端（tools/server.py 写入 data/overrides.json，
+   * 并同步 js/data.overrides.js 供启动时同步加载），所有浏览器共享；
+   * 后端不可用时退回 localStorage，只保存在本机浏览器。 */
+  var STORE_KEY = 'mural.local.v1';
+  var API_BASE = '/api';
+  var FILE_MODE = location.protocol === 'file:';
+  /* GitHub Pages 上没有 Python 后端，改用 Supabase REST 保存增量（表 overrides 单行 jsonb） */
+  var SUPABASE_URL = 'https://nxyzfdrahwmtphngssmy.supabase.co';
+  var SUPABASE_KEY = 'sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q';
+  var backend = 'local';
+  var persist = { v: 1, adds: {}, patches: {}, dels: {} };
+  var saveQueue = Promise.resolve();
+
+  /* --------------------------- 同步状态提示条 ---------------------------
+   * 成功后自动消失；失败/本地文件模式常驻，避免「改了却没进数据库」无感知。 */
+  function syncBar() {
+    var bar = document.getElementById('syncWarning');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'syncWarning';
+    bar.className = 'sync-warning';
+    bar.innerHTML = '<span class="sync-warning__text"></span>' +
+      '<a class="sync-warning__link" href="http://127.0.0.1:8777/" target="_blank" rel="noopener">打开 8777 端口版本</a>' +
+      '<button class="sync-warning__retry" type="button" hidden>重试同步</button>';
+    bar.querySelector('.sync-warning__retry').addEventListener('click', function () { savePersist(); });
+    document.body.appendChild(bar);
+    return bar;
+  }
+
+  function showSyncWarning(text, retry) {
+    var bar = syncBar();
+    bar.querySelector('.sync-warning__text').textContent = text;
+    bar.querySelector('.sync-warning__retry').hidden = !retry;
+    bar.classList.add('is-on');
+  }
+
+  function hideSyncWarning() {
+    var bar = document.getElementById('syncWarning');
+    if (bar) bar.classList.remove('is-on');
+  }
+
+  function blockedInFileMode() {
+    showSyncWarning('当前以本地文件（file://）打开，增删改不会写入数据库。', false);
+    if (window.UI && window.UI.toast) window.UI.toast('未写入数据库：请用 8777 端口地址打开本站');
+    return Promise.reject(new Error('本地文件模式不写入数据库，请改用 http://127.0.0.1:8777 打开'));
+  }
+
+  function emptyDelta() { return { v: 1, adds: {}, patches: {}, dels: {} }; }
+
+  function mergeDelta(target, extra) {
+    if (!extra || extra.v !== 1) return target;
+    Object.keys(extra.dels || {}).forEach(function (entity) {
+      var ids = extra.dels[entity] || [];
+      var list = target.dels[entity] = target.dels[entity] || [];
+      ids.forEach(function (id) {
+        if (list.indexOf(id) < 0) list.push(id);
+        if (target.patches[entity]) delete target.patches[entity][id];
+        if (target.adds[entity]) target.adds[entity] = target.adds[entity].filter(function (r) { return r.id !== id; });
+      });
+    });
+    Object.keys(extra.adds || {}).forEach(function (entity) {
+      var list = target.adds[entity] = target.adds[entity] || [];
+      (extra.adds[entity] || []).forEach(function (row) {
+        if (!row || !row.id) return;
+        var i = list.findIndex(function (r) { return r.id === row.id; });
+        if (i < 0) list.push(Object.assign({}, row));
+        else list[i] = Object.assign({}, row);
+      });
+    });
+    Object.keys(extra.patches || {}).forEach(function (entity) {
+      var byId = target.patches[entity] = target.patches[entity] || {};
+      var src = extra.patches[entity] || {};
+      Object.keys(src).forEach(function (id) {
+        byId[id] = Object.assign({}, byId[id], src[id]);
+      });
+    });
+    return target;
+  }
+
+  var hadLocalPending = false;
+
+  function loadPersist() {
+    if (window.MURAL_OVERRIDES && window.MURAL_OVERRIDES.v === 1) {
+      persist = mergeDelta(emptyDelta(), window.MURAL_OVERRIDES);
+    }
+    /* 后端曾不可用时暂存在本机浏览器，启动时叠加在上层避免改动丢失 */
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      if (raw) { mergeDelta(persist, JSON.parse(raw)); hadLocalPending = true; }
+    } catch (e) { /* 隐私模式或数据损坏时忽略 */ }
+  }
+
+  function savePersist() {
+    persist.v = 1;
+    var body = JSON.stringify(persist);
+    if (FILE_MODE) {
+      showSyncWarning('当前以本地文件（file://）打开，修改不会同步到数据库。', false);
+      try { window.localStorage.setItem(STORE_KEY, body); } catch (e) {}
+      return Promise.resolve(false);
+    }
+    saveQueue = saveQueue.then(function () {
+      return backend === 'supabase' ? supabaseSave() : localSave(body);
+    });
+    return saveQueue;
+  }
+
+  function localSave(body) {
+    body = body || JSON.stringify(persist);
+    return fetch(API_BASE + '/overrides', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: body
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      try { window.localStorage.removeItem(STORE_KEY); } catch (e) {}
+      hideSyncWarning();
+      return true;
+    }).catch(function (err) {
+      console.warn('后端保存失败，改存本机浏览器', err);
+      showSyncWarning('本次修改尚未同步到数据库（已暂存本机浏览器）。', true);
+      try { window.localStorage.setItem(STORE_KEY, body); } catch (e) {
+        if (window.UI && window.UI.toast) window.UI.toast('保存失败：浏览器存储空间不足');
+      }
+      return false;
+    });
+  }
+
+  function supabaseHeaders(extra) {
+    return Object.assign({
+      apikey: SUPABASE_KEY,
+      Authorization: 'Bearer ' + SUPABASE_KEY,
+      'Content-Type': 'application/json'
+    }, extra || {});
+  }
+
+  function supabaseFetch() {
+    return fetch(SUPABASE_URL + '/rest/v1/overrides?select=payload&id=eq.1', {
+      headers: supabaseHeaders()
+    }).then(function (res) {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    }).then(function (rows) {
+      return rows && rows[0] ? rows[0].payload : null;
+    });
+  }
+
+  function supabaseSave() {
+    return fetch(SUPABASE_URL + '/rest/v1/overrides', {
+      method: 'POST',
+      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+      body: JSON.stringify([{ id: 1, payload: persist, updated_at: new Date().toISOString() }])
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function (t) { throw new Error(t || ('HTTP ' + res.status)); });
+      }
+      try { window.localStorage.removeItem(STORE_KEY); } catch (e) {}
+      hideSyncWarning();
+      return true;
+    }).catch(function (err) {
+      console.warn('Supabase 保存失败，改存本机浏览器', err);
+      showSyncWarning('本次修改尚未同步到云端（已暂存本机浏览器）。', true);
+      try { window.localStorage.setItem(STORE_KEY, JSON.stringify(persist)); } catch (e) {}
+      return false;
+    });
+  }
+
+  /* 本地后端可用就用它；GitHub Pages 等纯静态环境自动切到 Supabase */
+  function probeBackend() {
+    if (FILE_MODE) return;
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 1200);
+    fetch(API_BASE + '/overrides', { method: 'GET', signal: ctrl ? ctrl.signal : undefined })
+      .then(function (res) {
+        clearTimeout(timer);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        backend = 'local';
+      })
+      .catch(function () {
+        clearTimeout(timer);
+        backend = 'supabase';
+        supabaseFetch().then(function (remote) {
+          if (remote && remote.v === 1) {
+            mergeDelta(persist, remote);
+            applyPersist();
+            emit();
+          }
+          if (hadLocalPending) savePersist();
+        }).catch(function (err) {
+          console.warn('Supabase 读取失败', err);
+          showSyncWarning('云端数据表未就绪，修改只会暂存本机浏览器。', true);
+          if (hadLocalPending) savePersist();
+        });
+      });
+  }
+
+  function applyPersist() {
+    Object.keys(persist.dels).forEach(function (entity) {
+      (persist.dels[entity] || []).forEach(function (id) { removeRow(entity, id); });
+    });
+    Object.keys(persist.adds).forEach(function (entity) {
+      (persist.adds[entity] || []).forEach(function (row) {
+        if (!row || !row.id) return;
+        if (store[entity].some(function (r) { return r.id === row.id; })) return;
+        store[entity].push(Object.assign({}, row));
+        if (entity === 'mural') syncMuralPersons(row);
+        if (entity === 'event') syncEventPersons(row);
+      });
+    });
+    Object.keys(persist.patches).forEach(function (entity) {
+      var byId = persist.patches[entity] || {};
+      Object.keys(byId).forEach(function (id) {
+        var idx = store[entity].findIndex(function (r) { return r.id === id; });
+        if (idx < 0) return;
+        store[entity][idx] = Object.assign({}, store[entity][idx], byId[id], { id: id });
+        if (entity === 'mural') syncMuralPersons(store[entity][idx]);
+        if (entity === 'event') syncEventPersons(store[entity][idx]);
+      });
+    });
+  }
+
+  loadPersist();
+  applyPersist();
+  /* 上次失败留下的本机增量：启动后自动补推一次，成功后清掉本机副本 */
+  if (hadLocalPending && !FILE_MODE) savePersist();
+
+  if (FILE_MODE) {
+    var warnFileMode = function () {
+      showSyncWarning('当前以本地文件（file://）打开，增删改不会写入数据库。', false);
+    };
+    if (document.body) warnFileMode();
+    else document.addEventListener('DOMContentLoaded', warnFileMode);
+  } else {
+    probeBackend();
+  }
+
+  /* ------------------------------- API ------------------------------- */
+
+  function localList(entity, filter) {
+    var rows = store[entity] || [];
+    if (filter) {
+      rows = rows.filter(function (row) {
+        return Object.keys(filter).every(function (k) {
+          if (filter[k] === undefined || filter[k] === null || filter[k] === '') return true;
+          var val = row[k];
+          if (Array.isArray(val)) return val.indexOf(filter[k]) >= 0;
+          return String(val) === String(filter[k]);
+        });
+      });
+    }
+    return { items: rows.slice(), total: rows.length };
+  }
+
+  var API = {
+    config: CONFIG,
+    mode: state.mode,
+    isDemo: false,
+    ready: true,
+    meta: DATA.meta || {},
+    enums: ENUMS,
+    regions: REGIONS,
+    sources: DATA.sources || [],
+
+    onChange: function (fn) { listeners.push(fn); return function () { listeners = listeners.filter(function (f) { return f !== fn; }); }; },
+
+    regionName: function (id) {
+      var hit = REGIONS.filter(function (r) { return r.id === id; })[0];
+      return hit ? hit.name : '';
+    },
+    regionPath: function (id) {
+      var out = [], cur = REGIONS.filter(function (r) { return r.id === id; })[0];
+      var guard = 0;
+      while (cur && guard++ < 6) { out.unshift(cur.name); cur = REGIONS.filter(function (r) { return r.id === cur.parentId; })[0]; }
+      return out.join(' · ');
+    },
+    enumLabel: function (type, id) {
+      var hit = (ENUMS[type] || []).filter(function (e) { return e.id === id; })[0];
+      return hit ? hit.label : '';
+    },
+    enumId: function (type, label) {
+      var hit = (ENUMS[type] || []).filter(function (e) { return e.label === label; })[0];
+      return hit ? hit.id : null;
+    },
+    artSchoolIntro: function (id) {
+      var hit = (ENUMS.artSchool || []).filter(function (e) { return e.id === id; })[0];
+      return hit ? (hit.intro || '') : '';
+    },
+
+    list: function (entity, filter) {
+      if (state.mode === 'http') {
+        var qs = filter ? '?' + new URLSearchParams(filter).toString() : '';
+        return request('/' + entity + qs, { method: 'GET' });
+      }
+      return Promise.resolve(localList(entity, filter));
+    },
+    get: function (entity, id) {
+      if (state.mode === 'http') return request('/' + entity + '/' + id, { method: 'GET' });
+      var hit = (store[entity] || []).filter(function (row) { return row.id === id; })[0];
+      return Promise.resolve(hit || null);
+    },
+    create: function (entity, payload) {
+      if (FILE_MODE) return blockedInFileMode();
+      if (state.mode === 'http') return request('/' + entity, { method: 'POST', body: JSON.stringify(payload) });
+      var row = Object.assign({}, payload, { id: nextId(entity) });
+      if (!row.thumb) row.thumb = (row.images || [])[0] || '';
+      store[entity].unshift(row);
+      if (entity === 'mural') syncMuralPersons(row);
+      if (entity === 'event') syncEventPersons(row);
+      (persist.adds[entity] = persist.adds[entity] || []).push(row);
+      savePersist();
+      emit();
+      return Promise.resolve(row);
+    },
+    update: function (entity, id, payload) {
+      if (FILE_MODE) return blockedInFileMode();
+      if (state.mode === 'http') return request('/' + entity + '/' + id, { method: 'PUT', body: JSON.stringify(payload) });
+      var idx = store[entity].findIndex(function (r) { return r.id === id; });
+      if (idx < 0) return Promise.resolve(null);
+      store[entity][idx] = Object.assign({}, store[entity][idx], payload, { id: id });
+      var row = store[entity][idx];
+      if (!row.thumb) row.thumb = (row.images || [])[0] || '';
+      if (entity === 'mural') syncMuralPersons(row);
+      if (entity === 'event') syncEventPersons(row);
+      var byId = persist.patches[entity] = persist.patches[entity] || {};
+      byId[id] = Object.assign({}, byId[id], payload, { id: id });
+      savePersist();
+      emit();
+      return Promise.resolve(row);
+    },
+    remove: function (entity, id) {
+      if (FILE_MODE) return blockedInFileMode();
+      if (state.mode === 'http') return request('/' + entity + '/' + id, { method: 'DELETE' });
+      removeRow(entity, id);
+      if (persist.patches[entity]) delete persist.patches[entity][id];
+      if (persist.adds[entity]) persist.adds[entity] = persist.adds[entity].filter(function (r) { return r.id !== id; });
+      (persist.dels[entity] = persist.dels[entity] || []).push(id);
+      savePersist();
+      emit();
+      return Promise.resolve(true);
+    },
+
+    /* 反查关联 */
+    templesOfSect: function (sectId) { return API.list('temple', { sectId: sectId }); },
+    muralsOfTemple: function (templeId) { return API.list('mural', { templeId: templeId }); },
+    muralsOfPerson: function (personId) {
+      if (state.mode === 'http') return request('/relations/person-murals?personId=' + encodeURIComponent(personId), { method: 'GET' }).then(function (rel) {
+        var ids = (rel.items || rel || []).map(function (r) { return r.muralId; });
+        return API.list('mural').then(function (all) {
+          return { items: all.items.filter(function (m) { return ids.indexOf(m.id) >= 0; }), total: ids.length, derived: true };
+        });
+      });
+      var ids = store.personMural.filter(function (r) { return r.personId === personId; }).map(function (r) { return r.muralId; });
+      return Promise.resolve({
+        items: store.mural.filter(function (m) { return ids.indexOf(m.id) >= 0; }),
+        total: ids.length,
+        derived: true
+      });
+    },
+    /* 仅返回壁画表「绘制事件」直连该事件的壁画，不做人物反推 */
+    muralsOfEvent: function (eventId) {
+      if (state.mode === 'http') {
+        return API.list('mural').then(function (all) {
+          var items = all.items.filter(function (m) { return (m.eventIds || []).indexOf(eventId) >= 0; });
+          return { items: items, total: items.length };
+        });
+      }
+      var items = store.mural.filter(function (m) { return (m.eventIds || []).indexOf(eventId) >= 0; });
+      return Promise.resolve({ items: items, total: items.length });
+    },
+    /* 展示兜底：实体自身未录入图片时，取关联壁画首图（不改写实体 images/thumb） */
+    fallbackThumbs: function (entity) {
+      var out = {};
+      function put(ownerId, mural) {
+        if (!ownerId || !mural || out[ownerId]) return;
+        var thumb = mural.thumb || (mural.images || [])[0] || '';
+        if (!thumb) return;
+        out[ownerId] = {
+          thumb: thumb,
+          images: (mural.images || []).filter(Boolean).length ? mural.images.filter(Boolean) : [thumb],
+          muralId: mural.id
+        };
+      }
+      if (state.mode === 'http') {
+        if (entity === 'person') {
+          return Promise.all([
+            request('/relations/person-murals', { method: 'GET' }),
+            API.list('mural')
+          ]).then(function (res) {
+            var rel = (res[0] && (res[0].items || res[0])) || [];
+            var byId = {};
+            (res[1].items || []).forEach(function (m) { byId[m.id] = m; });
+            rel.forEach(function (r) { put(r.personId, byId[r.muralId]); });
+            return out;
+          });
+        }
+        return API.list('mural').then(function (all) {
+          (all.items || []).forEach(function (m) {
+            if (entity === 'event') (m.eventIds || []).forEach(function (id) { put(id, m); });
+            else put(m.templeId, m);
+          });
+          return out;
+        });
+      }
+      if (entity === 'person') {
+        var muralById = {};
+        store.mural.forEach(function (m) { muralById[m.id] = m; });
+        store.personMural.forEach(function (r) { put(r.personId, muralById[r.muralId]); });
+      } else if (entity === 'temple') {
+        store.mural.forEach(function (m) { put(m.templeId, m); });
+      } else if (entity === 'event') {
+        store.mural.forEach(function (m) {
+          (m.eventIds || []).forEach(function (id) { put(id, m); });
+        });
+      }
+      return Promise.resolve(out);
+    },
+    eventsOfPerson: function (personId) {
+      if (state.mode === 'http') return request('/relations/person-events?personId=' + encodeURIComponent(personId), { method: 'GET' });
+      var ids = store.personEvent.filter(function (r) { return r.personId === personId; }).map(function (r) { return r.eventId; });
+      var events = store.event.filter(function (e) { return ids.indexOf(e.id) >= 0; });
+      return Promise.resolve({ items: events, total: events.length });
+    },
+    /* 筛选下拉：只返回实际有数据的枚举/实体，避免出现必然空结果的选项 */
+    usedEnum: function (type, key) {
+      var seen = {};
+      store.mural.forEach(function (m) { if (m[key]) seen[m[key]] = 1; });
+      return (ENUMS[type] || []).filter(function (e) { return seen[e.id]; });
+    },
+    usedPersons: function () {
+      var seen = {};
+      store.personMural.forEach(function (r) { if (r.personId) seen[r.personId] = 1; });
+      return store.person.filter(function (p) { return seen[p.id]; });
+    },
+    usedTemples: function () {
+      var seen = {};
+      store.mural.forEach(function (m) { if (m.templeId) seen[m.templeId] = 1; });
+      return store.temple.filter(function (t) { return seen[t.id]; });
+    },
+
+    stats: function () {
+      return {
+        sects: store.sect.length, temples: store.temple.length, persons: store.person.length,
+        events: store.event.length, murals: store.mural.length,
+        displayedSects: store.sect.filter(function (s) { return s.name !== '无'; }).length
+      };
+    }
+  };
+
+  window.MuralAPI = API;
+})();

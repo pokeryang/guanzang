@@ -1,0 +1,52 @@
+{
+  "counts": {
+    "sect": 19,
+    "temple": 170,
+    "person": 296,
+    "event": 125,
+    "mural": 1456,
+    "personMural": 941,
+    "personEvent": 170
+  },
+  "enums": {
+    "identity": 16,
+    "subject": 13,
+    "artSchool": 20,
+    "condition": 4
+  },
+  "regions": 97,
+  "sources": 195,
+  "gaps": {
+    "personsWithoutImage": 296,
+    "templesWithoutImage": 170,
+    "sectsWithoutImage": 15,
+    "eventsWithoutImage": 97,
+    "muralsWithoutTemple": 25,
+    "muralsWithoutCondition": 1388,
+    "eventsWithoutYear": 9,
+    "personsWithoutSect": 172,
+    "personsWithout3d": 296
+  },
+  "derived": {
+    "eventPersons": "人物-事件关联表 ∪ 事件表「关联人物」列",
+    "muralPersons": "人物-壁画关联表反查",
+    "muralEvents": "壁画表「绘制事件」列直接解析",
+    "eventCover": "壁画表「绘制事件」直连壁画（无直连则为空）",
+    "personImage": "人物表无图片列，未录入时展示占位图",
+    "sectImage": "教派表无图片列，未录入时展示占位图",
+    "templeImage": "寺庙表无图片列，未录入时展示占位图"
+  },
+  "warnings": [],
+  "missingFiles": [],
+  "images": {
+    "total": 1456,
+    "done": 1456,
+    "cached": 1456,
+    "thumbMB": 35.0,
+    "detailMB": 174.4,
+    "largeMB": 161.7,
+    "failures": []
+  },
+  "placeholderBytes": 23152,
+  "dataBytes": 2090919
+}

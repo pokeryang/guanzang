@@ -1,0 +1,1180 @@
+/* =============================================================================
+ * 观·藏密壁画 — UI 基础库
+ * 详情浮层（图片从卡片位置 morph 到左侧）、录入/编辑弹窗、删除确认、空状态
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var $ = function (sel, root) { return (root || document).querySelector(sel); };
+  var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
+
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+  function esc(str) {
+    return String(str == null ? '' : str)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function icon(id, cls) {
+    return '<svg class="ico ' + (cls || '') + '" aria-hidden="true"><use href="#' + id + '"></use></svg>';
+  }
+  function dash(v) { return (v === 0 || v) && String(v).trim() !== '' ? esc(v) : '—'; }
+  function year(v) { return (v === 0 || v) ? esc(v) + ' 年' : '—'; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function raf(fn) { return requestAnimationFrame(function () { requestAnimationFrame(fn); }); }
+
+  /* ------------------------- 缩略图完整名称提示 ------------------------- */
+  var thumbTip = null;
+  function hideThumbTip() {
+    if (thumbTip) thumbTip.classList.remove('is-show');
+  }
+  function showThumbTip(anchor, text) {
+    if (!text) return;
+    if (!thumbTip) {
+      thumbTip = el('div', 'd-tip');
+      document.body.appendChild(thumbTip);
+    }
+    thumbTip.textContent = text;
+    thumbTip.classList.add('is-show');
+    var r = anchor.getBoundingClientRect();
+    var tw = thumbTip.offsetWidth;
+    var th = thumbTip.offsetHeight;
+    var x = Math.min(Math.max(12, r.left + r.width / 2 - tw / 2), window.innerWidth - tw - 12);
+    var y = r.top - th - 10;
+    if (y < 12) y = r.bottom + 10;
+    thumbTip.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+  }
+
+  /* ------------------------------- toast ------------------------------- */
+  var toastTimer = null;
+  function toast(msg, ms) {
+    var t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('is-show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.classList.remove('is-show'); }, ms || 2400);
+  }
+
+  /* ----------------------------- empty state ---------------------------- */
+  function emptyState(host, opts) {
+    var node = el('div', 'state');
+    node.innerHTML =
+      '<h3 class="state__title">' + esc(opts.title || '暂无数据') + '</h3>' +
+      (opts.text ? '<p class="state__text">' + esc(opts.text) + '</p>' : '') +
+      (opts.hint ? '<p class="state__hint">' + esc(opts.hint) + '</p>' : '');
+    if (opts.actionLabel) {
+      var lead = opts.actionIcon === false ? '' : icon('i-add', 'ico--16');
+      var btn = el('button', 'btn-glass', lead + '<span>' + esc(opts.actionLabel) + '</span>');
+      btn.type = 'button';
+      btn.addEventListener('click', opts.onAction);
+      node.appendChild(btn);
+    }
+    host.appendChild(node);
+    return node;
+  }
+
+  /* ---------------------------- image helpers --------------------------- */
+  var PLACEHOLDER = 'assets/design/placeholder.jpg';
+
+  function firstImage(item) {
+    return (item && item.images && item.images[0]) || (item && item.image) || '';
+  }
+  /* 卡片用缩略图；无图时依次退回调用方给的兜底图、统一占位图 */
+  function cardImage(item, fallback) {
+    return (item && (item.thumb || firstImage(item))) || fallback || PLACEHOLDER;
+  }
+  function detailImages(item) {
+    var list = (item && item.images) || [];
+    return list.filter(Boolean);
+  }
+  function hasRealImage(item) {
+    var src = firstImage(item);
+    return !!src && src.indexOf('placeholder') < 0;
+  }
+
+  /* ========================== 可搜索下拉（统一） ==========================
+   * 320×344 · 搜索框 40 · 选项行 40 · 圆角 12 · #1A1A1A + 1px #333
+   * ====================================================================== */
+
+  var curPop = null;
+  var curAnchor = null;
+  var curOpts = null;
+
+  function closeDropdown() {
+    if (!curPop) return;
+    var pop = curPop;
+    var opts = curOpts;
+    curPop = null;
+    curAnchor = null;
+    curOpts = null;
+    pop.classList.remove('is-open');
+    setTimeout(function () {
+      if (pop.parentNode) pop.parentNode.removeChild(pop);
+    }, 180);
+    if (opts && opts.onClose) opts.onClose();
+  }
+
+  function norm(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, '');
+  }
+
+  function openDropdown(opts) {
+    var anchor = opts.anchor;
+    if (!anchor) return;
+    if (curPop && curAnchor === anchor) { closeDropdown(); return; }
+    closeDropdown();
+
+    var options = opts.options || [];
+    var value = opts.value == null ? '' : String(opts.value);
+    var pop = el('div', 'sel-pop');
+    pop.style.width = (opts.width || 320) + 'px';
+    pop.innerHTML =
+      '<div class="sel-pop__search"><input class="sel-pop__input" type="text" placeholder="' +
+        esc(opts.placeholder || '请输入') + '" autocomplete="off" spellcheck="false">' +
+        (opts.total == null ? '' : '<span class="sel-pop__total">共 ' + esc(opts.total) + ' 项</span>') +
+      '</div>' +
+      '<div class="sel-pop__list" role="listbox"></div>';
+    document.body.appendChild(pop);
+    curPop = pop;
+    curAnchor = anchor;
+    curOpts = opts;
+
+    var input = pop.querySelector('.sel-pop__input');
+    var list = pop.querySelector('.sel-pop__list');
+    var filtered = options.slice();
+    var active = -1;
+
+    function paint() {
+      list.innerHTML = filtered.length ? filtered.map(function (o, i) {
+        var cls = 'sel-pop__opt' + (String(o.id) === value ? ' is-active' : '') + (i === active ? ' is-cursor' : '');
+        var count = o.count == null ? '' : '<span class="sel-pop__count">' + esc(o.count) + '</span>';
+        return '<button type="button" class="' + cls + '" data-i="' + i + '" role="option">' +
+          '<span class="sel-pop__label">' + esc(o.label) + '</span>' + count + '</button>';
+      }).join('') : '<div class="sel-pop__empty">无匹配结果</div>';
+    }
+
+    function choose(o) {
+      if (!o) return;
+      value = String(o.id);
+      if (opts.onChange) opts.onChange(o.id, o);
+      closeDropdown();
+    }
+
+    function filter() {
+      var q = norm(input.value);
+      filtered = !q ? options.slice() : options.filter(function (o) {
+        return norm(o.label).indexOf(q) >= 0 || norm(o.group).indexOf(q) >= 0;
+      });
+      active = filtered.length ? 0 : -1;
+      paint();
+      var first = list.querySelector('.sel-pop__opt');
+      if (first) first.scrollIntoView({ block: 'nearest' });
+    }
+
+    filter();
+
+    input.addEventListener('input', filter);
+    input.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); e.preventDefault(); closeDropdown(); return; }
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        if (!filtered.length) return;
+        active = active < 0 ? 0 : (active + (e.key === 'ArrowDown' ? 1 : -1) + filtered.length) % filtered.length;
+        paint();
+        var cur = list.querySelector('.is-cursor');
+        if (cur) cur.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        choose(filtered[active < 0 ? 0 : active]);
+      }
+    });
+
+    list.addEventListener('click', function (e) {
+      var btn = e.target.closest('.sel-pop__opt');
+      if (btn) choose(filtered[+btn.dataset.i]);
+    });
+    list.addEventListener('mousemove', function (e) {
+      var btn = e.target.closest('.sel-pop__opt');
+      if (!btn) return;
+      var i = +btn.dataset.i;
+      if (i === active) return;
+      active = i;
+      $$('.sel-pop__opt', list).forEach(function (n, idx) { n.classList.toggle('is-cursor', idx === i); });
+    });
+
+    var r = anchor.getBoundingClientRect();
+    var w = pop.offsetWidth;
+    var h = pop.offsetHeight;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var left = clamp(r.left, 12, Math.max(12, vw - w - 12));
+    var top = r.bottom + 8;
+    if (top + h > vh - 12) top = Math.max(12, r.top - h - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+    var room = vh - top - 16;
+    if (room < h) {
+      var sh = pop.querySelector('.sel-pop__search').offsetHeight;
+      list.style.maxHeight = Math.max(120, room - sh - 24) + 'px';
+    }
+
+    raf(function () { pop.classList.add('is-open'); });
+    setTimeout(function () { input.focus({ preventScroll: true }); }, 0);
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    if (!curPop) return;
+    if (curPop.contains(e.target)) return;
+    if (curAnchor && curAnchor.contains(e.target)) return;
+    closeDropdown();
+  }, true);
+
+  document.addEventListener('scroll', function (e) {
+    if (!curPop) return;
+    if (curPop.contains(e.target)) return;
+    closeDropdown();
+  }, true);
+
+  window.addEventListener('resize', function () {
+    closeDropdown();
+    if (detail.open) {
+      markKvRows($('#detailScroll'));
+      fitHero();
+    }
+  });
+
+  /* ============================== DETAIL =============================== */
+
+  var detail = {
+    open: false,
+    source: null,
+    images: [],
+    index: 0,
+    pager: true,
+    labels: null,
+    mediaLabel: '',
+    data: null,
+    onClose: null
+  };
+
+  function mediaSrc() {
+    /* 详情按原比例完整展示，直接用原比例大图（方裁细节图仅供卡片缩略） */
+    return detail.images[detail.index] || '';
+  }
+
+  /* 容器按原图比例铺开：常规图保持 360 宽，宽幅长图放宽到媒体区可用宽；
+     竖向超长图保持 360 宽并让容器变长，媒体区可滚动查看全貌 */
+  function fitHero() {
+    var img = $('#detailHero');
+    var media = $('#detailMedia');
+    if (!img || !media) return;
+    var nw = img.naturalWidth;
+    var nh = img.naturalHeight;
+    if (!nw || !nh) return;
+    var clip = media.querySelector('.detail__hero-clip');
+    if (!clip) return;
+    var ratio = nw / nh;
+    var availW = Math.max(120, media.clientWidth - 96);
+    var cs = getComputedStyle(media);
+    var padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    var bar = $('#detailMediaBar');
+    var barH = (bar && cs.display !== 'none') ? bar.offsetHeight + 24 : 0;
+    var availH = Math.max(160, media.clientHeight - padV - barH - 48);
+    var w = ratio >= 2
+      ? Math.min(availW, Math.max(360, availH * ratio))
+      : Math.min(360, availW);
+    clip.style.width = Math.round(w) + 'px';
+    clip.style.setProperty('--hero-ratio', ratio.toFixed(5));
+    clip.style.aspectRatio = ratio.toFixed(5);
+  }
+
+  function paintHero() {
+    var src = mediaSrc();
+    var img = $('#detailHero');
+    var empty = $('#detailHeroEmpty');
+    var clip = $('#detailMedia .detail__hero-clip');
+    /* 图片名跟随当前页：人物/事件的多图按各自对应的壁画名展示 */
+    var label = (detail.labels && detail.labels[detail.index]) || detail.mediaLabel || '';
+    $('#detailMediaTitle').textContent = label;
+    if (src) {
+      img.src = src;
+      img.style.visibility = 'visible';
+      empty.style.display = 'none';
+      if (img.complete && img.naturalWidth) fitHero();
+      else img.onload = function () { img.onload = null; fitHero(); };
+    } else {
+      img.removeAttribute('src');
+      img.style.visibility = 'hidden';
+      empty.style.display = 'flex';
+      if (clip) { clip.style.width = ''; clip.style.aspectRatio = ''; clip.style.removeProperty('--hero-ratio'); }
+    }
+    $('#pagerCur').textContent = detail.images.length ? detail.index + 1 : 0;
+    $('#pagerTotal').textContent = detail.images.length || 0;
+    $('#detailPager').style.visibility = (detail.pager === false || !detail.images.length) ? 'hidden' : 'visible';
+  }
+
+  function swapHero(dir) {
+    var img = $('#detailHero');
+    if (!img.getAttribute('src')) return;
+    img.classList.add(dir > 0 ? 'swap-out-left' : 'swap-out-right');
+    setTimeout(function () {
+      detail.index = (detail.index + dir + detail.images.length) % detail.images.length;
+      paintHero();
+      img.classList.remove('swap-out-left', 'swap-out-right');
+      img.classList.add(dir > 0 ? 'swap-in-right' : 'swap-in-left');
+      setTimeout(function () { img.classList.remove('swap-in-right', 'swap-in-left'); }, 380);
+    }, 180);
+  }
+
+  var MORPH_EASE = 'cubic-bezier(.22,.61,.36,1)';
+
+  function imgSrcOf(node) {
+    if (!node) return '';
+    if (node.tagName === 'IMG') return node.currentSrc || node.src || '';
+    var bg = getComputedStyle(node).backgroundImage;
+    var m = bg && bg.match(/url\(["']?(.*?)["']?\)/);
+    return m ? m[1] : '';
+  }
+
+  function radiusOf(node, fallback) {
+    var r = parseFloat(getComputedStyle(node).borderTopLeftRadius);
+    return isFinite(r) && r > 0 ? r : fallback;
+  }
+
+  /* 卡片 → 详情：幽灵图尺寸取详情最终矩形，反向 scale 回卡片，落点与 hero 完全重合 */
+  function morphFrom(sourceEl, targetEl, duration) {
+    var clip = targetEl;
+    var hero = $('#detailHero');
+    if (!sourceEl || !clip || !sourceEl.isConnected) return null;
+    var from = sourceEl.getBoundingClientRect();
+    /* 冻结 clip 入场过渡，量取最终几何，避免终点偏移 */
+    clip.style.transition = 'none';
+    clip.style.transform = 'none';
+    clip.style.opacity = '1';
+    var to = clip.getBoundingClientRect();
+    var radiusTo = radiusOf(clip, 24);
+    var radiusFrom = radiusOf(sourceEl, 16);
+    var src = imgSrcOf(sourceEl);
+    /* 占位图不做 morph：卡片没有真实壁画时直接从空态淡入 */
+    if (!from.width || !to.width || !src || src.indexOf('placeholder') >= 0) {
+      clip.style.transition = '';
+      clip.style.transform = '';
+      clip.style.opacity = '';
+      return null;
+    }
+    var ghost = el('img', 'morph-ghost');
+    ghost.src = src;
+    ghost.style.left = to.left + 'px';
+    ghost.style.top = to.top + 'px';
+    ghost.style.width = to.width + 'px';
+    ghost.style.height = to.height + 'px';
+    ghost.style.transformOrigin = '0 0';
+    document.body.appendChild(ghost);
+    if (hero) hero.style.opacity = '0';
+    var sx = from.width / to.width, sy = from.height / to.height;
+    var dx = from.left - to.left, dy = from.top - to.top;
+    document.body.classList.add('detail-morphing');
+    var anim = ghost.animate([
+      { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')', borderRadius: (radiusFrom / sx) + 'px' },
+      { transform: 'translate3d(0,0,0) scale(1,1)', borderRadius: radiusTo + 'px' }
+    ], { duration: duration || 880, easing: MORPH_EASE, fill: 'both' });
+    anim.onfinish = function () {
+      if (hero) hero.style.opacity = '1';
+      ghost.remove();
+      clip.style.transition = '';
+      clip.style.transform = '';
+      clip.style.opacity = '';
+      document.body.classList.remove('detail-morphing');
+    };
+    return anim;
+  }
+
+  /* 详情 → 卡片：只做整体缩回，图片与卡片同源时裁切一致，落点无跳帧 */
+  function morphBack(sourceEl, duration) {
+    var hero = $('#detailHero');
+    var clip = $('#detailMedia .detail__hero-clip');
+    if (!sourceEl || !hero || !clip || !hero.getAttribute('src') || !sourceEl.isConnected) return null;
+    var heroSrc = hero.currentSrc || hero.src;
+    if (heroSrc !== imgSrcOf(sourceEl)) return null;
+    var from = clip.getBoundingClientRect();
+    var to = sourceEl.getBoundingClientRect();
+    if (!from.width || !to.width) return null;
+    var radiusFrom = radiusOf(clip, 24);
+    var radiusTo = radiusOf(sourceEl, 16);
+    var ghost = el('img', 'morph-ghost');
+    ghost.src = heroSrc;
+    ghost.style.left = from.left + 'px';
+    ghost.style.top = from.top + 'px';
+    ghost.style.width = from.width + 'px';
+    ghost.style.height = from.height + 'px';
+    ghost.style.transformOrigin = '0 0';
+    document.body.appendChild(ghost);
+    hero.style.opacity = '0';
+    var sx = to.width / from.width, sy = to.height / from.height;
+    var dx = to.left - from.left, dy = to.top - from.top;
+    document.body.classList.add('detail-morphing');
+    var anim = ghost.animate([
+      { transform: 'translate3d(0,0,0) scale(1,1)', borderRadius: radiusFrom + 'px' },
+      { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')', borderRadius: (radiusTo / sx) + 'px' }
+    ], { duration: duration || 680, easing: MORPH_EASE, fill: 'both' });
+    anim.onfinish = function () {
+      ghost.remove();
+      document.body.classList.remove('detail-morphing');
+    };
+    return anim;
+  }
+
+  function blockHTML(b) {
+    if (b.type === 'text') {
+      return '<div class="d-block"><div class="d-label">' + esc(b.label) + '</div><p class="d-text">' + (b.html || esc(b.value || '—')) + '</p></div>';
+    }
+    if (b.type === 'gallery') {
+      var items = (b.items || []).filter(function (it) { return it && (it.name || it.img); });
+      if (!items.length) return '';
+      var html = '<div class="d-block"><div class="d-label">' + esc(b.label) + '</div>';
+      html += '<div class="d-gallery">' + items.map(function (it) {
+        return '<div class="d-gallery__cell' + (it.isMain ? ' is-main' : '') + '">' +
+          '<button class="d-thumb" type="button" data-id="' + esc(it.id) + '">' +
+            '<span class="d-thumb__img" style="background-image:url(' + esc(it.img || PLACEHOLDER) + ')"></span>' +
+            '<span class="d-thumb__name">' + esc(it.name) + '</span>' +
+            (it.meta ? '<span class="d-thumb__meta">' + esc(it.meta) + '</span>' : '') +
+          '</button>' +
+          (it.onSetMain
+            ? '<button class="d-thumb__main" type="button" data-set-main="' + esc(it.id) + '"' + (it.isMain ? ' disabled' : '') + '>' +
+                (it.isMain ? '当前主图' : '设为主图') + '</button>'
+            : '') +
+          '</div>';
+      }).join('') + '</div></div>';
+      return html;
+    }
+    if (b.type === 'kvrow') {
+      var cells = (b.items || []);
+      return '<div class="d-block"><div class="d-kvrow">' + cells.map(function (c) {
+        var w = c.w || 48;
+        var val = (c.links && c.links.length)
+          ? c.links.map(function (l) {
+              return '<button class="d-kvrow__link" type="button" data-link-entity="' + esc(l.entity) + '" data-link-id="' + esc(l.id) + '">' + esc(l.text) + '</button>';
+            }).join('<span class="d-kvrow__sep">、</span>')
+          : dash(c.value);
+        return '<div class="d-kvrow__cell" style="min-width:' + w + 'px">' +
+          '<span class="d-kvrow__k">' + esc(c.label) + '</span>' +
+          '<span class="d-kvrow__v">' + val + '</span></div>';
+      }).join('') + '</div></div>';
+    }
+    if (b.type === 'tags') {
+      var tags = (b.items || []).filter(Boolean);
+      return '<div class="d-block"><div class="d-label">' + esc(b.label) + '</div>' +
+        (tags.length ? '<div class="d-tags">' + tags.map(function (t) { return '<span class="d-tag">' + esc(t) + '</span>'; }).join('') + '</div>' : '<p class="d-text d-text--muted">—</p>') + '</div>';
+    }
+    return '<div class="d-kv"><span class="d-kv__k">' + esc(b.label) + '</span><span class="d-kv__v">' + dash(b.value) + '</span></div>';
+  }
+
+  /* 字段条换行后，行首单元不应保留左侧分隔线 */
+  function markKvRows(scope) {
+    $$('.d-kvrow', scope || document).forEach(function (row) {
+      var cells = $$('.d-kvrow__cell', row);
+      cells.forEach(function (cell, i) {
+        cell.classList.toggle('is-row-start', i > 0 && cell.offsetTop !== cells[i - 1].offsetTop);
+      });
+    });
+  }
+
+  /* 详情字段里的结构化对象：切到对应 tab 并打开它的详情 */
+  var RELATED_VIEW = {
+    person: { tab: 'deity', module: 'figure' },
+    sect: { tab: 'sect', module: 'sect' },
+    temple: { tab: 'temple', module: 'temple' },
+    event: { tab: 'history', module: 'event' },
+    mural: { tab: 'mural', module: 'mural' }
+  };
+
+  /* 字段条跳转：把 id 列表解析成 {entity,id,text}，找不到对象的 id 直接丢掉 */
+  function refLinks(entity, ids, list, opts) {
+    var short = !!(opts && opts.short);
+    function tidy(s) {
+      return short ? String(s || '').replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim() : s;
+    }
+    return (ids || []).map(function (id) {
+      if (!id) return null;
+      var hit = (list || []).filter(function (x) { return x.id === id; })[0];
+      if (!hit) return null;
+      return { entity: entity, id: id, text: tidy(hit.name || hit.title) };
+    }).filter(Boolean);
+  }
+
+  function openRelated(entity, id) {
+    var ref = RELATED_VIEW[entity];
+    var mod = ref && window.Tabs && window.Tabs[ref.module];
+    if (!ref || !mod || !mod.openDetail || !id) return;
+    var btn = document.querySelector('.nav__tab[data-tab="' + ref.tab + '"]');
+    if (btn) btn.click();
+    window.MuralAPI.get(entity, id).then(function (item) {
+      if (item) mod.openDetail(item, null);
+    });
+  }
+
+  function openDetail(opts) {
+    var node = $('#detail');
+    detail.images = (opts.images || []).filter(Boolean);
+    detail.index = 0;
+    detail.pager = opts.pager !== false;
+    detail.labels = opts.imageLabels || null;
+    detail.mediaLabel = opts.mediaLabel || opts.title || '';
+    detail.source = opts.source || null;
+    detail.data = opts.data || null;
+    detail.onClose = opts.onClose || null;
+
+    node.dataset.variant = opts.variant || 'media';
+    $('#detailMediaBar').style.display = 'flex';
+    var hint = $('#detailHint');
+    hint.hidden = !opts.hint;
+    if (opts.hint) $('#detailHintText').textContent = opts.hint;
+
+    $('#detailMediaTitle').textContent = detail.mediaLabel;
+    var panel = $('#detailScroll');
+    var panelBox = panel.parentNode;
+    var stale = panelBox.querySelector('.d-actions');
+    if (stale) stale.parentNode.removeChild(stale);
+    panel.innerHTML =
+      '<div class="d-head' + (opts.pinyin ? '' : ' d-head--solo') + '">' +
+        (opts.pinyin ? '<div class="d-kicker">' + esc(opts.pinyin) + '</div>' : '') +
+        '<h1 class="d-title">' + esc(opts.title || '') + '</h1>' +
+      '</div>' +
+      (opts.blocks || []).filter(Boolean).map(blockHTML).filter(Boolean).join('');
+
+    hideThumbTip();
+
+    markKvRows(panel);
+
+    if (opts.actions && opts.actions.length) {
+      var acts = el('div', 'd-actions');
+      acts.innerHTML = opts.actions.map(function (a, i) {
+        return '<button class="btn-glass' + (a.danger ? ' btn-glass--danger' : '') + '" type="button" data-act="' + i + '"><span>' + esc(a.label) + '</span></button>';
+      }).join('');
+      panelBox.appendChild(acts);
+      $$('[data-act]', acts).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var a = opts.actions[+btn.dataset.act];
+          if (a && a.onClick) a.onClick();
+        });
+      });
+    }
+    $$('.d-thumb', panel).forEach(function (btn) {
+      btn.addEventListener('click', function () { hideThumbTip(); opts.onThumb && opts.onThumb(btn.dataset.id); });
+      var nameEl = btn.querySelector('.d-thumb__name');
+      var full = nameEl ? nameEl.textContent : '';
+      btn.addEventListener('mouseenter', function () { showThumbTip(btn, full); });
+      btn.addEventListener('mouseleave', hideThumbTip);
+      btn.addEventListener('focus', function () { showThumbTip(btn, full); });
+      btn.addEventListener('blur', hideThumbTip);
+    });
+    $$('[data-set-main]', panel).forEach(function (btn) {
+      btn.addEventListener('click', function () { opts.onSetMain && opts.onSetMain(btn.dataset.setMain); });
+    });
+    $$('[data-link-entity]', panel).forEach(function (btn) {
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        openRelated(btn.dataset.linkEntity, btn.dataset.linkId);
+      });
+    });
+
+    var heroClip = $('#detailMedia .detail__hero-clip');
+    if (heroClip) {
+      heroClip.style.width = '';
+      heroClip.style.aspectRatio = '';
+      heroClip.style.removeProperty('--hero-ratio');
+    }
+    paintHero();
+    $('#detailMedia').scrollTop = 0;
+    panel.scrollTop = 0;
+
+    node.classList.add('is-open');
+    node.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('detail-open');
+    detail.open = true;
+
+    requestAnimationFrame(function () {
+      fitHero();
+      node.classList.add('is-in');
+      if (detail.source) morphFrom(detail.source, $('#detailMedia .detail__hero-clip'));
+    });
+  }
+
+  function closeDetail() {
+    if (!detail.open) return;
+    hideThumbTip();
+    var node = $('#detail');
+    node.classList.remove('is-in');
+    node.classList.remove('is-open');
+    node.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('detail-open');
+    detail.open = false;
+
+    var backAnim = detail.source && detail.source.isConnected ? morphBack(detail.source) : null;
+    var delay = backAnim ? 700 : 0;
+    setTimeout(function () {
+      if (detail.onClose) detail.onClose();
+      $('#detailHero').style.opacity = '';
+      $('#detailHero').style.transition = '';
+      $('#detailHint').hidden = true;
+      $('#detailMediaBar').style.display = 'flex';
+      node.dataset.variant = 'media';
+      detail.images = [];
+      detail.source = null;
+    }, delay);
+  }
+
+  /* pager */
+  $$('#detailPager .pager__btn').forEach(function (b) {
+    b.addEventListener('click', function () { if (detail.images.length > 1) swapHero(+b.dataset.step); });
+  });
+  $('#detailClose').addEventListener('click', closeDetail);
+  $('#detailScroll').addEventListener('scroll', hideThumbTip, { passive: true });
+  /* 点击详情面板与左侧图像以外的空白区域也关闭详情 */
+  $('#detail').addEventListener('click', function (e) {
+    if (!detail.open) return;
+    var allow = '.detail__panel, .detail__hero-clip, .detail__media-bar, .detail__hint, #detailClose';
+    /* 缩略图点击会同步重建 #detailScroll，令 e.target 脱离文档；用派发时的路径补判 */
+    var inside = e.target.closest(allow);
+    if (!inside && e.composedPath) {
+      inside = e.composedPath().some(function (n) {
+        return n && n.nodeType === 1 && n.matches && n.matches(allow);
+      });
+    }
+    if (inside) return;
+    if ($('#modal').classList.contains('is-open') || $('#confirm').classList.contains('is-open')) return;
+    closeDetail();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') {
+      if ($('#confirm').classList.contains('is-open')) { closeConfirm(false); return; }
+      if ($('#modal').classList.contains('is-open')) { closeModal(); return; }
+      if (detail.open) closeDetail();
+    }
+    if (detail.open && detail.images.length > 1) {
+      if (e.key === 'ArrowRight') swapHero(1);
+      if (e.key === 'ArrowLeft') swapHero(-1);
+    }
+  });
+
+  /* ============================== CONFIRM ============================== */
+
+  var confirmResolve = null;
+  function askConfirm(opts) {
+    var node = $('#confirm');
+    $('#confirmTitle').textContent = opts.title || '删除';
+    $('#confirmText').textContent = opts.text || '删除后不可恢复，确定删除吗？';
+    $('#confirmOk').textContent = opts.okText || '删除';
+    node.classList.add('is-open');
+    node.setAttribute('aria-hidden', 'false');
+    raf(function () { node.classList.add('is-in'); });
+    return new Promise(function (resolve) { confirmResolve = resolve; });
+  }
+  function closeConfirm(val) {
+    var node = $('#confirm');
+    node.classList.remove('is-in');
+    node.classList.remove('is-open');
+    node.setAttribute('aria-hidden', 'true');
+    if (confirmResolve) { confirmResolve(val); confirmResolve = null; }
+  }
+  $('#confirmCancel').addEventListener('click', function () { closeConfirm(false); });
+  $('#confirmOk').addEventListener('click', function () { closeConfirm(true); });
+  $('#confirm').addEventListener('click', function (e) { if (e.target === $('#confirm')) closeConfirm(false); });
+
+  /* =============================== FORM =============================== */
+
+  var ENTITY_META = {
+    sect:   { label: '教派', enter: '录入教派' },
+    event:  { label: '事件', enter: '录入事件' },
+    temple: { label: '寺庙', enter: '录入寺庙' },
+    person: { label: '人物', enter: '录入人物' },
+    mural:  { label: '壁画', enter: '录入壁画' }
+  };
+
+  function fieldSet(entity) {
+    switch (entity) {
+      case 'sect': return [
+        { key: 'name', label: '教派名称', required: true, type: 'text', max: 50, placeholder: '请输入' },
+        { key: 'founder', label: '创始人', type: 'select', source: 'person', placeholder: '请选择人物' },
+        { key: 'foundedYear', label: '创派时间', type: 'year' },
+        { key: 'motherTemple', label: '教派祖寺', type: 'select', source: 'temple', placeholder: '请选择寺庙' },
+        { key: 'templeCount', label: '寺庙数', type: 'text', placeholder: '请输入数字' },
+        { key: 'buddhaCount', label: '活佛数', type: 'text', placeholder: '请输入数字' },
+        { key: 'intro', label: '教派简介', type: 'textarea', max: 2000, placeholder: '请输入' },
+        { key: 'images', label: '教派图片', type: 'images', max: 5 }
+      ];
+      case 'temple': return [
+        { key: 'name', label: '寺庙名称', required: true, type: 'text', max: 50, placeholder: '请输入' },
+        { key: 'builtYear', label: '修建时间', type: 'year' },
+        { key: 'regionId', label: '修建地点', type: 'region', placeholder: '请选择地区' },
+        { key: 'lng', label: '经度', type: 'number', step: '0.000001', placeholder: '十进制，如 91.117' },
+        { key: 'lat', label: '纬度', type: 'number', step: '0.000001', placeholder: '十进制，如 29.650' },
+        { key: 'builder', label: '修建人', type: 'select', source: 'person', placeholder: '请选择人物' },
+        { key: 'sectId', label: '所属教派', type: 'select', source: 'sect', placeholder: '请选择教派' },
+        { key: 'intro', label: '寺庙简介', type: 'textarea', max: 2000, placeholder: '请输入' },
+        { key: 'images', label: '寺庙图片', type: 'images', max: 6 }
+      ];
+      case 'person': return [
+        { key: 'name', label: '人物名称', required: true, type: 'text', max: 50, placeholder: '请输入' },
+        { key: 'identityId', label: '身份分类', required: true, type: 'enum', enumType: 'identity', placeholder: '请选择身份' },
+        { key: 'aliases', label: '人物别名', type: 'text', placeholder: '请输入' },
+        { key: 'honorific', label: '人物封号', type: 'text', placeholder: '请输入' },
+        { key: 'birthYear', label: '出生时间', type: 'year' },
+        { key: 'sectId', label: '所属教派', type: 'select', source: 'sect', placeholder: '请选择教派' },
+        { key: 'intro', label: '人物简介', type: 'textarea', max: 2000, placeholder: '请输入' },
+        { key: 'muralStyle', label: '壁画绘制特点', type: 'textarea', max: 500, placeholder: '请输入' },
+        { key: 'model3dUrl', label: '人物3D建模', type: 'text', placeholder: '粘贴模型 URL' },
+        { key: 'images', label: '人物图片', type: 'images', max: 5 }
+      ];
+      case 'event': return [
+        { key: 'name', label: '事件名称', required: true, type: 'text', max: 50, placeholder: '请输入' },
+        { key: 'year', label: '事件时间', required: true, type: 'year' },
+        { key: 'regionId', label: '事件地点', type: 'region', placeholder: '请选择地区' },
+        { key: 'personId', label: '关联人物', type: 'select', source: 'person', placeholder: '请选择人物' },
+        { key: 'intro', label: '事件简介', type: 'textarea', max: 2000, placeholder: '请输入' }
+      ];
+      case 'mural': return [
+        { key: 'name', label: '壁画名称', required: true, type: 'text', max: 50, placeholder: '请输入' },
+        { key: 'images', label: '壁画图片', required: true, type: 'images', max: 5 },
+        { key: 'subjectId', label: '题材分类', type: 'enum', enumType: 'subject', placeholder: '请选择题材' },
+        { key: 'personId', label: '绘制人物', type: 'select', source: 'person', placeholder: '请选择人物' },
+        { key: 'eventId', label: '绘制事件', type: 'select', source: 'event', placeholder: '请选择事件' },
+        { key: 'period', label: '绘制时期', type: 'year' },
+        { key: 'templeId', label: '存放寺庙', type: 'select', source: 'temple', placeholder: '请选择寺庙' },
+        { key: 'location', label: '存放位置', type: 'text', placeholder: '请输入' },
+        { key: 'artSchoolId', label: '绘画流派', type: 'enum', enumType: 'artSchool', placeholder: '请选择流派' },
+        { key: 'conditionId', label: '保存程度', type: 'enum', enumType: 'condition', placeholder: '请选择保存程度' },
+        { key: 'imageSource', label: '图片来源', type: 'text', placeholder: '请输入' }
+      ];
+      default: return [];
+    }
+  }
+
+  var modalState = { entity: null, item: null, opts: null, images: [], selects: {}, fieldOpts: {} };
+
+  function sourceOptions(source) {
+    return (modalState.selects[source] || []).map(function (it) {
+      return { id: it.id, label: it.name || it.label };
+    });
+  }
+
+  function enumOptions(type) {
+    return (window.MuralAPI.enums[type] || []).map(function (e) {
+      return { id: e.id, label: e.label };
+    });
+  }
+
+  function regionOptions() {
+    var regions = window.MuralAPI.regions;
+    var byId = {};
+    regions.forEach(function (r) { byId[r.id] = r; });
+    /* 数据覆盖国家/省/市/县各级，全部纳入选项，按上级名称分组 */
+    return regions.map(function (r) {
+      var parent = byId[r.parentId];
+      return { id: r.id, label: r.name, group: parent ? parent.name : '国家 / 地区' };
+    });
+  }
+
+  /* 触发器 + 隐藏 input：与普通输入框同一套盒子样式，选中值统一白色 */
+  function dropdownHTML(field, options, value) {
+    var chosen = null;
+    (options || []).forEach(function (o) {
+      if (String(o.id) === String(value)) chosen = o;
+    });
+    /* 兼容旧数据里直接存名称的字段，编辑时不丢值 */
+    if (!chosen && value) chosen = { id: value, label: value };
+    return '<span class="field field--select">' +
+      '<input type="hidden" data-key="' + field.key + '" value="' + esc(value == null ? '' : value) + '">' +
+      '<button type="button" class="field__picker" data-pick="' + field.key + '">' +
+        '<span class="field__val' + (chosen ? '' : ' is-empty') + '">' + esc(chosen ? chosen.label : (field.placeholder || '请选择')) + '</span>' +
+        icon('i-chev-down', 'ico--20 field__chev') +
+      '</button></span>';
+  }
+
+  /* 上传图片先压缩，再传到后端落成文件；后端不可用时退回 dataURL */
+  var UPLOAD_MAX = 1600;
+
+  function compressImage(file) {
+    return new Promise(function (resolve) {
+      var reader = new FileReader();
+      reader.onerror = function () { resolve(null); };
+      reader.onload = function () {
+        var img = new Image();
+        img.onerror = function () { resolve(file); };
+        img.onload = function () {
+          var w = img.naturalWidth, h = img.naturalHeight;
+          var k = Math.min(1, UPLOAD_MAX / Math.max(w, h));
+          if (k === 1 && file.size < 900 * 1024) return resolve(file);
+          var canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(w * k));
+          canvas.height = Math.max(1, Math.round(h * k));
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          canvas.toBlob(function (blob) { resolve(blob || file); }, 'image/jpeg', 0.82);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  function blobToDataURL(blob) {
+    return new Promise(function (resolve) {
+      var reader = new FileReader();
+      reader.onload = function () { resolve(reader.result); };
+      reader.onerror = function () { resolve(''); };
+      reader.readAsDataURL(blob);
+    });
+  }
+
+  function storeImage(file) {
+    return compressImage(file).then(function (blob) {
+      if (!blob) return '';
+      return fetch('/api/upload', {
+        method: 'POST',
+        headers: { 'Content-Type': blob.type || 'image/jpeg' },
+        body: blob
+      }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(function (data) {
+        return data && data.url ? data.url : blobToDataURL(blob);
+      }).catch(function () { return blobToDataURL(blob); });
+    });
+  }
+
+  function imagesHTML(field, images) {
+    var max = field.max || 5;
+    var html = '<div class="field field--images"><div class="thumbs" data-key="' + field.key + '">';
+    html += '<button class="thumb thumb--add" type="button" data-add="' + field.key + '">' +
+      icon('i-add', 'ico--20') + '<span>上传图片</span><i>' + images.length + '/' + max + '</i></button>';
+    images.forEach(function (src, i) {
+      html += '<span class="thumb thumb--img"><img src="' + esc(src) + '" alt=""><button class="thumb__x" type="button" data-del="' + i + '">' + icon('i-close', 'ico--16') + '</button></span>';
+    });
+    html += '</div><input type="file" accept="image/*" multiple hidden data-file="' + field.key + '" data-max="' + max + '"></div>';
+    return html;
+  }
+
+  function renderForm(entity, item) {
+    modalState.entity = entity;
+    modalState.item = item || null;
+    modalState.images = (item && item.images ? item.images.slice() : []);
+    modalState.fieldOpts = {};
+    var fields = fieldSet(entity);
+    var body = $('#modalBody');
+    body.innerHTML = '';
+
+    fields.forEach(function (f) {
+      var row = el('div', 'form-row' + (f.type === 'textarea' || f.type === 'images' ? ' form-row--tall' : ''));
+      var label = '<label class="form-row__label' + (f.required ? ' is-req' : '') + '">' + esc(f.label) + '</label>';
+      var value = item ? item[f.key] : '';
+      if (value == null && item) {
+        if (f.key === 'personId') value = (item.personIds || [])[0] || '';
+        if (f.key === 'eventId') value = (item.eventIds || [])[0] || '';
+      }
+      var control = '';
+
+      if (f.type === 'text') {
+        var max = f.max || 100;
+        control = '<span class="field"><input type="text" data-key="' + f.key + '" maxlength="' + max + '" placeholder="' + esc(f.placeholder || '请输入') + '" value="' + esc(value == null ? '' : value) + '">' +
+          (f.max ? '<i class="field__count">' + String(value || '').length + '/' + max + '</i>' : '') + '</span>';
+      } else if (f.type === 'number') {
+        control = '<span class="field"><input type="number" step="' + (f.step || '1') + '" data-key="' + f.key + '" placeholder="' + esc(f.placeholder || '请输入数字') + '" value="' + esc(value == null ? '' : value) + '"></span>';
+      } else if (f.type === 'year') {
+        control = '<span class="field"><input type="number" data-key="' + f.key + '" placeholder="请选择年份" value="' + esc(value == null ? '' : value) + '"></span>';
+      } else if (f.type === 'textarea') {
+        var tmax = f.max || 500;
+        control = '<span class="field field--area"><textarea data-key="' + f.key + '" rows="2" maxlength="' + tmax + '" placeholder="' + esc(f.placeholder || '请输入') + '">' + esc(value || '') + '</textarea>' +
+          '<i class="field__count">' + String(value || '').length + '/' + tmax + '</i></span>';
+      } else if (f.type === 'enum') {
+        var eopts = enumOptions(f.enumType);
+        modalState.fieldOpts[f.key] = eopts;
+        control = dropdownHTML(f, eopts, value);
+      } else if (f.type === 'region') {
+        var ropts = regionOptions();
+        modalState.fieldOpts[f.key] = ropts;
+        control = dropdownHTML(f, ropts, value);
+      } else if (f.type === 'select') {
+        var sopts = sourceOptions(f.source);
+        modalState.fieldOpts[f.key] = sopts;
+        control = dropdownHTML(f, sopts, value);
+      } else if (f.type === 'images') {
+        control = imagesHTML(f, modalState.images);
+      }
+      row.innerHTML = label + control;
+      body.appendChild(row);
+    });
+
+    // counters
+    $$('.field__count', body).forEach(function (c) {
+      var input = c.parentElement.querySelector('input,textarea');
+      if (!input) return;
+      var max = input.getAttribute('maxlength');
+      input.addEventListener('input', function () {
+        c.textContent = input.value.length + '/' + max;
+      });
+    });
+
+    // images
+    $$('[data-add]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () { body.querySelector('[data-file="' + btn.dataset.add + '"]').click(); });
+    });
+    $$('[data-file]', body).forEach(function (input) {
+      input.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(input.files || []);
+        var max = +input.dataset.max;
+        files.forEach(function (file) {
+          if (modalState.images.length >= max) return;
+          storeImage(file).then(function (src) {
+            if (!src || modalState.images.length >= max) return;
+            modalState.images.push(src);
+            refreshImages(body);
+          });
+        });
+        input.value = '';
+      });
+    });
+    $$('[data-del]', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        modalState.images.splice(+btn.dataset.del, 1);
+        refreshImages(body);
+      });
+    });
+
+    // 统一风格的可搜索选择器（枚举 / 地区 / 关联数据）
+    $$('.field__picker', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.dataset.pick;
+        var holder = btn.parentElement;
+        var hidden = holder.querySelector('input[data-key]');
+        var val = btn.querySelector('.field__val');
+        var field = fieldSet(modalState.entity).filter(function (f) { return f.key === key; })[0] || {};
+        openDropdown({
+          anchor: btn,
+          options: modalState.fieldOpts[key] || [],
+          value: hidden.value,
+          placeholder: '请输入',
+          onChange: function (v, o) {
+            hidden.value = v;
+            val.textContent = o.label;
+            val.classList.remove('is-empty');
+            var row = holder.closest('.form-row');
+            if (row) row.classList.remove('is-error');
+          }
+        });
+      });
+    });
+  }
+
+  function refreshImages(body) {
+    var field = fieldSet(modalState.entity).filter(function (f) { return f.type === 'images'; })[0];
+    var wrap = body.querySelector('.field--images');
+    if (!wrap) return;
+    var tmp = document.createElement('div');
+    tmp.innerHTML = imagesHTML(field, modalState.images);
+    wrap.replaceWith(tmp.firstChild);
+    tmp.querySelectorAll('[data-add]').forEach(function (btn) {
+      btn.addEventListener('click', function () { tmp.querySelector('[data-file]').click(); });
+    });
+    var input = tmp.querySelector('[data-file]');
+    input.addEventListener('change', function () {
+      var files = Array.prototype.slice.call(input.files || []);
+      var max = +input.dataset.max;
+      files.forEach(function (file) {
+        if (modalState.images.length >= max) return;
+        storeImage(file).then(function (src) {
+          if (!src || modalState.images.length >= max) return;
+          modalState.images.push(src);
+          refreshImages(body);
+        });
+      });
+      input.value = '';
+    });
+    tmp.querySelectorAll('[data-del]').forEach(function (btn) {
+      btn.addEventListener('click', function () { modalState.images.splice(+btn.dataset.del, 1); refreshImages(body); });
+    });
+  }
+
+  function openModal(entity, item, opts) {
+    modalState.batch = null;
+    $('#modalSubmit').textContent = '完成';
+    modalState.opts = opts || {};
+    var meta = ENTITY_META[entity];
+    $('#modalTitle').textContent = meta.label;
+    $('#modal').classList.add('is-open');
+    $('#modal').setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+
+    var ensure = ['sect', 'person', 'event', 'temple'];
+    Promise.all(ensure.map(function (e) { return window.MuralAPI.list(e).then(function (r) { return [e, r.items || []]; }); }))
+      .then(function (pairs) {
+        modalState.selects = {};
+        pairs.forEach(function (p) { modalState.selects[p[0]] = p[1]; });
+        renderForm(entity, item);
+        raf(function () { $('#modal').classList.add('is-in'); });
+        var first = $('#modalBody input[type="text"], #modalBody textarea, #modalBody .field__picker');
+        if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 420);
+      });
+  }
+
+  /* 批量修改弹窗：字段全部可选，空值 = 不修改，由调用方决定如何应用 */
+  function openBatch(opts) {
+    modalState.batch = opts;
+    modalState.entity = null;
+    modalState.item = null;
+    modalState.images = [];
+    modalState.fieldOpts = {};
+    $('#modalTitle').textContent = opts.title || '批量修改';
+    $('#modalSubmit').textContent = opts.submitText || '应用修改';
+    $('#modal').classList.add('is-open');
+    $('#modal').setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+
+    var body = $('#modalBody');
+    body.innerHTML = '';
+    (opts.fields || []).forEach(function (f) {
+      var row = el('div', 'form-row');
+      row.innerHTML = '<label class="form-row__label">' + esc(f.label) + '</label>' +
+        dropdownHTML({ key: f.key, placeholder: f.placeholder || '不修改' }, f.options || [], '');
+      body.appendChild(row);
+      modalState.fieldOpts[f.key] = f.options || [];
+    });
+    $$('.field__picker', body).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var key = btn.dataset.pick;
+        var holder = btn.parentElement;
+        var hidden = holder.querySelector('input[data-key]');
+        var val = btn.querySelector('.field__val');
+        openDropdown({
+          anchor: btn,
+          options: modalState.fieldOpts[key] || [],
+          value: hidden.value,
+          placeholder: '请输入',
+          onChange: function (v, o) {
+            hidden.value = v;
+            val.textContent = o.label;
+            val.classList.remove('is-empty');
+          }
+        });
+      });
+    });
+    raf(function () { $('#modal').classList.add('is-in'); });
+  }
+
+  function closeModal() {
+    closeDropdown();
+    modalState.batch = null;
+    $('#modalSubmit').textContent = '完成';
+    var node = $('#modal');
+    node.classList.remove('is-in');
+    node.classList.remove('is-open');
+    node.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('modal-open');
+  }
+
+  function collectForm() {
+    var body = $('#modalBody');
+    var data = {};
+    $$('[data-key]', body).forEach(function (input) {
+      if (input.tagName === 'SELECT' || input.tagName === 'INPUT' || input.tagName === 'TEXTAREA') {
+        data[input.dataset.key] = input.value.trim ? input.value.trim() : input.value;
+      }
+    });
+    data.images = modalState.images.slice();
+    return data;
+  }
+
+  function submitModal() {
+    if (modalState.batch) {
+      var batch = modalState.batch;
+      var values = {};
+      $$('[data-key]', $('#modalBody')).forEach(function (input) {
+        values[input.dataset.key] = String(input.value || '').trim();
+      });
+      closeModal();
+      if (batch.onSubmit) batch.onSubmit(values);
+      return;
+    }
+    var entity = modalState.entity;
+    var fields = fieldSet(entity);
+    var data = collectForm();
+    var missing = null;
+    fields.forEach(function (f) {
+      if (f.required && !data[f.key]) missing = f;
+      if (f.type === 'images' && f.required && !modalState.images.length) missing = f;
+    });
+    if (missing) {
+      toast((missing.label || '').replace('*', '') + (missing.type === 'images' ? ' 至少上传一张' : ' 为必填项'));
+      var row = $('[data-key="' + missing.key + '"]');
+      if (row) {
+        row.closest('.form-row').classList.add('is-error');
+        var focusEl = row.parentElement.querySelector('.field__picker') || row;
+        focusEl.focus({ preventScroll: true });
+      }
+      return;
+    }
+    // 归一化
+    if (data.foundedYear) data.foundedYear = +data.foundedYear;
+    if (data.builtYear) data.builtYear = +data.builtYear;
+    if (data.birthYear) data.birthYear = +data.birthYear;
+    if (data.year) data.year = +data.year;
+    if (data.period) data.period = +data.period;
+    if (data.lng) data.lng = +data.lng;
+    if (data.lat) data.lat = +data.lat;
+    /* 原有数据是多对多；编辑时未改选首位则保留完整关联，避免单值表单一保存就丢关系 */
+    if ('personId' in data) {
+      var prevP = (modalState.item && modalState.item.personIds) || [];
+      data.personIds = data.personId
+        ? (prevP.length && data.personId === prevP[0] ? prevP.slice() : [data.personId])
+        : [];
+      delete data.personId;
+    }
+    if ('eventId' in data) {
+      var prevE = (modalState.item && modalState.item.eventIds) || [];
+      data.eventIds = data.eventId
+        ? (prevE.length && data.eventId === prevE[0] ? prevE.slice() : [data.eventId])
+        : [];
+      delete data.eventId;
+    }
+    if (entity === 'mural') data.period = data.period || null;
+
+    var p = modalState.item
+      ? window.MuralAPI.update(entity, modalState.item.id, data)
+      : window.MuralAPI.create(entity, data);
+
+    p.then(function () {
+      toast(modalState.item ? '已保存修改' : '已录入' + ENTITY_META[entity].label);
+      closeModal();
+      if (modalState.opts.onSaved) modalState.opts.onSaved();
+    }).catch(function (err) {
+      console.error(err);
+      toast('保存失败：' + err.message);
+    });
+  }
+
+  $('#modalClose').addEventListener('click', closeModal);
+  $('#modalSubmit').addEventListener('click', submitModal);
+  $('#modal').addEventListener('click', function (e) { if (e.target === $('#modal')) closeModal(); });
+
+  /* expose */
+  window.UI = {
+    $: $, $$: $$, el: el, esc: esc, icon: icon, dash: dash, year: year,
+    clamp: clamp, raf: raf, toast: toast, emptyState: emptyState,
+    firstImage: firstImage, cardImage: cardImage, detailImages: detailImages, hasRealImage: hasRealImage,
+    placeholder: PLACEHOLDER,
+    openDetail: openDetail, closeDetail: closeDetail, openRelated: openRelated, refLinks: refLinks, isDetailOpen: function () { return detail.open; },
+    confirm: askConfirm,
+    openForm: openModal,
+    openBatch: openBatch,
+    openDropdown: openDropdown,
+    closeDropdown: closeDropdown,
+    entityLabel: function (e) { return ENTITY_META[e].label; },
+    entityEnter: function (e) { return ENTITY_META[e].enter; }
+  };
+})();

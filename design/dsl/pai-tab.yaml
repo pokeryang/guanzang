@@ -1,0 +1,946 @@
+componentDocumentLinks: []
+rules: ["CRITICAL — Page positioning: the section LIST response contains splitContainers with page-absolute coordinates for each page region. Use splitContainers to construct the page skeleton (position:absolute with exact coordinates). Do NOT guess or stack with flex.","CRITICAL — Sidebar columns: render ALL sidebar levels as persistent columns at splitContainers positions. Do NOT hide or toggle them.","token filed must be generated as a variable (colors, shadows, fonts, etc.) and the token field must be displayed in the comment","CRITICAL — TYPOGRAPHY FROM THE STYLES TABLE: each TEXT node's `text[0].font` is a style id; read `dsl.styles[...].value` and use its `family`/`size`/`weight`/`lineHeight`/`letterSpacing` verbatim (never guess font sizes from token or layer names). `lineHeight` is a multiplier (`\"1.4\"`; a legacy `\"140\"` means 140% → divide by 100). `letterSpacing: \"auto\"` → omit. Do NOT normalize/round the design's font values.","componentDocumentLinks is a list of frontend component documentation links. When it exists and is not empty, use mcp__getComponentLink to get the documentation.","","CRITICAL — `_svgUnavailable: true` PATH nodes have no vector data and no svgShortKey; approximate them with simple CSS/inline SVG sized to their layoutStyle. NEVER reuse another node's svgShortKey.","CRITICAL — SVG FROM PATH NODES: Every PATH node has a `svgShortKey` field. The SVG markup is NOT in the DSL. Place `@@SVG:{svgShortKey}@@` where each icon goes, then call `mcp__applyDesign` to inject real SVG. NEVER hand-write `<path d=\"...\">`.","CRITICAL — RENDER EVERY PATH NODE ICON: do NOT skip any PATH node. Each PATH node must have a `@@SVG:{svgShortKey}@@` placeholder in your code. Table headers have sort/filter/search icons, sidebar menu items have PATH icons, pagination has prev/next/refresh/dropdown icons. A header cell with only plain text is a fidelity defect. After all placeholders are placed, call `mcp__applyDesign`.","","CRITICAL — OMIT _placeholder TEXT: any TEXT node with `_placeholder: true` is component-library boilerplate — the node name equals its text content (e.g. name=\"Hillstone Design\" and text=\"Hillstone Design\"). These appear in rowTexts[] with `_placeholder: true` — skip them. allTexts does NOT include placeholder strings. EXCEPTION: if _placeholder TEXT is the ONLY text in its section, it may be real content with an auto-generated name — evaluate carefully.","CRITICAL — CLOSED-SET TEXT: the section LIST response carries `rootMetadata.allTexts` — the complete whitelist of real text strings in this design. Any visible string NOT in allTexts is either placeholder (omit) or hallucination (delete). allTexts EXCLUDES _placeholder boilerplate.","","CRITICAL — INSTANCE fill color: when an INSTANCE has both `fill` and `_color`, use `_color` directly as the CSS value. Do NOT guess colors from _variantProps semantics.","CRITICAL — INSTANCE _variantProps: compare across siblings for selected/hovered/disabled. Active class MUST match DSL variant state, NOT a default index.","CRITICAL — Render count = structureSiblingCount: if ssc=1, that single instance IS complete — do NOT fabricate extra rows/items.","CRITICAL — BACKGROUND FROM splitContainers: splitContainers[].background IS the exact CSS background-color. Copy verbatim, no changes.","CRITICAL — FRAME/GROUP opacity: translate to rgba() on background only, NOT CSS opacity (would make children translucent).","CRITICAL — layoutStyle.constraint vs minWidth/minHeight/maxWidth/maxHeight are UNRELATED: min/max are the auto-layout panel's size limits; constraint is the anchoring rule when the PARENT resizes. constraint.horizontal in LEFT/RIGHT/LEFT_RIGHT/CENTER/SCALE, constraint.vertical in TOP/BOTTOM/TOP_BOTTOM/CENTER/SCALE — the name IS the readable enum. Never derive min/max CSS from constraint.","CRITICAL — layoutStyle.preserveRatio: true means the node keeps its width:height ratio when scaled; preserve it (e.g. aspect-ratio). The field is ABSENT (not false) when the ratio is not locked — absence means free resizing, NOT false.","CRITICAL — Blend modes are THREE independent levels; CSS mix-blend-mode is NOT a faithful equivalent. (1) node level: `blendMode` on the node (sibling of layoutStyle) → mix-blend-mode on that element. (2) fill level: `styles[\"paint_*\"].blendMode` belongs to the FILL only — apply to an overlay background element, NOT the node's text/children. (3) effect level: `styles[\"effect_*\"].blendModes` is keyed by INDEX into that style's `value` array — `blendModes[2]` belongs to `value[2]`. NEVER concatenate these into the shadow/filter CSS string: mix-blend-mode is a separate CSS property. All three absent by default (PassThrough/Normal omitted) — do NOT emit mix-blend-mode: normal.","CRITICAL — Masks: `mask` on a node marks it as a MASK layer (`'alpha'` / `'outline'`; no other values exist). `maskVisible: true` means the mask layer itself is ALSO rendered as visible content (Figma \"show mask\") — render its geometry as a normal element AND apply the mask effect to it and its following siblings. Absence means NOT set (the DSL omits defaults): missing `mask` = normal element; missing `maskVisible` = clip-only mask. Do NOT convert `mask:'outline'` into `overflow:hidden` yourself — keep mask structure and let the masking relationship drive clipping.","CRITICAL — rowTexts: each entry has parentType/parentName for context and `_placeholder: true` if boilerplate. Use parentName to place text correctly; skip _placeholder entries.","Render ALL nodes recursively. Section root layoutStyle.width = section width. Do not call mcp__getDsl after completing section workflow."]
+globalVars:
+  effect_13:6246: {"value":[]}
+  effect_2:562: {"value":[]}
+  effect_47:5826: {"value":[]}
+  font_13:0545: {"value":{"family":"PingFang SC","size":20,"style":"{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"400"}}
+  font_13:1328: {"value":{"family":"PingFang SC","size":16,"style":"{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"20","letterSpacing":"auto","weight":"400"}}
+  font_13:1633: {"value":{"family":"PingFang SC","size":20,"style":"{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"20","letterSpacing":"auto","weight":"400"}}
+  font_13:8132: {"value":{"family":"PingFang SC","size":24,"style":"{\"fontStyle\":\"中黑体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"500"}}
+  font_21:0660: {"value":{"family":"PingFang SC","size":20,"style":"{\"fontStyle\":\"中黑体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"500"}}
+  font_21:35989: {"value":{"family":"PingFang SC","size":28,"style":"{\"fontStyle\":\"中黑体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"500"}}
+  font_21:47250: {"value":{"family":"PingFang SC","size":28,"style":"{\"fontStyle\":\"中粗体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"40","letterSpacing":"auto","weight":"600"}}
+  font_21:74165: {"value":{"family":"PingFang SC","size":16,"style":"{\"fontStyle\":\"中粗体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"600"}}
+  font_2:0132: {"value":{"family":"PingFang SC","size":14,"style":"{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"400"}}
+  font_2:3032: {"value":{"family":"PingFang SC","size":16,"style":"{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"400"}}
+  font_2:9084: {"value":{"family":"PingFang SC","size":12,"style":"{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}","decoration":"none","case":"none","lineHeight":"auto","letterSpacing":"auto","weight":"400"}}
+  paint_13:05056: {"value":["radial-gradient(NaN% 50% at 50% 50%, rgba(26, 26, 26, NaN) NaN%, rgba(0, 0, 0, NaN) 100%)"]}
+  paint_13:07770: {"value":["#1A1A1A"]}
+  paint_13:08410: {"value":["#FF0000"]}
+  paint_13:6113: {"value":["rgba(255, 255, 255, 0.1)"]}
+  paint_21:37452: {"value":[{"url":"https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/0322d058f6dcb643fe043000300ba42e.png","filters":""}]}
+  paint_21:37463: {"value":[{"url":"https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/9b42d219eba3efafc8d1a4fd0327b260.png","filters":""}]}
+  paint_21:37485: {"value":[{"url":"https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/93bb85cf8e783c928fc33d8041988c11.png","filters":""}]}
+  paint_21:43110: {"value":[{"url":"https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/321d3e66080d02854ee0c66274e179fc.png","filters":""}]}
+  paint_21:47263: {"value":[{"url":"https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/53eadc7264dec499d1c7e27655e27001.png","filters":""}]}
+  paint_2:14810: {"value":[]}
+  paint_2:14812: {"value":[]}
+  paint_2:244: {"value":["#FFFFFF"]}
+  paint_2:969: {"value":["#000000"]}
+  paint_47:5844: {"value":[]}
+  paint_50:4107: {"value":["linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0%, #000000 100%)"]}
+  paint_50:4134: {"value":["linear-gradient(0deg, rgba(0, 0, 0, 0.4) 0%, #000000 100%)"]}
+components: []
+tree:
+  FRAME 21:68867 "教派tab" 1920x1080 @0,0 fill=paint_13:05056
+    _color="radial-gradient(NaN% 50% at 50% 50%, rgba(26, 26, 26, NaN) NaN%, rgba(0, 0, 0, NaN) 100%)"
+    effect="effect_2:562"
+    FRAME 47:6858 "组 224" 1920x1080 @0,0
+      flex {"flexDirection":"row","mainSizing":"fixed","crossSizing":"fixed","gap":"10px"}
+      GROUP 47:6856 "组 223" 480x1080 @0,0
+        PATH 47:6824 "矩形 117" 480x1080 @0,0
+          effect="effect_2:562"
+          path=[]
+        LAYER 50:3401 "渐变遮罩" 480x1080 @0,0 flipV=true fill=paint_50:4134
+          _color="linear-gradient(0deg, rgba(0, 0, 0, 0.4) 0%, #000000 100%)"
+          effect="effect_2:562"
+        FRAME 47:6458 "容器 101" 240x157 @120,823
+          flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"16px"}
+          FRAME 47:6451 "组 211" 168x73 @36,0
+            flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"12px"}
+            TEXT 21:71597 "壁画名称壁画名称壁画" 168x39 @0,0 fill=paint_2:244
+              text "格鲁派 (黄教)" font=font_21:35989
+              textColor [{"start":0,"end":8,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+            TEXT 21:73294 "历史最悠久" 112x22 @28,51 fill=paint_2:244
+              text "规模最大的教派" font=font_2:3032
+              textColor [{"start":0,"end":7,"color":"paint_2:244"}]
+              opacity=0.5
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+          PATH 21:74246 "路径 62" 240x0 @0,89
+            opacity=0.10000000149011612
+            path=[]
+          FRAME 47:6450 "组 210" 240x52 @0,105
+            flex {"flexDirection":"row","mainSizing":"auto","crossSizing":"auto","gap":"40px"}
+            FRAME 47:6440 "容器 98" 48x52 @0,0
+              flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+              TEXT 21:73856 "时间" 48x22 @0,0 fill=paint_2:244
+                text "创始人" font=font_2:3032
+                textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                opacity=0.5
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+              TEXT 21:73852 "莲花生" 48x22 @0,30 fill=paint_2:244
+                text "宗喀巴" font=font_21:74165
+                textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+            FRAME 47:6444 "容器 99" 64x52 @88,0
+              flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+              TEXT 21:73810 "寺庙数" 64x22 @0,0 fill=paint_2:244
+                text "创派时间" font=font_2:3032
+                textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+                opacity=0.5
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+              TEXT 21:73806 "753" 52x22 @6,30 fill=paint_2:244
+                text "1409年" font=font_21:74165
+                textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+            FRAME 47:6447 "容器 100" 48x52 @192,0
+              flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+              TEXT 21:73490 "寺庙数" 48x22 @0,0 fill=paint_2:244
+                text "寺庙数" font=font_2:3032
+                textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                opacity=0.5
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+              TEXT 21:73447 "753" 36x22 @6,30 fill=paint_2:244
+                text "1460" font=font_21:74165
+                textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+      GROUP 47:6854 "组 222" 480x1080 @490,0
+        PATH 21:71682 "矩形 115" 480x1080 @0,0
+          effect="effect_2:562"
+          path=[]
+        LAYER 50:3400 "渐变遮罩" 480x1080 @0,0 flipV=true fill=paint_50:4107
+          _color="linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0%, #000000 100%)"
+          effect="effect_2:562"
+        FRAME 21:74401 "组 182" 240x157 @120,823
+          flex {"flexDirection":"row","justifyContent":"center","flexWrap":"wrap","mainSizing":"fixed","crossSizing":"auto","gap":"40px 16px"}
+          FRAME 47:6459 "容器 102" 168x73 @36,0
+            flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"12px"}
+            TEXT 21:74402 "格鲁派 (红教)" 168x39 @0,0 fill=paint_2:244
+              text "宁玛派 (红教)" font=font_21:35989
+              textColor [{"start":0,"end":8,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+            TEXT 21:74406 "历史最悠久" 128x22 @20,51 fill=paint_2:244
+              text "历史最悠久的教派" font=font_2:3032
+              textColor [{"start":0,"end":8,"color":"paint_2:244"}]
+              opacity=0.5
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+          PATH 21:74434 "路径 62" 240x0 @0,89
+            opacity=0.10000000149011612
+            path=[]
+          FRAME 47:6462 "容器 103" 48x52 @0,105
+            flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+            TEXT 21:74430 "创始人" 48x22 @0,0 fill=paint_2:244
+              text "创始人" font=font_2:3032
+              textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+              opacity=0.5
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+            TEXT 21:74418 "莲花生" 48x22 @0,30 fill=paint_2:244
+              text "莲花生" font=font_21:74165
+              textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+          FRAME 47:6465 "容器 104" 64x52 @88,105
+            flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+            TEXT 21:74426 "创派时间" 64x22 @0,0 fill=paint_2:244
+              text "创派时间" font=font_2:3032
+              textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+              opacity=0.5
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+            TEXT 21:74414 "753" 46x22 @9,30 fill=paint_2:244
+              text "11世纪" font=font_21:74165
+              textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+          FRAME 47:6468 "容器 105" 48x52 @192,105
+            flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+            TEXT 21:74422 "寺庙数" 48x22 @0,0 fill=paint_2:244
+              text "寺庙数" font=font_2:3032
+              textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+              opacity=0.5
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+            TEXT 21:74410 "753" 29x22 @9.5,30 fill=paint_2:244
+              text "753" font=font_21:74165
+              textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="center"
+              textMode="single-line"
+      GROUP 47:6852 "组 221" 480x1080 @980,0
+        PATH 21:71683 "矩形 116" 480x1080 @0,0
+          effect="effect_2:562"
+          path=[]
+        LAYER 50:3399 "渐变遮罩" 480x1080 @0,0 flipV=true fill=paint_50:4107
+          _color="linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0%, #000000 100%)"
+          effect="effect_2:562"
+        GROUP 21:74443 "组 183" 240x165 @120,823
+          FRAME 47:6791 "组 214" 240x157 @0,0
+            flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"16px"}
+            FRAME 47:6784 "组 213" 168x73 @36,0
+              flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"12px"}
+              TEXT 21:74444 "格鲁派 (红教)" 168x39 @0,0 fill=paint_2:244
+                text "噶举派 (白教)" font=font_21:35989
+                textColor [{"start":0,"end":8,"color":"paint_2:244"}]
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+              TEXT 21:74448 "历史最悠久" 112x22 @28,51 fill=paint_2:244
+                text "分支最多的教派" font=font_2:3032
+                textColor [{"start":0,"end":7,"color":"paint_2:244"}]
+                opacity=0.5
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+            PATH 21:74476 "路径 62" 240x0 @0,89
+              opacity=0.10000000149011612
+              path=[]
+            FRAME 47:6783 "组 212" 240x52 @0,105
+              flex {"flexDirection":"row","justifyContent":"center","mainSizing":"auto","crossSizing":"auto","gap":"40px"}
+              FRAME 47:6773 "容器 106" 48x52 @0,0
+                flex {"flexDirection":"column","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+                TEXT 21:74472 "创始人" 48x22 @0,0 fill=paint_2:244
+                  text "创始人" font=font_2:3032
+                  textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                  opacity=0.5
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+                TEXT 21:74460 "莲花生" 48x22 @0,30 fill=paint_2:244
+                  text "玛尔巴" font=font_21:74165
+                  textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+              FRAME 47:6776 "容器 107" 64x52 @88,0
+                flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+                TEXT 21:74468 "创派时间" 64x22 @0,0 fill=paint_2:244
+                  text "创派时间" font=font_2:3032
+                  textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+                  opacity=0.5
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+                TEXT 21:74456 "753" 52x22 @6,30 fill=paint_2:244
+                  text "1056年" font=font_21:74165
+                  textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+              FRAME 47:6779 "容器 108" 48x52 @192,0
+                flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+                TEXT 21:74464 "寺庙数" 48x22 @0,0 fill=paint_2:244
+                  text "寺庙数" font=font_2:3032
+                  textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                  opacity=0.5
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+                TEXT 21:74452 "753" 29x22 @9.5,30 fill=paint_2:244
+                  text "365" font=font_21:74165
+                  textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+      GROUP 47:6848 "组 218" 480x1080 @1470,0
+        GROUP 47:6859 "组 225" 480x1080 @0,0
+          PATH 47:6825 "矩形 118" 480x1080 @0,0
+            effect="effect_2:562"
+            path=[]
+          LAYER 47:6849 "渐变遮罩" 480x1080 @0,0 flipV=true fill=paint_50:4107
+            _color="linear-gradient(0deg, rgba(0, 0, 0, 0.3) 0%, #000000 100%)"
+            effect="effect_2:562"
+        GROUP 21:74485 "组 184" 240x165 @112,823
+          FRAME 47:6811 "组 217" 256x157 @0,0
+            flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"16px"}
+            FRAME 47:6792 "组 215" 168x73 @44,0
+              flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"12px"}
+              TEXT 21:74486 "格鲁派 (红教)" 168x39 @0,0 fill=paint_2:244
+                text "萨迦派 (花教)" font=font_21:35989
+                textColor [{"start":0,"end":8,"color":"paint_2:244"}]
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+              TEXT 21:74490 "历史最悠久" 128x22 @20,51 fill=paint_2:244
+                text "历史上的政教领袖" font=font_2:3032
+                textColor [{"start":0,"end":8,"color":"paint_2:244"}]
+                opacity=0.5
+                _color="#FFFFFF"
+                effect="effect_2:562"
+                textAlign="center"
+                textMode="single-line"
+            PATH 21:74518 "路径 62" 240x0 @8,89
+              opacity=0.10000000149011612
+              path=[]
+            FRAME 47:6810 "组 216" 256x52 @0,105
+              flex {"flexDirection":"row","justifyContent":"center","mainSizing":"auto","crossSizing":"auto","gap":"32px"}
+              FRAME 47:6800 "容器 109" 80x52 @0,0
+                flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+                TEXT 21:74514 "创始人" 48x22 @16,0 fill=paint_2:244
+                  text "创始人" font=font_2:3032
+                  textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                  opacity=0.5
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+                TEXT 21:74502 "莲花生" 80x22 @0,30 fill=paint_2:244
+                  text "萨迦班智达" font=font_21:74165
+                  textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+              FRAME 47:6803 "容器 110" 64x52 @112,0
+                flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+                TEXT 21:74510 "创派时间" 64x22 @0,0 fill=paint_2:244
+                  text "创派时间" font=font_2:3032
+                  textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+                  opacity=0.5
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+                TEXT 21:74498 "753" 51x22 @6.5,30 fill=paint_2:244
+                  text "1073年" font=font_21:74165
+                  textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+              FRAME 47:6806 "容器 111" 48x52 @208,0
+                flex {"flexDirection":"column","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"8px"}
+                TEXT 21:74506 "寺庙数" 48x22 @0,0 fill=paint_2:244
+                  text "寺庙数" font=font_2:3032
+                  textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                  opacity=0.5
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+                TEXT 21:74494 "753" 23x22 @12.5,30 fill=paint_2:244
+                  text "141" font=font_21:74165
+                  textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+                  _color="#FFFFFF"
+                  effect="effect_2:562"
+                  textAlign="center"
+                  textMode="single-line"
+    GROUP 21:75351 "组 75" 736x1212 @-1528,-66
+      LAYER 21:75485 "矩形 33" 736x1212 @0,0 fill=paint_13:07770
+        borderRadius="24px"
+        _color="#1A1A1A"
+        effect="effect_13:6246"
+      GROUP 21:75428 "组 30" 636x48 @50,1114
+        LAYER 21:75433 "矩形 36" 636x48 @0,0 fill=paint_13:6113
+          borderRadius="100px"
+          _color="rgba(255, 255, 255, 0.1)"
+          effect="effect_13:6246"
+        TEXT 21:75429 "完成" 40x28 @298,10 fill=paint_2:244
+          text "完成" font=font_21:0660
+          textColor [{"start":0,"end":2,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="center"
+          textMode="single-line"
+      GROUP 21:75453 "组 72" 636x44 @50,242
+        TEXT 21:75465 "创派时间" 64x22 @0,12 fill=paint_2:244
+          text "创派时间" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75454 "组 65" 548x44 @88,0
+          LAYER 21:75455 "矩形 48" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+          FRAME 21:75460 "ICOIN - 返回" 20x20 @512,12 rotate=-90
+            opacity=0.30000001192092896
+            LAYER 21:75464 "矩形" 20x20 @0,0 fill=paint_2:14810 stroke=paint_2:14812/1px strokeType=solid strokeAlign=inside
+            PATH 21:75461 "路径 4" 7.499999523162842x12.5 @5.83203125,3.6455078125
+              path=[]
+          TEXT 21:75456 "请选择年份" 450x22 @16,11 fill=paint_2:244
+            text "请选择年份" font=font_2:3032
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75548 "组 65" 636x44 @50,316
+        TEXT 21:75560 "创派地点" 64x22 @0,12 fill=paint_2:244
+          text "创派地点" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75549 "组 65" 548x44 @88,0
+          LAYER 21:75550 "矩形 48" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+          FRAME 21:75555 "ICOIN - 返回" 20x20 @512,12 rotate=-90
+            opacity=0.30000001192092896
+            LAYER 21:75556 "矩形" 20x20 @0,0 fill=paint_2:14810 stroke=paint_2:14812/1px strokeType=solid strokeAlign=inside
+            PATH 21:75557 "路径 4" 7.499999523162842x12.5 @5.83203125,3.6455078125
+              path=[]
+          TEXT 21:75551 "请选择地区" 450x22 @16,11 fill=paint_2:244
+            text "请选择地区" font=font_2:3032
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75502 "组 64" 636x44 @50,94
+        TEXT 21:75503 "教派名称*" 73x22 @0,11 fill=paint_2:244
+          text "教派名称*" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"},{"start":4,"end":5,"color":"paint_13:08410"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75507 "组 60" 548x44 @88,0
+          LAYER 21:75512 "矩形 62" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+          TEXT 21:75513 "0/50" 33x20 @499,12 fill=paint_2:244
+            text "0/50" font=font_2:0132
+            textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="right"
+            textMode="single-line"
+          TEXT 21:75508 "请输入" 450x22 @16,11 fill=paint_2:244
+            text "请输入" font=font_2:3032
+            textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75434 "组 62" 636x44 @50,390
+        TEXT 21:75445 "教派简介" 64x22 @0,11 fill=paint_2:244
+          text "教派简介" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75435 "组 66" 548x44 @88,0
+          LAYER 21:75440 "矩形 52" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          TEXT 21:75436 "0/2000" 49x20 @483,12 fill=paint_2:244
+            text "0/2000" font=font_2:0132
+            textColor [{"start":0,"end":6,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="right"
+            textMode="single-line"
+          TEXT 21:75441 "请输入" 450x22 @16,11 fill=paint_2:244
+            text "请输入" font=font_13:1328
+            textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75564 "组 73" 636x44 @50,464
+        TEXT 21:75575 "寺庙数" 48x22 @0,11 fill=paint_2:244
+          text "寺庙数" font=font_2:3032
+          textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75565 "组 66" 548x44 @88,0
+          LAYER 21:75574 "矩形 52" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          TEXT 21:75566 "0-10000" 57x20 @475,12 fill=paint_2:244
+            text "0-10000" font=font_2:0132
+            textColor [{"start":0,"end":7,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="right"
+            textMode="single-line"
+          TEXT 21:75570 "请输入数字" 450x22 @16,11 fill=paint_2:244
+            text "请输入数字" font=font_13:1328
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75517 "组 74" 636x44 @50,538
+        TEXT 21:75528 "活佛数" 48x22 @0,11 fill=paint_2:244
+          text "活佛数" font=font_2:3032
+          textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75518 "组 66" 548x44 @88,0
+          LAYER 21:75527 "矩形 52" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          TEXT 21:75519 "0-10000" 57x20 @475,12 fill=paint_2:244
+            text "0-10000" font=font_2:0132
+            textColor [{"start":0,"end":7,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="right"
+            textMode="single-line"
+          TEXT 21:75523 "请输入数字" 450x22 @16,11 fill=paint_2:244
+            text "请输入数字" font=font_13:1328
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75532 "组 68" 636x44 @50,890
+        TEXT 21:75544 "关联事件" 64x22 @0,11 fill=paint_2:244
+          text "关联事件" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75533 "组 67" 548x44 @88,0
+          LAYER 21:75543 "矩形 65" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          FRAME 21:75538 "ICOIN - 返回" 20x20 @512,12 rotate=-90
+            opacity=0.30000001192092896
+            LAYER 21:75542 "矩形" 20x20 @0,0 fill=paint_2:14810 stroke=paint_2:14812/1px strokeType=solid strokeAlign=inside
+            PATH 21:75539 "路径 4" 7.499999523162842x12.5 @5.83203125,3.6455078125
+              path=[]
+          TEXT 21:75534 "请选择事件" 516x22 @16,11 fill=paint_2:244
+            text "请选择事件" font=font_2:3032
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75486 "组 69" 636x44 @50,742
+        TEXT 21:75487 "关联人物" 64x22 @0,11 fill=paint_2:244
+          text "关联人物" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75491 "组 67" 548x44 @88,0
+          LAYER 21:75501 "矩形 65" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          FRAME 21:75496 "ICOIN - 返回" 20x20 @512,12 rotate=-90
+            opacity=0.30000001192092896
+            LAYER 21:75500 "矩形" 20x20 @0,0 fill=paint_2:14810 stroke=paint_2:14812/1px strokeType=solid strokeAlign=inside
+            PATH 21:75497 "路径 4" 7.499999523162842x12.5 @5.83203125,3.6455078125
+              path=[]
+          TEXT 21:75492 "请选择人物" 516x22 @16,11 fill=paint_2:244
+            text "请选择人物" font=font_2:3032
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75469 "组 75" 636x44 @50,168
+        TEXT 21:75470 "创派人" 48x22 @0,11 fill=paint_2:244
+          text "创派人" font=font_2:3032
+          textColor [{"start":0,"end":3,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75474 "组 67" 548x44 @88,0
+          LAYER 21:75475 "矩形 65" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          FRAME 21:75480 "ICOIN - 返回" 20x20 @512,12 rotate=-90
+            opacity=0.30000001192092896
+            LAYER 21:75484 "矩形" 20x20 @0,0 fill=paint_2:14810 stroke=paint_2:14812/1px strokeType=solid strokeAlign=inside
+            PATH 21:75481 "路径 4" 7.499999523162842x12.5 @5.83203125,3.6455078125
+              path=[]
+          TEXT 21:75476 "请选择人物" 516x22 @16,11 fill=paint_2:244
+            text "请选择人物" font=font_2:3032
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75352 "组 71" 636x44 @50,816
+        TEXT 21:75364 "关联寺庙" 64x22 @0,11 fill=paint_2:244
+          text "关联寺庙" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75353 "组 67" 548x44 @88,0
+          LAYER 21:75363 "矩形 65" 548x44 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          FRAME 21:75358 "ICOIN - 返回" 20x20 @512,12 rotate=-90
+            opacity=0.30000001192092896
+            LAYER 21:75362 "矩形" 20x20 @0,0 fill=paint_2:14810 stroke=paint_2:14812/1px strokeType=solid strokeAlign=inside
+            PATH 21:75359 "路径 4" 7.499999523162842x12.5 @5.83203125,3.6455078125
+              path=[]
+          TEXT 21:75354 "请选择寺庙" 516x22 @16,11 fill=paint_2:244
+            text "请选择寺庙" font=font_2:3032
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="left"
+            textMode="auto-height"
+      GROUP 21:75368 "组 61" 636x100 @50,612
+        TEXT 21:75397 "教派图片" 64x22 @0,39 fill=paint_2:244
+          text "教派图片" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75389 "组 55" 100x100 @200,0
+          LAYER 21:75392 "矩形 63" 100x100 @0,0 fill=paint_21:43110
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75390 "组 38" 24x24 @76,0
+            LAYER 21:75391 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75583 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              effect="effect_2:562"
+              LAYER 21:75583/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75583/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75369 "组 56" 100x100 @312,0
+          LAYER 21:75370 "矩形 67" 100x100 @0,0 fill=paint_21:37452
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75371 "组 39" 24x24 @76,0
+            LAYER 21:75372 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75581 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              effect="effect_2:562"
+              LAYER 21:75581/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75581/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75385 "组 57" 100x100 @424,0
+          LAYER 21:75388 "矩形 67" 100x100 @0,0 fill=paint_21:37463
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75386 "组 39" 24x24 @76,0
+            LAYER 21:75387 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75582 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              effect="effect_2:562"
+              LAYER 21:75582/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75582/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75393 "组 58" 100x100 @536,0
+          LAYER 21:75394 "矩形 67" 100x100 @0,0 fill=paint_21:37485
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75395 "组 39" 24x24 @76,0
+            LAYER 21:75396 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75584 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              LAYER 21:75584/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75584/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75373 "组 59" 100x100 @88,0
+          LAYER 21:75384 "矩形 56" 100x100 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          TEXT 21:75380 "上传图片" 56x20 @22,48 fill=paint_2:244
+            text "上传图片" font=font_2:0132
+            textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+            opacity=0.5
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="center"
+            textMode="single-line"
+          TEXT 21:75376 "（4/5）" 45x17 @27.5,68 fill=paint_2:244
+            text "（4/5）" font=font_2:9084
+            textColor [{"start":0,"end":5,"color":"paint_2:244"}]
+            opacity=0.30000001192092896
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="center"
+            textMode="single-line"
+          GROUP 21:75374 "组 72" 24x24 @38,20
+            LAYER 21:75375 "矩形 95" 24x24 @0,0
+            INSTANCE 21:75580 "icon/Add" 20x20 @2,2 component=13:06820
+              opacity=0.5
+              GROUP 21:75580/13:06821 "add" 40x40 @0,0
+                LAYER 21:75580/13:06823 "矩形备份-2" 40x40 @0,0
+                PATH 21:75580/13:06822 "形状结合" 18.25x18.25 @0.875,0.875
+                  path=[]
+      GROUP 21:75401 "组 70" 636x100 @50,964
+        TEXT 21:75420 "关联壁画" 64x22 @0,39 fill=paint_2:244
+          text "关联壁画" font=font_2:3032
+          textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+          _color="#FFFFFF"
+          effect="effect_2:562"
+          textAlign="left"
+          textMode="single-line"
+        GROUP 21:75416 "组 55" 100x100 @200,0
+          LAYER 21:75417 "矩形 63" 100x100 @0,0 fill=paint_21:43110
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75418 "组 38" 24x24 @76,0
+            LAYER 21:75419 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75587 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              effect="effect_2:562"
+              LAYER 21:75587/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75587/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75412 "组 56" 100x100 @312,0
+          LAYER 21:75413 "矩形 67" 100x100 @0,0 fill=paint_21:37452
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75414 "组 39" 24x24 @76,0
+            LAYER 21:75415 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75586 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              effect="effect_2:562"
+              LAYER 21:75586/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75586/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75408 "组 57" 100x100 @424,0
+          LAYER 21:75409 "矩形 67" 100x100 @0,0 fill=paint_21:37463
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75410 "组 39" 24x24 @76,0
+            LAYER 21:75411 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75585 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              effect="effect_2:562"
+              LAYER 21:75585/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75585/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75424 "组 58" 100x100 @536,0
+          LAYER 21:75425 "矩形 67" 100x100 @0,0 fill=paint_21:37485
+            borderRadius="8px"
+            effect="effect_2:562"
+          GROUP 21:75426 "组 39" 24x24 @76,0
+            LAYER 21:75427 "矩形 76" 24x24 @0,0 fill=paint_2:969
+              opacity=0.800000011920929
+              borderRadius="0px 8px"
+              _color="#000000"
+              effect="effect_2:562"
+            INSTANCE 21:75588 "icon/Close" 12x12 @6,6 component=13:04994
+              opacity=0.800000011920929
+              LAYER 21:75588/13:04995 "矩形" 40x40 @0,0
+              PATH 21:75588/13:04996 "联集 51" 8.518261909484863x8.474620819091797 @1.7400139570236206,1.7700867652893066
+                path=[]
+        GROUP 21:75402 "组 59" 100x100 @88,0
+          LAYER 21:75407 "矩形 56" 100x100 @0,0 fill=paint_2:969
+            opacity=0.30000001192092896
+            borderRadius="8px"
+            _color="#000000"
+            effect="effect_2:562"
+          TEXT 21:75403 "选择壁画" 56x20 @22,56 fill=paint_2:244
+            text "选择壁画" font=font_2:0132
+            textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+            opacity=0.5
+            _color="#FFFFFF"
+            effect="effect_2:562"
+            textAlign="left"
+            textMode="single-line"
+          INSTANCE 21:75579 "Icon / LinkOutlined" 24x24 @38,24 component=21:43698
+            description="<LinkOutlined />"
+            opacity=0.5
+            effect="effect_2:562"
+            PATH 21:75579/21:43699 "Vector" 18.000585556030273x17.999122619628906 @2.9995880126953125,2.9995880126953125
+              path=[]
+      INSTANCE 21:75589 "icon/Close" 28x28 @658,30 component=13:04994
+        opacity=0.30000001192092896
+        LAYER 21:75589/13:04995 "矩形" 40x40 @0,0
+        PATH 21:75589/13:04996 "联集 51" 19.876270294189453x19.774118423461914 @4.060033798217773,4.130792617797852
+          path=[]
+      TEXT 21:75449 "教派" 48x34 @50,30 fill=paint_2:244
+        text "教派" font=font_13:8132
+        textColor [{"start":0,"end":2,"color":"paint_2:244"}]
+        _color="#FFFFFF"
+        effect="effect_2:562"
+        textAlign="left"
+        textMode="single-line"
+    FRAME 50:3854 "组 204" 1920x100 @0,0
+      flex {"flexDirection":"column","mainSizing":"auto","crossSizing":"auto"}
+      FRAME 50:3856 "导航栏" 1920x100 @0,0
+        flex {"flexDirection":"row","justifyContent":"space-between","alignItems":"center","mainSizing":"fixed","crossSizing":"auto","gap":"749px","padding":"28px 80px"}
+        FRAME 50:3863 "组 202" 854x44 @80,28
+          flex {"flexDirection":"row","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"40px"}
+          FRAME 50:3889 "组 201" 214x40 @0,2
+            flex {"flexDirection":"row","alignItems":"center","mainSizing":"auto","crossSizing":"auto","gap":"20px"}
+            LAYER 50:3890 "LOGO" 39.9999885559082x40 @0,0 fill=paint_21:47263
+            TEXT 50:3891 "观·藏密壁画" 154x40 @60,0 fill=paint_2:244
+              text "观·藏密壁画" font=font_21:47250
+              textColor [{"start":0,"end":6,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              textAlign="left"
+              textMode="single-line"
+          FRAME 50:3869 "容器 84" 88x44 @254,0 fill=paint_47:5844
+            flex {"flexDirection":"column","justifyContent":"center","alignItems":"center","mainSizing":"auto","crossSizing":"auto","padding":"8px 24px"}
+            effect="effect_47:5826"
+            borderRadius="100px"
+            TEXT 50:3870 "历史" 40x28 @24,8 fill=paint_2:244
+              text "历史" font=font_13:1633
+              textColor [{"start":0,"end":2,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              textAlign="left"
+              textMode="single-line"
+          FRAME 50:3874 "容器 89" 88x44 @382,0 fill=paint_47:5844
+            flex {"flexDirection":"column","mainSizing":"auto","crossSizing":"auto","padding":"8px 24px"}
+            effect="effect_47:5826"
+            borderRadius="100px"
+            TEXT 50:3875 "神明" 40x28 @24,8 fill=paint_2:244
+              text "神明" font=font_13:0545
+              textColor [{"start":0,"end":2,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="left"
+              textMode="single-line"
+          FRAME 50:3879 "容器 88" 88x44 @510,0 fill=paint_13:6113
+            flex {"flexDirection":"column","mainSizing":"auto","crossSizing":"auto","padding":"8px 24px"}
+            _color="rgba(255, 255, 255, 0.1)"
+            effect="effect_13:6246"
+            borderRadius="100px"
+            TEXT 50:3880 "教派" 40x28 @24,8 fill=paint_2:244
+              text "教派" font=font_13:1633
+              textColor [{"start":0,"end":2,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              textAlign="left"
+              textMode="single-line"
+          FRAME 50:3864 "容器 87" 88x44 @638,0 fill=paint_47:5844
+            flex {"flexDirection":"column","mainSizing":"auto","crossSizing":"auto","padding":"8px 24px"}
+            effect="effect_47:5826"
+            borderRadius="100px"
+            TEXT 50:3865 "寺庙" 40x28 @24,8 fill=paint_2:244
+              text "寺庙" font=font_13:1633
+              textColor [{"start":0,"end":2,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              textAlign="left"
+              textMode="single-line"
+          FRAME 50:3884 "容器 86" 88x44 @766,0 fill=paint_47:5844
+            flex {"flexDirection":"column","mainSizing":"auto","crossSizing":"auto","padding":"8px 24px"}
+            effect="effect_47:5826"
+            borderRadius="100px"
+            TEXT 50:3885 "壁画" 40x28 @24,8 fill=paint_2:244
+              text "壁画" font=font_13:1633
+              textColor [{"start":0,"end":2,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              textAlign="left"
+              textMode="single-line"
+        FRAME 50:3857 "录入按钮" 152x44 @1688,28 fill=paint_13:6113
+          flex {"flexDirection":"column","justifyContent":"center","alignItems":"center","mainSizing":"auto","crossSizing":"auto","padding":"8px 24px"}
+          _color="rgba(255, 255, 255, 0.1)"
+          effect="effect_13:6246"
+          borderRadius="100px"
+          GROUP 50:3858 "组 203" 104x28 @24,8
+            TEXT 50:3859 "录入人物" 80x28 @24,0 fill=paint_2:244
+              text "录入人物" font=font_13:0545
+              textColor [{"start":0,"end":4,"color":"paint_2:244"}]
+              _color="#FFFFFF"
+              effect="effect_2:562"
+              textAlign="left"
+              textMode="single-line"
+            INSTANCE 50:3895 "icon/Add" 16x16 @0,6 component=13:06820
+              GROUP 50:3895/13:06821 "add" 40x40 @0,0
+                LAYER 50:3895/13:06823 "矩形备份-2" 40x40 @0,0
+                PATH 50:3895/13:06822 "形状结合" 14.600000381469727x14.600000381469727 @0.699951171875,0.7001953125
+                  path=[]

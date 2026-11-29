@@ -1,0 +1,730 @@
+/* 壁画 tab：导航筛选 + 等距小卡网格 + 详情浮层 */
+(function () {
+  'use strict';
+
+  var UI = window.UI;
+  var API = window.MuralAPI;
+  var root = null;
+  var navFilters = null;
+  var scrollEl = null;
+  var plane = null;
+
+  var murals = [];
+  var persons = [];
+  var events = [];
+  var temples = [];
+
+  var cards = [];      /* [{ item, el, c, r }] */
+
+  var state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
+  var emptyNode = null;
+
+  var TOP = 120;
+  var CARD_W = 144;
+  var GAP_X = 48;
+  var PITCH_X = CARD_W + GAP_X;   /* 192 */
+  var PITCH_Y = 272;
+  var SIDE = 72;                  /* 左右安全边距 */
+
+  /* ------------------------------ 数据映射 ------------------------------ */
+  function nameOf(list, id) {
+    var hit = list.filter(function (x) { return x.id === id; })[0];
+    return hit ? hit.name : '';
+  }
+  function personNames(ids) {
+    return (ids || []).map(function (id) { return nameOf(persons, id); }).filter(Boolean);
+  }
+  function eventNames(ids) {
+    return (ids || []).map(function (id) { return nameOf(events, id); }).filter(Boolean);
+  }
+  function infoValue(id) {
+    if (!id) return '';
+    return API.enumLabel('subject', id);
+  }
+  function schoolName(id) { return API.enumLabel('artSchool', id); }
+  function templeName(id) { return nameOf(temples, id); }
+  /* 详情字段条宽度有限：去掉括号内的原文/别名，完整内容在下方简介中呈现 */
+  function shortLabel(s) { return String(s || '').replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim(); }
+
+  /* ------------------------------ 卡片 ------------------------------ */
+  function cardInner(item) {
+    var pnames = personNames(item.personIds);
+    var enames = eventNames(item.eventIds);
+    var subj = infoValue(item.subjectId);
+    var row1 = pnames.length ? ['绘制人物', pnames[0]]
+      : enames.length ? ['绘制事件', enames[0]]
+      : ['题材分类', subj];
+
+    return '<span class="mural-card__media"><img alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item)) + '"></span>' +
+      '<span class="mural-card__name">' + UI.esc(item.name) + '</span>' +
+      '<span class="mural-card__rows">' +
+        '<span class="mural-row"><i>' + UI.esc(row1[0]) + '</i><b>' + UI.dash(row1[1]) + '</b></span>' +
+        '<span class="mural-row"><i>存放寺庙</i><b>' + UI.dash(templeName(item.templeId)) + '</b></span>' +
+      '</span>' +
+      '<span class="mural-card__tick" aria-hidden="true"></span>';
+  }
+
+  function card(item, index) {
+    var el = UI.el('button', 'mural-card');
+    el.type = 'button';
+    el.dataset.index = index;
+    el.dataset.id = item.id;
+
+    el.innerHTML = cardInner(item);
+    el.addEventListener('click', function () {
+      var cur = el.__rec ? el.__rec.item : item;
+      if (selecting) {
+        /* 刚结束一次滑动连选：浏览器仍会在落点卡片上补一次 click，忽略它 */
+        if (Date.now() - dragGuard < 300) return;
+        toggleSelected(el, cur);
+        return;
+      }
+      openDetail(cur, el.querySelector('.mural-card__media img'));
+    });
+    return el;
+  }
+
+  /* ------------------------------ 批量修改 ------------------------------ */
+  var selecting = false;
+  var selected = {};
+  var batchBar = null;
+  var dragGuard = 0;
+
+  function selectedList() {
+    var out = [];
+    cards.forEach(function (rec) { if (selected[rec.item.id]) out.push(rec); });
+    return out;
+  }
+
+  function updateBatchBar() {
+    if (!batchBar) return;
+    var n = Object.keys(selected).length;
+    batchBar.querySelector('.mural-batch__count').textContent = '已选 ' + n + ' 幅';
+    batchBar.querySelector('.mural-batch__apply').disabled = !n;
+  }
+
+  function toggleSelected(el, item) {
+    if (selected[item.id]) delete selected[item.id];
+    else selected[item.id] = 1;
+    el.classList.toggle('is-selected', !!selected[item.id]);
+    updateBatchBar();
+  }
+
+  function setSelecting(on) {
+    selecting = !!on;
+    if (!on) {
+      selected = {};
+      cards.forEach(function (rec) { rec.el.classList.remove('is-selected'); });
+    }
+    if (scrollEl) scrollEl.classList.toggle('is-selecting', selecting);
+    if (batchBar) batchBar.classList.toggle('is-selecting', selecting);
+    updateBatchBar();
+  }
+
+  function batchOptions(type) {
+    return [{ id: '', label: '不修改' }].concat((API.enums[type] || []).map(function (e) {
+      return { id: e.id, label: e.label };
+    }));
+  }
+
+  function openBatchModal() {
+    var targets = selectedList();
+    if (!targets.length) { UI.toast('请先选择壁画'); return; }
+    UI.openBatch({
+      title: '批量修改（已选 ' + targets.length + ' 幅）',
+      submitText: '应用修改',
+      fields: [
+        { key: 'subjectId', label: '题材分类', options: batchOptions('subject') },
+        {
+          key: 'personId', label: '绘制人物',
+          options: [{ id: '', label: '不修改（保留原有）' }].concat(persons.map(function (p) {
+            return { id: p.id, label: p.name };
+          }))
+        },
+        { key: 'artSchoolId', label: '绘画流派', options: batchOptions('artSchool') },
+        { key: 'conditionId', label: '保存程度', options: batchOptions('condition') }
+      ],
+      onSubmit: applyBatch
+    });
+  }
+
+  function applyBatch(values) {
+    var patch = {};
+    if (values.subjectId) patch.subjectId = values.subjectId;
+    if (values.artSchoolId) patch.artSchoolId = values.artSchoolId;
+    if (values.conditionId) patch.conditionId = values.conditionId;
+    if (values.personId) patch.personIds = [values.personId];
+    if (!Object.keys(patch).length) { UI.toast('没有选择要修改的字段'); return; }
+
+    var targets = selectedList();
+    var failed = 0;
+    UI.toast('正在修改 ' + targets.length + ' 幅壁画…');
+    targets.reduce(function (chain, rec) {
+      return chain.then(function () {
+        return API.update('mural', rec.item.id, patch).then(function (fresh) {
+          rec.item = Object.assign({}, rec.item, fresh || {}, patch);
+          rec.el.innerHTML = cardInner(rec.item);
+        }).catch(function () { failed++; });
+      });
+    }, Promise.resolve()).then(function () {
+      setSelecting(false);
+      applyView();
+      UI.toast(failed ? '有 ' + failed + ' 幅修改失败' : '已修改 ' + targets.length + ' 幅壁画');
+    });
+  }
+
+  /* 滑动连选：选择模式下按住拖出选框，命中的卡片加入已选；从卡片上起手同样生效 */
+  function marqueeStart(e) {
+    if (!selecting || e.button) return;
+    if (e.target.closest('.mural-batch')) return;
+    var sx = e.clientX, sy = e.clientY;
+    var moved = false;
+    var box = null;
+    e.preventDefault();
+
+    function ensureBox() {
+      if (box) return;
+      box = document.createElement('div');
+      box.className = 'mural-marquee';
+      document.body.appendChild(box);
+    }
+
+    function onMove(ev) {
+      var dx = Math.abs(ev.clientX - sx), dy = Math.abs(ev.clientY - sy);
+      if (!moved && dx + dy < 6) return;
+      moved = true;
+      ensureBox();
+      var x = Math.min(sx, ev.clientX), y = Math.min(sy, ev.clientY);
+      var w = Math.abs(ev.clientX - sx), h = Math.abs(ev.clientY - sy);
+      box.style.left = x + 'px';
+      box.style.top = y + 'px';
+      box.style.width = w + 'px';
+      box.style.height = h + 'px';
+      var right = x + w, bottom = y + h;
+      cards.forEach(function (rec) {
+        if (rec.el.style.display === 'none') return;
+        var r = rec.el.getBoundingClientRect();
+        if (r.left < right && r.right > x && r.top < bottom && r.bottom > y) {
+          if (!selected[rec.item.id]) toggleSelected(rec.el, rec.item);
+        }
+      });
+    }
+    function onUp() {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (box && box.parentNode) box.parentNode.removeChild(box);
+      if (moved) dragGuard = Date.now();
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  }
+
+  function buildBatchBar() {
+    batchBar = UI.el('div', 'mural-batch');
+    batchBar.innerHTML =
+      '<button class="btn-glass mural-batch__toggle" type="button">' + UI.icon('i-edit') + '<span>批量修改</span></button>' +
+      '<div class="mural-batch__panel">' +
+        '<span class="mural-batch__count">已选 0 幅</span>' +
+        '<button class="btn-glass mural-batch__apply" type="button" disabled>修改</button>' +
+        '<button class="btn-glass btn-glass--quiet mural-batch__cancel" type="button">取消</button>' +
+      '</div>';
+    batchBar.querySelector('.mural-batch__toggle').addEventListener('click', function () { setSelecting(true); });
+    batchBar.querySelector('.mural-batch__cancel').addEventListener('click', function () { setSelecting(false); });
+    batchBar.querySelector('.mural-batch__apply').addEventListener('click', openBatchModal);
+    root.appendChild(batchBar);
+  }
+
+  function layout(list) {
+    var n = list.length;
+    if (!n) return;
+    /* 可用宽度扣除左右各 160 安全边距；列数按 160+80 步进自动增减，多余卡片换行 */
+    var viewW = scrollEl ? scrollEl.clientWidth : 1440;
+    var avail = Math.max(CARD_W, viewW - SIDE * 2);
+    var cols = Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
+    var maxY = 0;
+    list.forEach(function (rec, i) {
+      var c = i % cols;
+      var r = Math.floor(i / cols);
+      rec.el.style.transform = 'translate3d(' + (c * PITCH_X) + 'px,' + (TOP + r * PITCH_Y) + 'px,0)';
+      rec.c = c;
+      rec.r = r;
+      maxY = Math.max(maxY, TOP + r * PITCH_Y + 224);
+    });
+    /* 网格整体居中，左右余量不小于 160 */
+    plane.style.width = (cols * PITCH_X - GAP_X) + 'px';
+    plane.style.height = (maxY + 200) + 'px';
+    syncFilterClip();
+  }
+
+  /* 按当前筛选 + 搜索词显隐卡片，只对可见卡片重新排版 */
+  function applyView() {
+    if (!plane) return;
+    var visible = [];
+    cards.forEach(function (rec) {
+      rec.vis = matches(rec.item);
+      rec.el.style.display = rec.vis ? '' : 'none';
+      if (rec.vis) visible.push(rec);
+    });
+    if (emptyNode) {
+      if (emptyNode.parentNode) emptyNode.parentNode.removeChild(emptyNode);
+      emptyNode = null;
+    }
+    if (!visible.length) {
+      plane.style.width = '0px';
+      plane.style.height = '0px';
+      var filtered = state.subject || state.person || state.temple || state.school || state.condition;
+      emptyNode = UI.emptyState(scrollEl, {
+        title: state.q ? '没有找到相关壁画' : '没有符合条件的壁画',
+        text: state.q ? '试试更换关键词，或清除全部条件。' : '试试放宽筛选条件，或重新选择分类。',
+        actionLabel: (state.q || filtered) ? '清除全部条件' : '录入壁画',
+        actionIcon: (state.q || filtered) ? false : undefined,
+        onAction: function () {
+          if (!state.q && !filtered) { create(); return; }
+          state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
+          buildFilters();
+          applyView();
+          if (window.NavSearch) window.NavSearch.clear();
+        }
+      });
+      return;
+    }
+    layout(visible);
+  }
+
+  /* 三项均布：左 logo / 中间筛选 / 右侧按钮。可用宽度放不下四项筛选时，
+     整组折叠为一个「筛选」菜单，按钮仍固定在右侧 48 安全边距 */
+  var filterToggle = null;
+  var filterMenu = null;
+
+  function closeFilterMenu() {
+    if (!filterMenu) return;
+    var pop = filterMenu;
+    filterMenu = null;
+    pop.classList.remove('is-open');
+    if (filterToggle) filterToggle.classList.remove('is-open');
+    setTimeout(function () { if (pop.parentNode) pop.parentNode.removeChild(pop); }, 160);
+  }
+
+  function positionFilterMenu(pop, anchor) {
+    var r = anchor.getBoundingClientRect();
+    var w = pop.offsetWidth;
+    var h = pop.offsetHeight;
+    var vw = window.innerWidth;
+    var vh = window.innerHeight;
+    var left = Math.max(12, Math.min(r.left + r.width / 2 - w / 2, vw - w - 12));
+    var top = r.bottom + 8;
+    if (top + h > vh - 12) top = Math.max(12, r.top - h - 8);
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function openFilterMenu() {
+    if (!filterToggle) return;
+    if (filterMenu) { closeFilterMenu(); return; }
+    var pop = UI.el('div', 'filter-menu');
+    defs().forEach(function (def) {
+      if (def.key === 'person') withOther(def, countOf(function (m) { return !personIdsOf(m).length; }));
+      if (def.key === 'temple') withOther(def, countOf(function (m) { return !m.templeId; }));
+      var val = state[def.key];
+      var chosen = def.options.filter(function (o) { return o.value === val; })[0];
+      var row = UI.el('button', 'filter-menu__opt' + (val ? ' is-set' : ''));
+      row.type = 'button';
+      row.innerHTML = '<span>' + UI.esc(def.label) + '</span><b>' +
+        UI.esc(chosen ? chosen.label : '全部') + '</b>' + UI.icon('i-chev-down');
+      row.addEventListener('click', function () {
+        var options = allOption(def);
+        UI.openDropdown({
+          anchor: row,
+          options: options,
+          value: val,
+          placeholder: '请输入',
+          total: def.options.length,
+          onChange: function (v) {
+            state[def.key] = v;
+            applyState();
+          }
+        });
+        closeFilterMenu();
+      });
+      pop.appendChild(row);
+    });
+    document.body.appendChild(pop);
+    filterMenu = pop;
+    positionFilterMenu(pop, filterToggle);
+    filterToggle.classList.add('is-open');
+    requestAnimationFrame(function () { pop.classList.add('is-open'); });
+  }
+
+  document.addEventListener('pointerdown', function (e) {
+    if (!filterMenu) return;
+    if (filterMenu.contains(e.target)) return;
+    if (filterToggle && filterToggle.contains(e.target)) return;
+    closeFilterMenu();
+  }, true);
+
+  /* 折叠阈值：比较四项筛选的固有宽度与导航剩余空间（左右内边距 48×2，块间留白 24×2） */
+  function measureFilters() {
+    var collapsed = navFilters.classList.contains('is-collapsed');
+    if (collapsed) navFilters.classList.remove('is-collapsed');
+    var w = navFilters.scrollWidth;
+    if (collapsed) navFilters.classList.add('is-collapsed');
+    return w;
+  }
+
+  function syncFilterClip() {
+    if (!navFilters) return;
+    var nav = document.getElementById('nav');
+    var left = nav && nav.querySelector('.nav__left');
+    var enter = document.getElementById('enterBtn');
+    if (!nav || !left || !enter) return;
+    var need = parseFloat(navFilters.dataset.need) || 0;
+    /* 首次进入壁画 tab 时筛选组才显示，此处补量一次展开态宽度 */
+    if (getComputedStyle(navFilters).display !== 'none') {
+      var measured = measureFilters();
+      if (measured) { need = measured; navFilters.dataset.need = measured; }
+    }
+    if (!need) return;
+    /* 导航三块：左 logo+tab / 筛选 / 右侧操作组（搜索+下载+录入） */
+    var navStyle = getComputedStyle(nav);
+    var pad = parseFloat(navStyle.paddingLeft) || 0;
+    var actions = document.getElementById('navActions');
+    var actionsW = actions ? actions.offsetWidth : (enter ? enter.offsetWidth : 0);
+    var gaps = 2 * (parseFloat(navStyle.columnGap) || 0);
+    var avail = nav.clientWidth - pad * 2 - left.offsetWidth - actionsW - gaps;
+    var collapsed = need > avail;
+    if (collapsed === navFilters.classList.contains('is-collapsed')) return;
+    navFilters.classList.toggle('is-collapsed', collapsed);
+    if (collapsed) closeFilterMenu();
+  }
+
+  var resizeTimer = null;
+  window.addEventListener('resize', function () {
+    closeFilterMenu();
+    if (!cards.length) { syncFilterClip(); return; }
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () { applyView(); syncFilterClip(); }, 120);
+  });
+
+  /* ------------------------------ 筛选条 ------------------------------ */
+  /* 下拉选项后标注收录的壁画数量（全量统计，不随其他筛选联动） */
+  function countOf(match) {
+    var n = 0;
+    for (var i = 0; i < murals.length; i++) if (match(murals[i])) n++;
+    return n;
+  }
+
+  /* 「其他」兜底：选择其他 = 显式选了「其他」+ 尚未选择该属性的记录 */
+  function personIdsOf(m) { return m.personIds || (m.personId ? [m.personId] : []); }
+  function otherIdOf(type) {
+    var hit = (API.enums[type] || []).filter(function (e) { return e.label === '其他'; })[0];
+    return hit ? hit.id : null;
+  }
+  var OTHER_SUBJECT = otherIdOf('subject');
+  var OTHER_SCHOOL = otherIdOf('artSchool');
+  var OTHER_CONDITION = otherIdOf('condition');
+  var OTHER_PERSON = '__other_person__';
+  var OTHER_TEMPLE = '__other_temple__';
+
+  function defs() {
+    return [
+      { key: 'subject', label: '题材', other: OTHER_SUBJECT, options: API.usedEnum('subject', 'subjectId').map(function (e) {
+        return { value: e.id, label: e.label, count: countOf(function (m) {
+          if (e.id === OTHER_SUBJECT) return !m.subjectId || m.subjectId === e.id;
+          return m.subjectId === e.id;
+        }) };
+      }) },
+      { key: 'person', label: '人物', other: OTHER_PERSON, options: API.usedPersons().map(function (p) {
+        return { value: p.id, label: p.name, count: countOf(function (m) { return personIdsOf(m).indexOf(p.id) >= 0; }) };
+      }) },
+      { key: 'temple', label: '寺庙', other: OTHER_TEMPLE, options: API.usedTemples().map(function (t) {
+        return { value: t.id, label: t.name, count: countOf(function (m) { return m.templeId === t.id; }) };
+      }) },
+      { key: 'school', label: '流派', other: OTHER_SCHOOL, options: API.usedEnum('artSchool', 'artSchoolId').map(function (e) {
+        return { value: e.id, label: e.label, count: countOf(function (m) {
+          if (e.id === OTHER_SCHOOL) return !m.artSchoolId || m.artSchoolId === e.id;
+          return m.artSchoolId === e.id;
+        }) };
+      }) },
+      { key: 'condition', label: '保存', other: OTHER_CONDITION, options: (API.enums.condition || []).map(function (e) {
+        return { value: e.id, label: e.label, count: countOf(function (m) {
+          if (e.id === OTHER_CONDITION) return !m.conditionId || m.conditionId === e.id;
+          return m.conditionId === e.id;
+        }) };
+      }) }
+    ];
+  }
+
+  /* 人物/寺庙没有枚举表，补一个「其他」选项兜住未设置该属性的壁画 */
+  function withOther(def, count) {
+    if (!def.other || def.options.some(function (o) { return o.value === def.other; })) return def;
+    def.options = def.options.concat([{ value: def.other, label: '其他', count: count }]);
+    return def;
+  }
+
+  function allOption(def) {
+    return [{ id: '', label: '全部', count: murals.length }].concat(def.options.map(function (o) {
+      return { id: o.value, label: o.label, count: o.count };
+    }));
+  }
+
+  function applyState() {
+    buildFilters();
+    applyView();
+  }
+
+  function buildFilters() {
+    if (!navFilters) return;
+    closeFilterMenu();
+    navFilters.innerHTML = '';
+    defs().forEach(function (def) {
+      if (def.key === 'person') withOther(def, countOf(function (m) { return !personIdsOf(m).length; }));
+      if (def.key === 'temple') withOther(def, countOf(function (m) { return !m.templeId; }));
+      var val = state[def.key];
+      var chosen = def.options.filter(function (o) { return o.value === val; })[0];
+      var wrap = UI.el('div', 'filter' + (val ? ' is-set' : ''));
+      var btn = UI.el('button', 'filter__btn');
+      btn.type = 'button';
+      var labelText = chosen ? chosen.label : def.label;
+      btn.innerHTML = '<span>' + UI.esc(labelText) + '</span>' + UI.icon('i-chev-down');
+      btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var options = allOption(def);
+        wrap.classList.add('is-open');
+        UI.openDropdown({
+          anchor: btn,
+          options: options,
+          value: val,
+          placeholder: '请输入',
+          total: def.options.length,
+          onChange: function (v) {
+            state[def.key] = v;
+            applyState();
+          },
+          onClose: function () { wrap.classList.remove('is-open'); }
+        });
+      });
+      wrap.appendChild(btn);
+      navFilters.appendChild(wrap);
+    });
+
+    filterToggle = UI.el('button', 'nav__filter-toggle' + (state.subject || state.person || state.temple || state.school || state.condition ? ' is-set' : ''));
+    filterToggle.type = 'button';
+    filterToggle.innerHTML = '<span>筛选</span>' + UI.icon('i-chev-down');
+    filterToggle.addEventListener('click', function (e) {
+      e.stopPropagation();
+      openFilterMenu();
+    });
+    navFilters.appendChild(filterToggle);
+
+    /* 量取展开态下四项筛选的固有宽度作为折叠阈值，量完恢复折叠态 */
+    var wasCollapsed = navFilters.classList.contains('is-collapsed');
+    navFilters.classList.remove('is-collapsed');
+    navFilters.dataset.need = Math.ceil(navFilters.scrollWidth);
+    if (wasCollapsed) navFilters.classList.add('is-collapsed');
+    syncFilterClip();
+  }
+
+  /* ------------------------------ 渲染 ------------------------------ */
+  function normText(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, '');
+  }
+
+  function matches(m) {
+    if (state.condition === OTHER_CONDITION) {
+      if (m.conditionId && m.conditionId !== OTHER_CONDITION) return false;
+    } else if (state.condition && m.conditionId !== state.condition) return false;
+    if (state.subject) {
+      if (state.subject === OTHER_SUBJECT) {
+        if (m.subjectId && m.subjectId !== OTHER_SUBJECT) return false;
+      } else if (m.subjectId !== state.subject) return false;
+    }
+    if (state.school) {
+      if (state.school === OTHER_SCHOOL) {
+        if (m.artSchoolId && m.artSchoolId !== OTHER_SCHOOL) return false;
+      } else if (m.artSchoolId !== state.school) return false;
+    }
+    if (state.temple) {
+      if (state.temple === OTHER_TEMPLE) {
+        if (m.templeId) return false;
+      } else if (m.templeId !== state.temple) return false;
+    }
+    if (state.person) {
+      var ids = personIdsOf(m);
+      if (state.person === OTHER_PERSON) {
+        if (ids.length) return false;
+      } else if (ids.indexOf(state.person) < 0) return false;
+    }
+    if (state.q) {
+      /* 名称 / 拼音命中；人物与寺庙请用左侧筛选项 */
+      if (normText([m.name, m.pinyin].join('|')).indexOf(state.q) < 0) return false;
+    }
+    return true;
+  }
+
+  function render() {
+    if (!root) return;
+    Promise.all([
+      API.list('mural'), API.list('person'), API.list('event'), API.list('temple')
+    ]).then(function (res) {
+      murals = res[0].items || [];
+      persons = res[1].items || [];
+      events = res[2].items || [];
+      temples = res[3].items || [];
+
+      buildFilters();
+      root.innerHTML = '';
+      cards = [];
+      plane = null;
+      emptyNode = null;
+      selecting = false;
+      selected = {};
+      batchBar = null;
+
+      scrollEl = UI.el('div', 'mural');
+      plane = UI.el('div', 'mural__plane');
+      scrollEl.appendChild(plane);
+      root.appendChild(scrollEl);
+      root.appendChild(UI.el('div', 'tab-mask tab-mask--bottom'));
+
+      if (!murals.length) {
+        UI.emptyState(scrollEl, {
+          title: '暂无壁画',
+          text: '壁画数据尚未接入，接入后将以等距卡片网格陈列。',
+          hint: '可先用「录入壁画」添加第一条记录',
+          actionLabel: '录入壁画',
+          onAction: create
+        });
+        return;
+      }
+
+      murals.forEach(function (item, i) {
+        var el = card(item, i);
+        plane.appendChild(el);
+        var rec = { item: item, el: el, c: 0, r: 0 };
+        el.__rec = rec;
+        cards.push(rec);
+      });
+
+      buildBatchBar();
+      scrollEl.addEventListener('pointerdown', marqueeStart);
+      applyView();
+    });
+  }
+
+  var searchTimer = 0;
+  function search(q) {
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      state.q = normText(q);
+      applyView();
+    }, 90);
+  }
+
+  function create() {
+    UI.openForm('mural', null, { onSaved: render });
+  }
+
+  function actionsFor(item) {
+    return [
+      {
+        label: '编辑',
+        onClick: function () {
+          UI.openForm('mural', item, {
+            onSaved: function () {
+              render();
+              API.get('mural', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
+            }
+          });
+        }
+      },
+      {
+        label: '删除', danger: true,
+        onClick: function () {
+          UI.confirm({
+            title: '删除壁画',
+            text: '删除「' + item.name + '」后不可恢复，确定删除吗？',
+            okText: '删除'
+          }).then(function (ok) {
+            if (!ok) return;
+            API.remove('mural', item.id).then(function () {
+              UI.closeDetail();
+              render();
+              UI.toast('已删除');
+            });
+          });
+        }
+      }
+    ];
+  }
+
+  function openDetail(item, sourceEl) {
+    if (!item) return;
+    /* 从人物/事件/寺庙详情跨 tab 打开时，壁画 tab 的引用缓存可能尚未填充 */
+    if (!persons.length || !events.length || !temples.length) {
+      Promise.all([API.list('person'), API.list('event'), API.list('temple')]).then(function (res) {
+        if (!persons.length) persons = res[0].items || [];
+        if (!events.length) events = res[1].items || [];
+        if (!temples.length) temples = res[2].items || [];
+        buildDetail(item, sourceEl);
+      });
+      return;
+    }
+    buildDetail(item, sourceEl);
+  }
+
+  function buildDetail(item, sourceEl) {
+    var school = schoolName(item.artSchoolId);
+    var periodText = item.period ? item.period + '年' : '';
+    var eraText = item.eraText || '';
+    var blocks = [
+      {
+        type: 'kvrow',
+        items: [
+          { label: '题材分类', value: infoValue(item.subjectId), w: 48 },
+          { label: '绘制人物', w: 48, links: UI.refLinks('person', item.personIds, persons) },
+          { label: '绘制事件', w: 48, links: UI.refLinks('event', item.eventIds, events) },
+          { label: '绘制时期', value: periodText, w: 48 },
+          { label: '存放寺庙', w: 48, links: UI.refLinks('temple', item.templeId ? [item.templeId] : [], temples, { short: true }) },
+          { label: '绘画流派', value: shortLabel(school), w: 48 },
+          { label: '保存程度', value: API.enumLabel('condition', item.conditionId), w: 48 }
+        ]
+      }
+    ];
+    if (eraText && eraText !== periodText) {
+      blocks.push({ type: 'text', label: '完整绘制年代', value: eraText });
+    }
+    blocks.push(
+      { type: 'text', label: '存放位置', value: item.location || '—' },
+      { type: 'text', label: '绘画流派简介', value: API.artSchoolIntro(item.artSchoolId) || '—' },
+      { type: 'text', label: '壁画来源', value: item.imageSource || '—' }
+    );
+    UI.openDetail({
+      title: item.name,
+      pinyin: item.pinyin,
+      mediaLabel: item.name,
+      images: UI.detailImages(item),
+      source: sourceEl || null,
+      data: item,
+      blocks: blocks,
+      actions: actionsFor(item)
+    });
+  }
+
+  window.Tabs = window.Tabs || {};
+  window.Tabs.mural = {
+    init: function (el) {
+      root = el;
+      navFilters = document.getElementById('navFilters');
+    },
+    render: render,
+    enter: function () { if (plane) applyView(); syncFilterClip(); },
+    leave: function () {
+      if (selecting) setSelecting(false);
+      UI.closeDropdown();
+      closeFilterMenu();
+    },
+    create: create,
+    search: search,
+    openDetail: openDetail
+  };
+})();

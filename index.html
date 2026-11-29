@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>观·藏密壁画</title>
+<link rel="icon" type="image/png" href="assets/design/logo2.png">
+<link rel="stylesheet" href="assets/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/tabs.css">
+<link rel="stylesheet" href="css/overlay.css">
+</head>
+<body class="is-booting">
+
+<svg class="sprite" aria-hidden="true" focusable="false">
+  <!-- 设计稿 icon/Add：DSL 中该实例矢量 path 为空、无 svgShortKey，按 16×16 外框 + 14.6 跨度做最小近似 -->
+  <symbol id="i-add" viewBox="0 0 16 16"><path d="M8 .7v14.6M.7 8h14.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M5.75 5.75l12.5 12.5M18.25 5.75L5.75 18.25" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-chev-left" viewBox="0 0 24 24"><path d="M14.8 5.6L8.4 12l6.4 6.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev-right" viewBox="0 0 24 24"><path d="M9.2 5.6L15.6 12l-6.4 6.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-chev-down" viewBox="0 0 24 24"><path d="M6 9.4l6 6 6-6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M12 5.2a6.8 6.8 0 1 1-6.6 5.4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/><path d="M12 2.6l3 2.6-3 2.6z" fill="currentColor"/><path d="M9.4 12.2c2.4-1.6 2.9-3.4 2.9-3.4s.6 1.9 3 3.5c1 .7 1.6 1.6 1.6 2.6a3.6 3.6 0 1 1-7.2 0c0-1 .7-2 1.7-2.7z" fill="none" stroke="currentColor" stroke-width="1.3"/></symbol>
+  <symbol id="i-zoom" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.9 14.9l4.4 4.4M8.2 10.5h4.6M10.5 8.2v4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-zoom-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M14.9 14.9l4.4 4.4M8.2 10.5h4.6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M5 7h14M9.6 7V5.4c0-.5.4-.9.9-.9h3c.5 0 .9.4.9.9V7M7.2 7l.7 11.3c0 .6.5 1 1 1h6.2c.5 0 1-.4 1-1L16.8 7" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4.8 19.2l.9-3.8L16.4 4.7a1.7 1.7 0 0 1 2.4 0l.5.5a1.7 1.7 0 0 1 0 2.4L8.6 18.3l-3.8.9z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3.6" y="4.6" width="16.8" height="14.8" rx="2" fill="none" stroke="currentColor" stroke-width="1.4"/><circle cx="9" cy="9.8" r="1.5" fill="currentColor"/><path d="M4.6 17.4l4.8-4.6 4 3.7 2.6-2.4 3.4 3.1" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M8.4 12.2V6.6a1.4 1.4 0 0 1 2.8 0v4.5M11.2 11.1V5.2a1.4 1.4 0 0 1 2.8 0v5.9M14 11.3V6.4a1.4 1.4 0 0 1 2.8 0v6.1M16.8 12.5v2.1c0 3.1-2.1 5.2-5.2 5.2-2.3 0-3.4-1.1-4.4-2.8l-2-3.4a1.5 1.5 0 0 1 2.3-1.9l1.5 1.4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+</svg>
+
+<header class="nav" id="nav">
+  <div class="nav__left">
+    <a class="brand" href="#" data-tab="deity" aria-label="观·藏密壁画">
+      <img class="brand__logo" src="assets/design/logo2.png" alt="">
+      <span class="brand__name">观·藏密壁画</span>
+    </a>
+    <nav class="nav__tabs" id="navTabs" aria-label="主导航">
+      <span class="nav__glider" id="navGlider" aria-hidden="true"><span class="nav__glider-ring"></span></span>
+      <button class="nav__tab" data-tab="history" type="button">历史</button>
+      <button class="nav__tab is-active" data-tab="deity" type="button">神明</button>
+      <button class="nav__tab" data-tab="sect" type="button">教派</button>
+      <button class="nav__tab" data-tab="temple" type="button">寺庙</button>
+      <button class="nav__tab" data-tab="mural" type="button">壁画</button>
+    </nav>
+  </div>
+  <div class="nav__filters" id="navFilters" aria-label="壁画筛选"></div>
+  <div class="nav__actions" id="navActions">
+    <div class="nav-search" id="navSearch" role="search">
+      <span class="nav-search__ico" aria-hidden="true"></span>
+      <input class="nav-search__input" id="navSearchInput" type="text" placeholder="搜索" autocomplete="off" spellcheck="false" aria-label="搜索">
+    </div>
+    <button class="btn-glass btn-export" id="exportBtn" type="button" title="导出 5 个子表（Excel）" aria-label="导出 5 个子表">下载</button>
+    <button class="btn-glass btn-enter" id="enterBtn" type="button">
+      <svg class="ico ico--16"><use href="#i-add"></use></svg>
+      <span id="enterLabel">录入人物</span>
+    </button>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <section class="view" id="view-history" data-view="history" aria-label="历史"></section>
+  <section class="view" id="view-deity" data-view="deity" aria-label="神明"></section>
+  <section class="view" id="view-sect" data-view="sect" aria-label="教派"></section>
+  <section class="view" id="view-temple" data-view="temple" aria-label="寺庙"></section>
+  <section class="view" id="view-mural" data-view="mural" aria-label="壁画"></section>
+</main>
+
+<div class="detail" id="detail" aria-hidden="true" role="dialog" aria-modal="true" aria-label="详情">
+  <div class="detail__media" id="detailMedia">
+    <div class="detail__stage">
+      <div class="detail__hero-clip">
+        <img class="detail__hero" id="detailHero" alt="">
+        <div class="detail__hero-shade"></div>
+        <div class="detail__hero-empty" id="detailHeroEmpty">
+          <svg class="ico ico--40"><use href="#i-image"></use></svg>
+          <span>暂无图片</span>
+        </div>
+      </div>
+      <div class="detail__media-bar" id="detailMediaBar">
+        <h2 class="detail__media-title" id="detailMediaTitle"></h2>
+        <div class="detail__pager" id="detailPager">
+          <button class="pager__btn" data-step="-1" type="button" aria-label="上一张"><svg class="ico ico--20"><use href="#i-chev-left"></use></svg></button>
+          <span class="pager__num"><b id="pagerCur">1</b><i>/</i><span id="pagerTotal">1</span></span>
+          <button class="pager__btn" data-step="1" type="button" aria-label="下一张"><svg class="ico ico--20"><use href="#i-chev-right"></use></svg></button>
+        </div>
+      </div>
+    </div>
+    <div class="detail__hint" id="detailHint" hidden>
+      <svg class="ico ico--28"><use href="#i-rotate"></use></svg>
+      <span id="detailHintText">拖动 360° 旋转，滚轮/双指缩放</span>
+    </div>
+  </div>
+  <aside class="detail__panel">
+    <div class="detail__scroll" id="detailScroll"></div>
+  </aside>
+  <button class="detail__close btn-icon" id="detailClose" type="button" aria-label="关闭详情">
+    <svg class="ico ico--24"><use href="#i-close"></use></svg>
+  </button>
+</div>
+
+<div class="modal" id="modal" aria-hidden="true" role="dialog" aria-modal="true">
+  <div class="modal__panel" id="modalPanel">
+    <header class="modal__head">
+      <h2 class="modal__title" id="modalTitle">教派</h2>
+      <button class="btn-icon modal__close" id="modalClose" type="button" aria-label="关闭">
+        <svg class="ico ico--28"><use href="#i-close"></use></svg>
+      </button>
+    </header>
+    <div class="modal__body" id="modalBody"></div>
+    <footer class="modal__foot" id="modalFoot">
+      <button class="btn-glass modal__submit" id="modalSubmit" type="button">完成</button>
+    </footer>
+  </div>
+</div>
+
+<div class="confirm" id="confirm" aria-hidden="true" role="alertdialog" aria-modal="true">
+  <div class="confirm__panel">
+    <h3 class="confirm__title" id="confirmTitle">删除</h3>
+    <p class="confirm__text" id="confirmText">删除后不可恢复，确定删除吗？</p>
+    <div class="confirm__actions">
+      <button class="btn-glass btn-glass--quiet" id="confirmCancel" type="button">取消</button>
+      <button class="btn-glass btn-glass--danger" id="confirmOk" type="button">删除</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script src="js/data.generated.js"></script>
+<script src="js/data.overrides.js"></script>
+<script src="js/data.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/tabs/sect.js"></script>
+<script src="js/tabs/event.js"></script>
+<script src="assets/vendor/leaflet/leaflet.js"></script>
+<script src="js/tabs/temple.js"></script>
+<script src="js/tabs/figure.js"></script>
+<script src="js/tabs/mural.js"></script>
+<script src="js/export.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

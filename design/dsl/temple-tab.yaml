@@ -1,0 +1,1695 @@
+dsl:
+  styles:
+    effect_13:6246:
+      value: []
+    effect_21:62202:
+      value:
+        - "box-shadow: inset 0px 0px 100px 0px #000000;"
+    effect_2:562:
+      value: []
+    effect_47:5826:
+      value: []
+    font_13:0545:
+      value:
+        family: PingFang SC
+        size: 20
+        style: "{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}"
+        decoration: none
+        case: none
+        lineHeight: auto
+        letterSpacing: auto
+        weight: "400"
+    font_13:1319:
+      value:
+        family: PingFang SC
+        size: 14
+        style: "{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}"
+        decoration: none
+        case: none
+        lineHeight: "20"
+        letterSpacing: auto
+        weight: "400"
+    font_13:1633:
+      value:
+        family: PingFang SC
+        size: 20
+        style: "{\"fontStyle\":\"常规体\",\"opsz\":\"auto\"}"
+        decoration: none
+        case: none
+        lineHeight: "20"
+        letterSpacing: auto
+        weight: "400"
+    font_21:0660:
+      value:
+        family: PingFang SC
+        size: 20
+        style: "{\"fontStyle\":\"中黑体\",\"opsz\":\"auto\"}"
+        decoration: none
+        case: none
+        lineHeight: auto
+        letterSpacing: auto
+        weight: "500"
+    font_21:47250:
+      value:
+        family: PingFang SC
+        size: 28
+        style: "{\"fontStyle\":\"中粗体\",\"opsz\":\"auto\"}"
+        decoration: none
+        case: none
+        lineHeight: "40"
+        letterSpacing: auto
+        weight: "600"
+    paint_13:05056:
+      value:
+        - radial-gradient(NaN% 50% at 50% 50%, rgba(26, 26, 26, NaN) NaN%, rgba(0, 0, 0, NaN) 100%)
+    paint_13:6113:
+      value:
+        - rgba(255, 255, 255, 0.1)
+    paint_21:00988:
+      value:
+        - rgba(255, 255, 255, 0.5)
+    paint_21:36351:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/00db03a737b23a250f4cd83f435644f1.jpeg
+          filters: ""
+    paint_21:47263:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/53eadc7264dec499d1c7e27655e27001.png
+          filters: ""
+    paint_21:58389:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/9373454874bc8e35d15e64c410cdc3fc.png
+          filters: ""
+    paint_21:62026:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/5d88a5129f7093d78672b810258256ef.webp
+          filters: ""
+    paint_2:244:
+      value:
+        - "#FFFFFF"
+    paint_2:969:
+      value:
+        - "#000000"
+    paint_47:5844:
+      value: []
+    paint_50:3119:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/93bb85cf8e783c928fc33d8041988c11.png
+          filters: ""
+    paint_50:3153:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/321d3e66080d02854ee0c66274e179fc.png
+          filters: ""
+    paint_50:3195:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/0322d058f6dcb643fe043000300ba42e.png
+          filters: ""
+    paint_50:3239:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/91086ba95d0bb5c235c5326d2c21ffa6.png
+          filters: ""
+    paint_50:3279:
+      value:
+        - url: https://mastergo-default.oss-cn-hangzhou.aliyuncs.com/127934472087409/127934472087410/9b42d219eba3efafc8d1a4fd0327b260.png
+          filters: ""
+  nodes:
+    - type: FRAME
+      id: "21:77173"
+      name: 寺庙tab
+      layoutStyle:
+        width: 1920
+        height: 1080
+        relativeX: 0
+        relativeY: 0
+      fill: paint_13:05056
+      _color: radial-gradient(NaN% 50% at 50% 50%, rgba(26, 26, 26, NaN) NaN%, rgba(0, 0, 0, NaN) 100%)
+      children:
+        - type: LAYER
+          id: "21:79415"
+          name: huaban-6937259516
+          layoutStyle:
+            width: 6844
+            height: 6844
+            relativeX: -2462
+            relativeY: -2882
+          opacity: 0.30000001192092896
+          fill: paint_21:62026
+          effect: effect_21:62202
+        - type: LAYER
+          id: "50:4096"
+          name: 矩形 125
+          layoutStyle:
+            width: 1920
+            height: 1080
+            relativeX: 0
+            relativeY: 0
+          opacity: 0.20000000298023224
+          fill: paint_2:969
+          _color: "#000000"
+        - type: FRAME
+          id: "50:2746"
+          name: 容器 121
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 368
+            relativeY: 238
+          children:
+            - type: FRAME
+              id: "21:77544"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "21:77545"
+                  name: 白居寺
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "21:77549"
+                  name: 甘肃·兰州
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:2977"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:2708"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_21:36351
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:2970"
+                  name: 组 285
+                  layoutStyle:
+                    width: 52
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:2969"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:2878"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:2978"
+          name: 容器 122
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 575
+            relativeY: 344
+          children:
+            - type: FRAME
+              id: "50:2979"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:2980"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:2984"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:2988"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:2989"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_50:3119
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:2990"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:2991"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:2992"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:2995"
+          name: 容器 123
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 782
+            relativeY: 450
+          children:
+            - type: FRAME
+              id: "50:2996"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:2997"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:3001"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:3005"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:3006"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_21:36351
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:3007"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:3008"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:3009"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:3012"
+          name: 容器 124
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 989
+            relativeY: 344
+          children:
+            - type: FRAME
+              id: "50:3013"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:3014"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:3018"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:3022"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:3023"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_50:3239
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:3024"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:3025"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:3026"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:3029"
+          name: 容器 125
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 428
+            relativeY: 614
+          children:
+            - type: FRAME
+              id: "50:3030"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:3031"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:3035"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:3039"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:3040"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_50:3153
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:3041"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:3042"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:3043"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:3046"
+          name: 容器 126
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 1196
+            relativeY: 238
+          children:
+            - type: FRAME
+              id: "50:3047"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:3048"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:3052"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:3056"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:3057"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_50:3279
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:3058"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:3059"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:3060"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:3063"
+          name: 容器 127
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 1316
+            relativeY: 540
+          children:
+            - type: FRAME
+              id: "50:3064"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:3065"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:3069"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:3073"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:3074"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_21:36351
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:3075"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:3076"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:3077"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:3080"
+          name: 容器 128
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 1109
+            relativeY: 694
+          children:
+            - type: FRAME
+              id: "50:3081"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:3082"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:3086"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:3090"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:3091"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_50:3195
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:3092"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:3093"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:3094"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:3097"
+          name: 容器 129
+          layoutStyle:
+            width: 120
+            height: 212
+            relativeX: 1523
+            relativeY: 328
+          children:
+            - type: FRAME
+              id: "50:3098"
+              name: 组 107
+              layoutStyle:
+                width: 115
+                height: 52
+                relativeX: 2.5
+                relativeY: 0
+              children:
+                - type: TEXT
+                  id: "50:3099"
+                  name: 寺庙名称
+                  layoutStyle:
+                    width: 80
+                    height: 28
+                    relativeX: 17.5
+                    relativeY: 0
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 寺庙名称
+                      font: font_21:0660
+                  textColor:
+                    - start: 0
+                      end: 4
+                      color: paint_2:244
+                  textAlign: center
+                  textMode: single-line
+                - type: TEXT
+                  id: "50:3103"
+                  name: 修建时间：1600年
+                  layoutStyle:
+                    width: 115
+                    height: 20
+                    relativeX: 0
+                    relativeY: 32
+                  opacity: 0.5
+                  fill: paint_2:244
+                  _color: "#FFFFFF"
+                  effect: effect_2:562
+                  text:
+                    - text: 修建时间：1600年
+                      font: font_13:1319
+                  textColor:
+                    - start: 0
+                      end: 5
+                      color: paint_2:244
+                    - start: 5
+                      end: 10
+                      color: paint_21:00988
+                  textAlign: center
+                  textMode: single-line
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+                gap: 4px
+            - type: FRAME
+              id: "50:3107"
+              name: 组 287
+              layoutStyle:
+                width: 120
+                height: 150
+                relativeX: 0
+                relativeY: 62
+              children:
+                - type: LAYER
+                  id: "50:3108"
+                  name: 矩形 21
+                  layoutStyle:
+                    width: 120
+                    height: 120
+                    relativeX: 0
+                    relativeY: 0
+                  borderRadius: 16px
+                  fill: paint_21:58389
+                  strokeColor: paint_2:244
+                  strokeType: solid
+                  strokeAlign: inside
+                  strokeWidth: 2px
+                  effect: effect_2:562
+                - type: GROUP
+                  id: "50:3109"
+                  name: 组 285
+                  layoutStyle:
+                    width: 55.840660095214844
+                    height: 30
+                    relativeX: 32.07965087890625
+                    relativeY: 120
+                  children:
+                    - type: LAYER
+                      id: "50:3110"
+                      name: 矩形 124
+                      layoutStyle:
+                        width: 52
+                        height: 30
+                        relativeX: 1.9203641414642334
+                        relativeY: 0
+                    - type: PATH
+                      id: "50:3111"
+                      name: 路径 84
+                      layoutStyle:
+                        width: 55.840660095214844
+                        height: 30
+                        relativeX: 0
+                        relativeY: 0
+                      path: []
+              flexContainerInfo:
+                flexDirection: column
+                alignItems: center
+                mainSizing: auto
+                crossSizing: auto
+          flexContainerInfo:
+            flexDirection: column
+            alignItems: center
+            mainSizing: auto
+            crossSizing: auto
+            gap: 10px
+        - type: FRAME
+          id: "50:3966"
+          name: 组 204
+          layoutStyle:
+            width: 1920
+            height: 100
+            relativeX: 0
+            relativeY: 0
+          children:
+            - type: FRAME
+              id: "50:3967"
+              name: 导航栏
+              layoutStyle:
+                width: 1920
+                height: 100
+                relativeX: 0
+                relativeY: 0
+              children:
+                - type: FRAME
+                  id: "50:3974"
+                  name: 组 202
+                  layoutStyle:
+                    width: 854
+                    height: 44
+                    relativeX: 80
+                    relativeY: 28
+                  children:
+                    - type: FRAME
+                      id: "50:3995"
+                      name: 组 201
+                      layoutStyle:
+                        width: 214
+                        height: 40
+                        relativeX: 0
+                        relativeY: 2
+                      children:
+                        - type: LAYER
+                          id: "50:3996"
+                          name: LOGO
+                          layoutStyle:
+                            width: 39.9999885559082
+                            height: 40
+                            relativeX: 0
+                            relativeY: 0
+                          fill: paint_21:47263
+                        - type: TEXT
+                          id: "50:3997"
+                          name: 观·藏密壁画
+                          layoutStyle:
+                            width: 154
+                            height: 40
+                            relativeX: 60
+                            relativeY: 0
+                          fill: paint_2:244
+                          _color: "#FFFFFF"
+                          text:
+                            - text: 观·藏密壁画
+                              font: font_21:47250
+                          textColor:
+                            - start: 0
+                              end: 6
+                              color: paint_2:244
+                          textAlign: left
+                          textMode: single-line
+                      flexContainerInfo:
+                        flexDirection: row
+                        alignItems: center
+                        mainSizing: auto
+                        crossSizing: auto
+                        gap: 20px
+                    - type: FRAME
+                      id: "50:4001"
+                      name: 容器 84
+                      layoutStyle:
+                        width: 88
+                        height: 44
+                        relativeX: 254
+                        relativeY: 0
+                      fill: paint_47:5844
+                      children:
+                        - type: TEXT
+                          id: "50:4002"
+                          name: 历史
+                          layoutStyle:
+                            width: 40
+                            height: 28
+                            relativeX: 24
+                            relativeY: 8
+                          fill: paint_2:244
+                          _color: "#FFFFFF"
+                          text:
+                            - text: 历史
+                              font: font_13:1633
+                          textColor:
+                            - start: 0
+                              end: 2
+                              color: paint_2:244
+                          textAlign: left
+                          textMode: single-line
+                      effect: effect_47:5826
+                      flexContainerInfo:
+                        flexDirection: column
+                        justifyContent: center
+                        alignItems: center
+                        mainSizing: auto
+                        crossSizing: auto
+                        padding: 8px 24px
+                      borderRadius: 100px
+                    - type: FRAME
+                      id: "50:3985"
+                      name: 容器 89
+                      layoutStyle:
+                        width: 88
+                        height: 44
+                        relativeX: 382
+                        relativeY: 0
+                      fill: paint_47:5844
+                      children:
+                        - type: TEXT
+                          id: "50:3986"
+                          name: 神明
+                          layoutStyle:
+                            width: 40
+                            height: 28
+                            relativeX: 24
+                            relativeY: 8
+                          fill: paint_2:244
+                          _color: "#FFFFFF"
+                          effect: effect_2:562
+                          text:
+                            - text: 神明
+                              font: font_13:0545
+                          textColor:
+                            - start: 0
+                              end: 2
+                              color: paint_2:244
+                          textAlign: left
+                          textMode: single-line
+                      effect: effect_47:5826
+                      flexContainerInfo:
+                        flexDirection: column
+                        mainSizing: auto
+                        crossSizing: auto
+                        padding: 8px 24px
+                      borderRadius: 100px
+                    - type: FRAME
+                      id: "50:3980"
+                      name: 容器 88
+                      layoutStyle:
+                        width: 88
+                        height: 44
+                        relativeX: 510
+                        relativeY: 0
+                      fill: paint_13:6113
+                      _color: rgba(255, 255, 255, 0.1)
+                      children:
+                        - type: TEXT
+                          id: "50:3981"
+                          name: 教派
+                          layoutStyle:
+                            width: 40
+                            height: 28
+                            relativeX: 24
+                            relativeY: 8
+                          fill: paint_2:244
+                          _color: "#FFFFFF"
+                          text:
+                            - text: 教派
+                              font: font_13:1633
+                          textColor:
+                            - start: 0
+                              end: 2
+                              color: paint_2:244
+                          textAlign: left
+                          textMode: single-line
+                      effect: effect_13:6246
+                      flexContainerInfo:
+                        flexDirection: column
+                        mainSizing: auto
+                        crossSizing: auto
+                        padding: 8px 24px
+                      borderRadius: 100px
+                    - type: FRAME
+                      id: "50:3990"
+                      name: 容器 87
+                      layoutStyle:
+                        width: 88
+                        height: 44
+                        relativeX: 638
+                        relativeY: 0
+                      fill: paint_47:5844
+                      children:
+                        - type: TEXT
+                          id: "50:3991"
+                          name: 寺庙
+                          layoutStyle:
+                            width: 40
+                            height: 28
+                            relativeX: 24
+                            relativeY: 8
+                          fill: paint_2:244
+                          _color: "#FFFFFF"
+                          text:
+                            - text: 寺庙
+                              font: font_13:1633
+                          textColor:
+                            - start: 0
+                              end: 2
+                              color: paint_2:244
+                          textAlign: left
+                          textMode: single-line
+                      effect: effect_47:5826
+                      flexContainerInfo:
+                        flexDirection: column
+                        mainSizing: auto
+                        crossSizing: auto
+                        padding: 8px 24px
+                      borderRadius: 100px
+                    - type: FRAME
+                      id: "50:3975"
+                      name: 容器 86
+                      layoutStyle:
+                        width: 88
+                        height: 44
+                        relativeX: 766
+                        relativeY: 0
+                      fill: paint_47:5844
+                      children:
+                        - type: TEXT
+                          id: "50:3976"
+                          name: 壁画
+                          layoutStyle:
+                            width: 40
+                            height: 28
+                            relativeX: 24
+                            relativeY: 8
+                          fill: paint_2:244
+                          _color: "#FFFFFF"
+                          text:
+                            - text: 壁画
+                              font: font_13:1633
+                          textColor:
+                            - start: 0
+                              end: 2
+                              color: paint_2:244
+                          textAlign: left
+                          textMode: single-line
+                      effect: effect_47:5826
+                      flexContainerInfo:
+                        flexDirection: column
+                        mainSizing: auto
+                        crossSizing: auto
+                        padding: 8px 24px
+                      borderRadius: 100px
+                  flexContainerInfo:
+                    flexDirection: row
+                    alignItems: center
+                    mainSizing: auto
+                    crossSizing: auto
+                    gap: 40px
+                - type: FRAME
+                  id: "50:3968"
+                  name: 录入按钮
+                  layoutStyle:
+                    width: 152
+                    height: 44
+                    relativeX: 1688
+                    relativeY: 28
+                  fill: paint_13:6113
+                  _color: rgba(255, 255, 255, 0.1)
+                  children:
+                    - type: GROUP
+                      id: "50:3969"
+                      name: 组 203
+                      layoutStyle:
+                        width: 104
+                        height: 28
+                        relativeX: 24
+                        relativeY: 8
+                      children:
+                        - type: TEXT
+                          id: "50:3970"
+                          name: 录入人物
+                          layoutStyle:
+                            width: 80
+                            height: 28
+                            relativeX: 24
+                            relativeY: 0
+                          fill: paint_2:244
+                          _color: "#FFFFFF"
+                          effect: effect_2:562
+                          text:
+                            - text: 录入人物
+                              font: font_13:0545
+                          textColor:
+                            - start: 0
+                              end: 4
+                              color: paint_2:244
+                          textAlign: left
+                          textMode: single-line
+                        - type: INSTANCE
+                          id: "50:4007"
+                          name: icon/Add
+                          layoutStyle:
+                            width: 16
+                            height: 16
+                            relativeX: 0
+                            relativeY: 6
+                          componentInfo: {}
+                          children:
+                            - type: GROUP
+                              id: 50:4007/13:06821
+                              name: add
+                              layoutStyle:
+                                width: 40
+                                height: 40
+                                relativeX: 0
+                                relativeY: 0
+                              children:
+                                - type: LAYER
+                                  id: 50:4007/13:06823
+                                  name: 矩形备份-2
+                                  layoutStyle:
+                                    width: 40
+                                    height: 40
+                                    relativeX: 0
+                                    relativeY: 0
+                                - type: PATH
+                                  id: 50:4007/13:06822
+                                  name: 形状结合
+                                  layoutStyle:
+                                    width: 14.600000381469727
+                                    height: 14.600000381469727
+                                    relativeX: 0.699951171875
+                                    relativeY: 0.7001953125
+                                  path: []
+                          componentId: "13:06820"
+                  effect: effect_13:6246
+                  flexContainerInfo:
+                    flexDirection: column
+                    justifyContent: center
+                    alignItems: center
+                    mainSizing: auto
+                    crossSizing: auto
+                    padding: 8px 24px
+                  borderRadius: 100px
+              flexContainerInfo:
+                flexDirection: row
+                justifyContent: space-between
+                alignItems: center
+                mainSizing: fixed
+                crossSizing: auto
+                gap: 749px
+                padding: 28px 80px
+          flexContainerInfo:
+            flexDirection: column
+            mainSizing: auto
+            crossSizing: auto
+      effect: effect_2:562
+  components: []
+componentDocumentLinks: []
+rules:
+  - "CRITICAL — Page positioning: the section LIST response contains splitContainers with page-absolute coordinates for each page region. Use splitContainers to construct the page skeleton (position:absolute with exact coordinates). Do NOT guess or stack with flex."
+  - "CRITICAL — Sidebar columns: render ALL sidebar levels as persistent columns at splitContainers positions. Do NOT hide or toggle them."
+  - token filed must be generated as a variable (colors, shadows, fonts, etc.) and the token field must be displayed in the comment
+  - "CRITICAL — TYPOGRAPHY FROM THE STYLES TABLE: each TEXT node's `text[0].font` is a style id; read `dsl.styles[...].value` and use its `family`/`size`/`weight`/`lineHeight`/`letterSpacing` verbatim (never guess font sizes from token or layer names). `lineHeight` is a multiplier (`\"1.4\"`; a legacy `\"140\"` means 140% → divide by 100). `letterSpacing: \"auto\"` → omit. Do NOT normalize/round the design's font values."
+  - componentDocumentLinks is a list of frontend component documentation links. When it exists and is not empty, use mcp__getComponentLink to get the documentation.
+  - ""
+  - "CRITICAL — `_svgUnavailable: true` PATH nodes have no vector data and no svgShortKey; approximate them with simple CSS/inline SVG sized to their layoutStyle. NEVER reuse another node's svgShortKey."
+  - "CRITICAL — SVG FROM PATH NODES: Every PATH node has a `svgShortKey` field. The SVG markup is NOT in the DSL. Place `@@SVG:{svgShortKey}@@` where each icon goes, then call `mcp__applyDesign` to inject real SVG. NEVER hand-write `<path d=\"...\">`."
+  - "CRITICAL — RENDER EVERY PATH NODE ICON: do NOT skip any PATH node. Each PATH node must have a `@@SVG:{svgShortKey}@@` placeholder in your code. Table headers have sort/filter/search icons, sidebar menu items have PATH icons, pagination has prev/next/refresh/dropdown icons. A header cell with only plain text is a fidelity defect. After all placeholders are placed, call `mcp__applyDesign`."
+  - ""
+  - "CRITICAL — OMIT _placeholder TEXT: any TEXT node with `_placeholder: true` is component-library boilerplate — the node name equals its text content (e.g. name=\"Hillstone Design\" and text=\"Hillstone Design\"). These appear in rowTexts[] with `_placeholder: true` — skip them. allTexts does NOT include placeholder strings. EXCEPTION: if _placeholder TEXT is the ONLY text in its section, it may be real content with an auto-generated name — evaluate carefully."
+  - "CRITICAL — CLOSED-SET TEXT: the section LIST response carries `rootMetadata.allTexts` — the complete whitelist of real text strings in this design. Any visible string NOT in allTexts is either placeholder (omit) or hallucination (delete). allTexts EXCLUDES _placeholder boilerplate."
+  - ""
+  - "CRITICAL — INSTANCE fill color: when an INSTANCE has both `fill` and `_color`, use `_color` directly as the CSS value. Do NOT guess colors from _variantProps semantics."
+  - "CRITICAL — INSTANCE _variantProps: compare across siblings for selected/hovered/disabled. Active class MUST match DSL variant state, NOT a default index."
+  - "CRITICAL — Render count = structureSiblingCount: if ssc=1, that single instance IS complete — do NOT fabricate extra rows/items."
+  - "CRITICAL — BACKGROUND FROM splitContainers: splitContainers[].background IS the exact CSS background-color. Copy verbatim, no changes."
+  - "CRITICAL — FRAME/GROUP opacity: translate to rgba() on background only, NOT CSS opacity (would make children translucent)."
+  - "CRITICAL — layoutStyle.constraint vs minWidth/minHeight/maxWidth/maxHeight are UNRELATED: min/max are the auto-layout panel's size limits; constraint is the anchoring rule when the PARENT resizes. constraint.horizontal in LEFT/RIGHT/LEFT_RIGHT/CENTER/SCALE, constraint.vertical in TOP/BOTTOM/TOP_BOTTOM/CENTER/SCALE — the name IS the readable enum. Never derive min/max CSS from constraint."
+  - "CRITICAL — layoutStyle.preserveRatio: true means the node keeps its width:height ratio when scaled; preserve it (e.g. aspect-ratio). The field is ABSENT (not false) when the ratio is not locked — absence means free resizing, NOT false."
+  - "CRITICAL — Blend modes are THREE independent levels; CSS mix-blend-mode is NOT a faithful equivalent. (1) node level: `blendMode` on the node (sibling of layoutStyle) → mix-blend-mode on that element. (2) fill level: `styles[\"paint_*\"].blendMode` belongs to the FILL only — apply to an overlay background element, NOT the node's text/children. (3) effect level: `styles[\"effect_*\"].blendModes` is keyed by INDEX into that style's `value` array — `blendModes[2]` belongs to `value[2]`. NEVER concatenate these into the shadow/filter CSS string: mix-blend-mode is a separate CSS property. All three absent by default (PassThrough/Normal omitted) — do NOT emit mix-blend-mode: normal."
+  - "CRITICAL — Masks: `mask` on a node marks it as a MASK layer (`'alpha'` / `'outline'`; no other values exist). `maskVisible: true` means the mask layer itself is ALSO rendered as visible content (Figma \"show mask\") — render its geometry as a normal element AND apply the mask effect to it and its following siblings. Absence means NOT set (the DSL omits defaults): missing `mask` = normal element; missing `maskVisible` = clip-only mask. Do NOT convert `mask:'outline'` into `overflow:hidden` yourself — keep mask structure and let the masking relationship drive clipping."
+  - "CRITICAL — rowTexts: each entry has parentType/parentName for context and `_placeholder: true` if boilerplate. Use parentName to place text correctly; skip _placeholder entries."
+  - Render ALL nodes recursively. Section root layoutStyle.width = section width. Do not call mcp__getDsl after completing section workflow.

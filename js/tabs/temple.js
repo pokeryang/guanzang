@@ -1,0 +1,574 @@
+/* 寺庙 tab：高德栅格底图（自由缩放/移动）+ 设计稿 120×205 标注卡 + 不交叉引线 + 详情浮层 */
+(function () {
+  'use strict';
+
+  var UI = window.UI;
+  var API = window.MuralAPI;
+  var root = null;
+  var templeEl = null;
+  var mapEl = null;
+  var cardsEl = null;
+  var map = null;
+  var items = [];
+  var records = [];
+  var sectCache = [];
+  var personCache = [];
+  var templeFallback = {};  /* templeId -> 关联壁画首图（寺庙未录入图片时的展示兜底） */
+  var paintQueued = false;
+  var query = '';
+  var emptyEl = null;
+  var searchTimer = 0;
+
+  var CARD_W = 120;
+  var CARD_H = 175;
+  var TAIL_H = 30;     /* 卡片朝向落点一侧伸出的三角切图高度 */
+  var GLOBAL_VIEW = [29.65, 89.6, 7];
+
+  /* 卡片相对落点的候选偏移 [dx, dy, flip]：三角尖端直接落在圆点上，
+     卡片居中于落点上方；上方无空间时翻到下方。dx 只做小幅避让，三角沿卡片下沿补位 */
+  var OFFSETS = [
+    [0, -(CARD_H + TAIL_H), 0],
+    [0, TAIL_H, 1],
+    [-28, -(CARD_H + TAIL_H), 0], [28, -(CARD_H + TAIL_H), 0],
+    [-28, TAIL_H, 1], [28, TAIL_H, 1]
+  ];
+
+  var TILE_URL = 'https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}';
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+
+  function latlngOf(it) {
+    var lat = parseFloat(it.lat);
+    var lng = parseFloat(it.lng);
+    if (!isFinite(lat) || !isFinite(lng)) return null;
+    if (lat < -85 || lat > 85 || lng < -180 || lng > 180) return null;
+    return window.L.latLng(lat, lng);
+  }
+
+  function normText(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, '');
+  }
+
+  function templeHit(item) {
+    if (!query) return true;
+    return normText([item.name, item.pinyin].join('|')).indexOf(query) >= 0;
+  }
+
+  /* 搜索时只保留命中的落点/标注，取景自动框住结果 */
+  function applyMatch() {
+    var matched = [];
+    records.forEach(function (rec) {
+      rec.match = templeHit(rec.item);
+      if (rec.match) matched.push(rec);
+    });
+    if (emptyEl) emptyEl.hidden = !(query && !matched.length);
+    paint();
+    if (query) fitAll(true, matched);
+    else fitAll(true);
+  }
+
+  function search(q) {
+    query = normText(q);
+    clearTimeout(searchTimer);
+    searchTimer = setTimeout(function () {
+      if (!map) return;
+      applyMatch();
+    }, 140);
+  }
+
+  function navTopLimit() {
+    var nav = document.querySelector('.nav');
+    return (nav ? nav.offsetHeight : 100) + 16;
+  }
+
+  /* --------------------------- 几何：避让落位 --------------------------- */
+  function overlapArea(a, b) {
+    var ox = Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x);
+    var oy = Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y);
+    return ox > 0 && oy > 0 ? ox * oy : 0;
+  }
+
+  /* 逐张贪心落位：优先上方居中（三角尖端贴落点），再翻到下方；避让控件与提示条 */
+  function layoutFor(subset) {
+    if (!map || !subset.length) return;
+    var vw = templeEl.clientWidth || 1920;
+    var vh = templeEl.clientHeight || 1080;
+    var minX = 24;
+    var maxX = Math.max(minX, vw - CARD_W - 24);
+    var minY = navTopLimit();
+    var maxY = Math.max(minY, vh - CARD_H - 40);
+
+    subset.forEach(function (rec) {
+      var p = map.latLngToContainerPoint(rec.latlng);
+      rec.ax = p.x;
+      rec.ay = p.y;
+    });
+
+    var order = subset.slice().sort(function (a, b) { return a.ay - b.ay; });
+    /* 预留：右下缩放控件 / 左下提示条，禁止标注重叠 */
+    var rects = [
+      { x: vw - 40 - 44 - 20, y: vh - 40 - 160, w: 64, h: 170 },
+      { x: 24, y: vh - 96, w: 360, h: 62 }
+    ];
+
+    order.forEach(function (rec) {
+      var best = null;
+      var bestScore = Infinity;
+      OFFSETS.forEach(function (off, idx) {
+        var flip = !!off[2];
+        var wantX = rec.ax - CARD_W / 2 + off[0];
+        var wantY = rec.ay + off[1];
+        var rx = clamp(wantX, minX, maxX);
+        var ry = wantY;
+        var rect = { x: rx, y: ry, w: CARD_W, h: CARD_H };
+        var score = idx * 8;
+        if (ry < minY) score += (minY - ry) * 30;
+        if (ry > maxY) score += (ry - maxY) * 30;
+        /* 钳位越远，三角尖越难对上落点，重罚 */
+        score += Math.abs(rx - wantX) * 12;
+        if (flip) score += 260;
+        rects.forEach(function (r) {
+          var ov = overlapArea(rect, r);
+          if (ov) score += ov * 0.06;
+        });
+
+        if (score < bestScore) {
+          bestScore = score;
+          best = { rect: rect, flip: flip, tailDx: rec.ax - (rx + CARD_W / 2) };
+        }
+      });
+      rec.dx = best.rect.x - rec.ax;
+      rec.dy = best.rect.y - rec.ay;
+      rec.cx = best.rect.x;
+      rec.cy = best.rect.y;
+      rec.flip = best.flip;
+      rec.tailDx = best.tailDx;
+      rects.push(best.rect);
+    });
+  }
+
+  /* ------------------------------ 渲染层 ------------------------------ */
+  function setXY(node, x, y) {
+    node.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+  }
+
+  /* 154 座寺庙：按屏幕网格抽稀，避免标注卡/名称在低缩放级挤成一团 */
+  function thin(list, cellW, cellH, maxN) {
+    var cells = {};
+    var out = [];
+    var cx = (templeEl.clientWidth || 1920) / 2;
+    var cy = (templeEl.clientHeight || 1080) / 2;
+    list.slice().sort(function (a, b) {
+      var da = (a.ax - cx) * (a.ax - cx) + (a.ay - cy) * (a.ay - cy);
+      var db = (b.ax - cx) * (b.ax - cx) + (b.ay - cy) * (b.ay - cy);
+      return da - db;
+    }).forEach(function (rec) {
+      if (out.length >= maxN) return;
+      var key = Math.floor(rec.ax / cellW) + ':' + Math.floor(rec.ay / cellH);
+      if (cells[key]) return;
+      cells[key] = 1;
+      out.push(rec);
+    });
+    return out;
+  }
+
+  function paint() {
+    if (!map || !templeEl) return;
+    var zoom = map.getZoom();
+    var vw = templeEl.clientWidth || 1920;
+    var vh = templeEl.clientHeight || 1080;
+
+    var visible = [];
+    records.forEach(function (rec) {
+      if (!rec.match) {
+        rec.onScreen = false;
+        rec.card.style.visibility = 'hidden';
+        return;
+      }
+      var p = map.latLngToContainerPoint(rec.latlng);
+      rec.ax = p.x;
+      rec.ay = p.y;
+      rec.onScreen = p.x > -40 && p.x < vw + 40 && p.y > -40 && p.y < vh + 40;
+      if (rec.onScreen) visible.push(rec);
+    });
+
+    var maxCards = zoom >= 11 ? 40 : zoom >= 8 ? 26 : 16;
+    var cardSet = thin(visible, 210, 250, maxCards);
+    if (cardSet.length) layoutFor(cardSet);
+
+    templeEl.classList.add('is-cards');
+
+    records.forEach(function (rec) {
+      if (cardSet.indexOf(rec) < 0) {
+        rec.card.style.visibility = 'hidden';
+        return;
+      }
+      rec.card.style.visibility = '';
+      rec.card.classList.toggle('is-flip', !!rec.flip);
+      var x = clamp(rec.ax + rec.dx, 24, Math.max(24, vw - CARD_W - 24));
+      var y = rec.ay + rec.dy;
+      rec.cx = x;
+      rec.cy = y;
+      setXY(rec.card, x, y);
+      /* 三角尖端水平对位落点：卡片被视口钳位时，切图沿卡片下沿补差 */
+      rec.card.style.setProperty('--tail-dx', (rec.ax - (x + CARD_W / 2)).toFixed(1) + 'px');
+    });
+  }
+
+  function queuePaint() {
+    if (paintQueued) return;
+    paintQueued = true;
+    requestAnimationFrame(function () {
+      paintQueued = false;
+      paint();
+    });
+  }
+
+  /* ------------------------------ 卡片 / 落点 ------------------------------ */
+  function cardHTML(item) {
+    var year = item.builtYear ? item.builtYear + '年' : '—';
+    var fb = templeFallback[item.id];
+    return '<span class="temple-card__title">' +
+        '<span class="temple-card__name">' + UI.esc(item.name) + '</span>' +
+        '<span class="temple-card__year"><span>修建时间：</span><b>' + UI.esc(year) + '</b></span>' +
+      '</span>' +
+      '<span class="temple-card__frame">' +
+        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item, fb && fb.thumb)) + '">' +
+        /* 设计稿尾部切图：三角形突出于图框外，尖端指向落点 */
+        '<span class="temple-card__tail"></span>' +
+      '</span>';
+  }
+
+  function cardEl(rec) {
+    var btn = UI.el('button', 'temple-card');
+    btn.type = 'button';
+    btn.setAttribute('aria-label', rec.item.name);
+    btn.innerHTML = cardHTML(rec.item);
+    btn.addEventListener('click', function () {
+      openDetail(rec.item, btn.querySelector('.temple-card__img'));
+    });
+    return btn;
+  }
+
+  /* ------------------------------ 地图 ------------------------------ */
+  var zoomGesturesBound = false;
+  var pinchAcc = 0;
+
+  function templeInteractive() {
+    return !!(map && templeEl && root && root.classList.contains('is-active'));
+  }
+
+  /* 双指缩放只作用于地图：拦截触控板 pinch（ctrl+wheel）与 Safari 手势，
+     阻止浏览器把整个网页放大，再把增量交给 Leaflet 缩放 */
+  function bindZoomGestures() {
+    if (zoomGesturesBound) return;
+    zoomGesturesBound = true;
+
+    document.addEventListener('wheel', function (e) {
+      if (!e.ctrlKey || !templeInteractive() || !templeEl.contains(e.target)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      pinchAcc += -e.deltaY * 0.0125;   /* 约 80px 滚轮累计 = 1 级缩放 */
+      if (Math.abs(pinchAcc) < 0.5) return;
+      var steps = pinchAcc > 0 ? Math.floor(pinchAcc / 0.5) : Math.ceil(pinchAcc / 0.5);
+      pinchAcc -= steps * 0.5;
+      var z = clamp(map.getZoom() + steps * 0.5, map.getMinZoom(), map.getMaxZoom());
+      var pt = map.mouseEventToContainerPoint(e);
+      map.setZoomAround(map.containerPointToLatLng(pt), z, { animate: false });
+    }, { capture: true, passive: false });
+
+    function blockGesture(e) {
+      if (!templeInteractive()) return;
+      e.preventDefault();
+    }
+    document.addEventListener('gesturestart', blockGesture, { passive: false });
+    document.addEventListener('gesturechange', blockGesture, { passive: false });
+    document.addEventListener('gestureend', blockGesture, { passive: false });
+  }
+
+  function buildMap() {
+    mapEl = UI.el('div', 'temple__map-view');
+    mapEl.id = 'templeMap';
+    templeEl.appendChild(mapEl);
+
+    map = window.L.map(mapEl, {
+      zoomControl: false,
+      attributionControl: false,
+      minZoom: 3,
+      maxZoom: 18,
+      zoomSnap: 0.5,
+      zoomDelta: 0.75,
+      wheelPxPerZoomLevel: 80,
+      worldCopyJump: true
+    });
+    window.L.tileLayer(TILE_URL, {
+      subdomains: '1234',
+      minZoom: 1,
+      maxZoom: 18
+    }).addTo(map);
+    map.setView([GLOBAL_VIEW[0], GLOBAL_VIEW[1]], GLOBAL_VIEW[2], { animate: false });
+
+    bindZoomGestures();
+
+    map.on('move', queuePaint);
+    /* 平移结束后按当前落点重排：避免钳位偏移残留 / 卡片在边缘互相叠压 */
+    map.on('moveend', queuePaint);
+    map.on('zoomstart', function () { templeEl.classList.add('is-zooming'); });
+    map.on('zoomend', function () {
+      templeEl.classList.remove('is-zooming');
+      queuePaint();
+    });
+    map.on('resize', queuePaint);
+  }
+
+  function fitAll(animate, subset) {
+    if (!map) return;
+    var list = subset || records;
+    if (!list.length) {
+      if (subset) return;
+      map.setView([GLOBAL_VIEW[0], GLOBAL_VIEW[1]], GLOBAL_VIEW[2], { animate: false });
+      return;
+    }
+    var pts = list.map(function (r) { return r.latlng; });
+    if (pts.length === 1) {
+      map.setView(pts[0], 11, { animate: !!animate });
+      return;
+    }
+    var bounds = window.L.latLngBounds(pts);
+    map.fitBounds(bounds, {
+      paddingTopLeft: [200, 200],
+      paddingBottomRight: [200, 180],
+      maxZoom: 11,
+      animate: !!animate
+    });
+  }
+
+  function controls() {
+    var wrap = UI.el('div', 'temple__ctrl');
+    wrap.innerHTML =
+      '<button class="temple__zoom" type="button" data-map="in" aria-label="放大">' + UI.icon('i-zoom', 'ico') + '</button>' +
+      '<button class="temple__zoom" type="button" data-map="out" aria-label="缩小">' + UI.icon('i-zoom-out', 'ico') + '</button>' +
+      '<button class="temple__zoom" type="button" data-map="fit" aria-label="查看全部">' + UI.icon('i-rotate', 'ico') + '</button>';
+    UI.$$('[data-map]', wrap).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (!map) return;
+        var act = btn.dataset.map;
+        if (act === 'in') map.zoomIn();
+        else if (act === 'out') map.zoomOut();
+        else fitAll(true);
+      });
+    });
+    return wrap;
+  }
+
+  function draw() {
+    if (map) { map.remove(); map = null; }
+    if (!templeEl) return;
+
+    records = [];
+    buildMap();
+
+    cardsEl = UI.el('div', 'temple__cards');
+    templeEl.appendChild(cardsEl);
+
+    items.forEach(function (item) {
+      var ll = latlngOf(item);
+      if (!ll) return;
+      var rec = { item: item, latlng: ll, dx: 0, dy: -(CARD_H + TAIL_H), cx: null, cy: null, match: templeHit(item) };
+      rec.card = cardEl(rec);
+      cardsEl.appendChild(rec.card);
+      records.push(rec);
+    });
+
+    templeEl.appendChild(UI.el('span', 'temple__veil'));
+    templeEl.appendChild(controls());
+
+    var hint = UI.el('div', 'temple__hint',
+      UI.icon('i-hand', 'ico') + '<span>拖动地图 · 滚轮缩放，查看全部寺庙</span>');
+    templeEl.appendChild(hint);
+    templeEl.appendChild(UI.el('div', 'temple__credit', '© 高德地图'));
+
+    emptyEl = UI.el('div', 'temple__empty', '没有找到寺庙');
+    emptyEl.hidden = true;
+    templeEl.appendChild(emptyEl);
+
+    var matched = records.filter(function (rec) { return rec.match; });
+    fitAll(false, query ? matched : null);
+    if (emptyEl) emptyEl.hidden = !(query && !matched.length);
+    paint();
+
+    if (!items.length) {
+      UI.emptyState(templeEl, {
+        title: '暂无寺庙',
+        text: '寺庙数据尚未接入，接入后将落点在地图上。',
+        hint: '可先用「录入寺庙」添加第一条记录',
+        actionLabel: '录入寺庙',
+        onAction: create
+      });
+    }
+  }
+
+  /* ------------------------------ 数据 ------------------------------ */
+  function render() {
+    if (!root) return;
+    API.list('temple').then(function (res) {
+      var temples = res.items || [];
+      return Promise.all([API.list('sect'), API.list('person'), API.list('mural'), API.fallbackThumbs('temple')]).then(function (arr) {
+        sectCache = (arr[0] && arr[0].items) || [];
+        personCache = (arr[1] && arr[1].items) || [];
+        /* 地图只标注有壁画的寺庙；无壁画寺庙仍保留在数据里，仅不在图上出现 */
+        var hasMural = {};
+        ((arr[2] && arr[2].items) || []).forEach(function (m) { if (m.templeId) hasMural[m.templeId] = 1; });
+        items = temples.filter(function (t) { return !!hasMural[t.id]; });
+        templeFallback = arr[3] || {};
+      });
+    }).then(function () {
+      root.innerHTML = '';
+      templeEl = UI.el('div', 'temple');
+      root.appendChild(templeEl);
+      draw();
+    });
+  }
+
+  function create() {
+    UI.openForm('temple', null, { onSaved: render });
+  }
+
+  function actionsFor(item) {
+    return [
+      {
+        label: '编辑',
+        onClick: function () {
+          UI.openForm('temple', item, {
+            onSaved: function () {
+              render();
+              API.get('temple', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
+            }
+          });
+        }
+      },
+      {
+        label: '删除', danger: true,
+        onClick: function () {
+          UI.confirm({
+            title: '删除寺庙',
+            text: '删除「' + item.name + '」后不可恢复，确定删除吗？',
+            okText: '删除'
+          }).then(function (ok) {
+            if (!ok) return;
+            API.remove('temple', item.id).then(function () {
+              UI.closeDetail();
+              render();
+              UI.toast('已删除');
+            });
+          });
+        }
+      }
+    ];
+  }
+
+  function openDetail(item, sourceEl) {
+    if (!item) return;
+    API.muralsOfTemple(item.id).then(function (res) {
+      var murals = res.items || [];
+      var fb = templeFallback[item.id];
+      var ownImages = UI.detailImages(item);
+      var images = ownImages.length ? ownImages : (fb ? fb.images : []);
+      var mainSrc = images[0] || '';
+      function isMainMural(m) {
+        if (!mainSrc) return false;
+        return (m.images || []).indexOf(mainSrc) >= 0 || UI.cardImage(m) === mainSrc;
+      }
+      var mainMural = murals.filter(isMainMural)[0];
+      /* 每张图取各自名称：来自壁画的图显示壁画名，寺庙自有图显示寺庙名 */
+      var imageLabels = images.map(function (src) {
+        var hit = murals.filter(function (m) {
+          return (m.images || []).indexOf(src) >= 0 || UI.cardImage(m) === src;
+        })[0];
+        return hit ? hit.name : item.name;
+      });
+      function setMain(id) {
+        var m = murals.filter(function (x) { return x.id === id; })[0];
+        if (!m) return;
+        var add = (m.images || []).filter(Boolean);
+        if (!add.length) add = [UI.cardImage(m)];
+        var next = add.concat((item.images || []).filter(Boolean).filter(function (s) { return add.indexOf(s) < 0; }));
+        API.update('temple', item.id, { images: next, thumb: next[0] }).then(function (fresh) {
+          item.images = next;
+          item.thumb = next[0];
+          records.forEach(function (rec) {
+            if (rec.item.id !== item.id) return;
+            var cardImg = rec.card && rec.card.querySelector('.temple-card__img');
+            if (cardImg) cardImg.src = next[0];
+          });
+          UI.toast('已设为主图');
+          openDetail(fresh || item, null);
+        });
+      }
+      UI.openDetail({
+        title: item.name,
+        pinyin: item.pinyin,
+        mediaLabel: mainMural ? mainMural.name : item.name,
+        images: images,
+        imageLabels: imageLabels,
+        source: sourceEl || null,
+        data: item,
+        blocks: [
+          {
+            type: 'kvrow',
+            items: [
+              { label: '修建人', w: 72, links: UI.refLinks('person', item.builder ? [item.builder] : [], personCache) },
+              { label: '修建时间', value: item.builtYear ? item.builtYear + '年' : '', w: 64 },
+              { label: '修建地点', value: API.regionName(item.regionId), w: 64 },
+              { label: '所属教派', w: 64, links: UI.refLinks('sect', item.sectId ? [item.sectId] : [], sectCache) }
+            ]
+          },
+          (item.eraText && item.eraText !== (item.builtYear ? item.builtYear + '年' : '')
+            ? { type: 'text', label: '修建年代', value: item.eraText }
+            : null),
+          { type: 'text', label: '寺庙简介', value: item.intro || '—' },
+          {
+            type: 'gallery', label: '关联壁画',
+            items: murals.map(function (m) {
+              return {
+                id: m.id, name: m.name, img: UI.cardImage(m),
+                isMain: isMainMural(m), onSetMain: true
+              };
+            })
+          }
+        ],
+        actions: actionsFor(item),
+        onThumb: function (id) {
+          var m = murals.filter(function (x) { return x.id === id; })[0];
+          if (m && window.Tabs.mural) window.Tabs.mural.openDetail(m, null);
+        },
+        onSetMain: setMain
+      });
+    });
+  }
+
+  window.addEventListener('resize', function () {
+    if (!map || !root || !root.classList.contains('is-active')) return;
+    map.invalidateSize();
+    queuePaint();
+  });
+
+  window.Tabs = window.Tabs || {};
+  window.Tabs.temple = {
+    init: function (el) {
+      root = el;
+      API.list('sect').then(function (r) { sectCache = r.items || []; });
+      API.list('person').then(function (r) { personCache = r.items || []; });
+    },
+    render: render,
+    enter: function () {
+      if (!map) return;
+      map.invalidateSize();
+      queuePaint();
+    },
+    leave: function () {},
+    create: create,
+    search: search,
+    openDetail: openDetail
+  };
+})();

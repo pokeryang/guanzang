@@ -1,0 +1,181 @@
+/* 教派 tab：横向全屏卡片 + 详情浮层 */
+(function () {
+  'use strict';
+
+  var UI = window.UI;
+  var API = window.MuralAPI;
+  var root = null;
+  var items = [];
+  var persons = [];
+  var temples = [];
+
+  /* 关联字段存 id，展示时解析为名称；旧数据直接存名称则原样显示 */
+  function refName(list, id) {
+    if (!id) return '';
+    var hit = list.filter(function (x) { return x.id === id; })[0];
+    return hit ? hit.name : id;
+  }
+
+  function card(item, first) {
+    var el = UI.el('button', 'sect-card' + (first ? ' sect-card--first' : ''));
+    el.type = 'button';
+    el.dataset.id = item.id;
+    el.innerHTML =
+      '<img class="sect-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item)) + '">' +
+      '<span class="sect-card__veil"></span>' +
+      '<span class="sect-card__body">' +
+        '<span class="sect-card__head">' +
+          '<span class="sect-card__name">' + UI.esc(item.name) + '</span>' +
+        '</span>' +
+        '<span class="sect-card__rule"></span>' +
+        '<span class="sect-card__stats">' +
+          stat(48, '创始人', refName(persons, item.founder)) +
+          stat(64, '创派时间', compactYear(item.foundedYear)) +
+          stat(48, '寺庙数', item.templeCount) +
+        '</span>' +
+      '</span>';
+    el.addEventListener('click', function () {
+      openDetail(item, el.querySelector('.sect-card__img'));
+    });
+    return el;
+  }
+
+  function compactYear(v) {
+    if (v == null || v === '') return '';
+    var n = +v;
+    if (!isFinite(n)) return String(v);
+    return (n < 0 ? '前' + Math.abs(n) : n) + '年';
+  }
+
+  function stat(w, label, value) {
+    return '<span class="sect-stat" style="width:' + w + 'px"><abbr>' + UI.esc(label) + '</abbr><b>' + UI.dash(value) + '</b></span>';
+  }
+
+  function render() {
+    if (!root) return;
+    API.list('sect').then(function (res) {
+      items = (res.items || []).filter(function (s) { return s.name !== '无'; });
+      return Promise.all([API.list('person'), API.list('temple')]).then(function (refs) {
+        persons = refs[0].items || [];
+        temples = refs[1].items || [];
+      });
+    }).then(function () {
+      root.innerHTML = '';
+      if (!items.length) {
+        UI.emptyState(root, {
+          title: '暂无教派',
+          text: '教派数据尚未接入，接入接口后将在此以横向卡片陈列。',
+          hint: '可先用「录入教派」添加第一条记录',
+          actionLabel: '录入教派',
+          onAction: function () { create(); }
+        });
+        return;
+      }
+      var wrap = UI.el('div', 'sect');
+      var track = UI.el('div', 'sect__track drag-x');
+      items.forEach(function (it, i) { track.appendChild(card(it, i === 0)); });
+      wrap.appendChild(track);
+      root.appendChild(wrap);
+
+      window.dragX(track, {
+        onDrag: function (dx) { track.scrollLeft -= dx; }
+      });
+      track.addEventListener('wheel', function (e) {
+        if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+          track.scrollLeft += e.deltaY;
+          e.preventDefault();
+        }
+      }, { passive: false });
+    });
+  }
+
+  function create() {
+    UI.openForm('sect', null, { onSaved: render });
+  }
+
+  function actionsFor(item) {
+    return [
+      {
+        label: '编辑',
+        onClick: function () {
+          UI.openForm('sect', item, {
+            onSaved: function () {
+              render();
+              API.get('sect', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
+            }
+          });
+        }
+      },
+      {
+        label: '删除', danger: true,
+        onClick: function () {
+          UI.confirm({
+            title: '删除教派',
+            text: '删除「' + item.name + '」后不可恢复，确定删除吗？',
+            okText: '删除'
+          }).then(function (ok) {
+            if (!ok) return;
+            API.remove('sect', item.id).then(function () {
+              UI.closeDetail();
+              render();
+              UI.toast('已删除');
+            });
+          });
+        }
+      }
+    ];
+  }
+
+  function openDetail(item, sourceEl) {
+    if (!item) return;
+    API.templesOfSect(item.id).then(function (res) {
+      var sectTemples = res.items || [];
+      UI.openDetail({
+        title: item.name,
+        pinyin: item.pinyin,
+        mediaLabel: item.name,
+        images: UI.detailImages(item),
+        source: sourceEl || null,
+        data: item,
+        blocks: [
+          {
+            type: 'kvrow',
+            items: [
+              { label: '创派人', w: 88, links: UI.refLinks('person', item.founder ? [item.founder] : [], persons) },
+              { label: '创派时间', value: item.eraText || (item.foundedYear ? item.foundedYear + '年' : ''), w: 64 },
+              /* 祖寺可能不属于该教派寺庙列表，用全量寺庙解析名称 */
+              { label: '教派祖寺', w: 72, links: UI.refLinks('temple', item.motherTemple ? [item.motherTemple] : [], temples) },
+              { label: '寺庙数', value: item.templeCount, w: 48 },
+              { label: '活佛数', value: item.buddhaCount, w: 48 }
+            ]
+          },
+          (item.eraText && item.eraText !== compactYear(item.foundedYear)
+            ? { type: 'text', label: '创派年代', value: item.eraText }
+            : null),
+          { type: 'text', label: '教派简介', value: item.intro || '—' },
+          {
+            type: 'gallery', label: '关联寺庙',
+            items: sectTemples.map(function (t) {
+              return { id: t.id, name: t.name, img: UI.cardImage(t) };
+            })
+          }
+        ],
+        actions: actionsFor(item),
+        onThumb: function (id) {
+          var t = sectTemples.filter(function (x) { return x.id === id; })[0];
+          if (t && window.Tabs.temple) window.Tabs.temple.openDetail(t, null);
+        }
+      });
+    });
+  }
+
+  window.Tabs = window.Tabs || {};
+  window.Tabs.sect = {
+    init: function (el) { root = el; },
+    render: render,
+    enter: function () {},
+    leave: function () {},
+    create: create,
+    openDetail: openDetail
+  };
+})();

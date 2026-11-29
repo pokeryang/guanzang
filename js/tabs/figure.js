@@ -1,0 +1,753 @@
+/* 神明（人物）tab：身份竖轨 + 多行横滑卡片（惯性/自动漂移 + 纵向切换身份） */
+(function () {
+  'use strict';
+
+  var UI = window.UI;
+  var API = window.MuralAPI;
+  var root = null;
+  var figureEl = null;
+  var stack = null;
+  var railEl = null;
+  var persons = [];
+  var personFallback = {};  /* personId -> 关联壁画首图（人物未录入图片时的展示兜底） */
+  var rows = [];          /* [{ id, label, el, track, offset, vel, dir, maxShift, content }] */
+  var railItems = [];
+  var activeRailId = null;
+  var activeIndex = 0;
+  var rowH = 1080;
+
+  var DRIFT = 18;         /* 自动漂移速度 px/s */
+  var MAX_VEL = 2000;
+  var ROW_LEFT = 240;     /* 轨道起点，避开左侧身份竖轨 */
+
+  /* PRD 神明 tab 只展示这六类身份（对应 IT01–IT06） */
+  var DEITY_IDENTITIES = ['佛', '菩萨', '上师', '本尊', '女尊', '护法'];
+
+  var WHEEL_STEP = 90;    /* 双指/滚轮累计位移达到该值切换一档身份 */
+  var WHEEL_LOCK = 650;   /* 切换后的冷却，避免一次惯性连跳多行 */
+  var wheelAcc = 0;
+  var wheelLockUntil = 0;
+
+  var wheelX = { vel: 0, lastT: 0, timer: null };
+
+  var last = 0;
+  var driftRaf = null;
+  var running = false;
+  var snapping = false;
+  var seq = 0;            /* 身份切换序号，用于丢弃被打断的过渡回调 */
+
+  var gesture = {
+    id: null, active: false, axis: '', sx: 0, sy: 0, dx: 0, dy: 0,
+    moved: 0, vx: 0, vy: 0, t: 0, lastT: 0
+  };
+
+  /* ------------------------------ 卡片 ------------------------------ */
+  function card(item) {
+    var el = UI.el('button', 'figure-card');
+    el.type = 'button';
+    el.dataset.id = item.id;
+    var fb = personFallback[item.id];
+    el.innerHTML =
+      '<img class="figure-card__img" alt="" draggable="false" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item, fb && fb.thumb)) + '">' +
+      '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
+      '<span class="figure-card__intro">' + UI.esc(item.intro || '') + '</span>';
+    el.addEventListener('click', function () {
+      openDetail(item, el.querySelector('.figure-card__img'));
+    });
+    return el;
+  }
+
+  /* 每个人物只出现一张卡，不循环平铺 */
+  function group(list) {
+    var g = UI.el('span', 'figure__group');
+    var seen = {};
+    list.forEach(function (item) {
+      if (!item || seen[item.id]) return;
+      seen[item.id] = 1;
+      g.appendChild(card(item));
+    });
+    return g;
+  }
+
+  function measureRow(row) {
+    if (!row || !row.content) return;
+    var viewW = (figureEl && figureEl.clientWidth) || 0;
+    row.maxShift = Math.max(0, row.content.offsetWidth + ROW_LEFT - viewW);
+    if (row.offset < -row.maxShift) row.offset = -row.maxShift;
+    if (row.offset > 0) row.offset = 0;
+    applyRow(row);
+  }
+
+  function rowH_now() {
+    return rowH || 1080;
+  }
+
+  function applyRow(row) {
+    if (!row) return;
+    var t = 'translate3d(' + row.offset + 'px,0,0)';
+    if (row.track) row.track.style.transform = t;
+    /* 首尾副本与本体保持同一横移量，纵向衔接时无位置跳变 */
+    if (row.dup && row.dup.track) row.dup.track.style.transform = t;
+  }
+
+  /* 单份卡片不循环：越过首尾就回弹，避免出现重复人物 */
+  function clampRow(row, bounce) {
+    if (!row) return;
+    var max = row.maxShift || 0;
+    if (row.offset > 0 || max <= 0) {
+      row.offset = 0;
+      if (bounce && row.vel > 0) row.vel = -row.vel * 0.3;
+      row.dir = -1;
+    } else if (row.offset < -max) {
+      row.offset = -max;
+      if (bounce && row.vel < 0) row.vel = -row.vel * 0.3;
+      row.dir = 1;
+    }
+  }
+
+  function applyStack(extra) {
+    if (!stack) return;
+    var y = -activeIndex * rowH_now() + (extra || 0);
+    stack.style.transform = 'translate3d(0,' + y + 'px,0)';
+  }
+
+  /* ------------------------------ 身份行 ------------------------------ */
+  function buildRow(identity, list) {
+    var el = UI.el('div', 'figure__row');
+    el.dataset.identity = identity.id;
+
+    var track = UI.el('span', 'figure__track');
+    var g1 = group(list);
+    track.appendChild(g1);
+    el.appendChild(track);
+    el.style.top = (rows.length * rowH_now()) + 'px';
+
+    var row = {
+      id: identity.id, label: identity.label, el: el, track: track,
+      offset: 0, vel: 0, dir: -1, maxShift: 0, content: g1
+    };
+    rows.push(row);
+
+    UI.raf(function () { measureRow(row); });
+    return el;
+  }
+
+  function animateRow(row) {
+    if (!row) return;
+    UI.$$('.figure-card', row.el).forEach(function (c, i) {
+      c.classList.remove('enter');
+      void c.offsetWidth;
+      c.classList.add('enter');
+      c.style.animationDelay = Math.min(i * 0.03, 0.36) + 's';
+    });
+  }
+
+  function placeRailDot() {
+    if (!railEl || !activeRailId) return;
+    var dot = railEl.querySelector('.rail__dot');
+    var rec = railItems.filter(function (r) { return r.id === activeRailId; })[0];
+    if (!dot || !rec) return;
+    var railBox = railEl.getBoundingClientRect();
+    var itemBox = rec.el.getBoundingClientRect();
+    dot.style.top = (itemBox.top - railBox.top + itemBox.height / 2 - 5) + 'px';
+  }
+
+  function activeRail(id) {
+    activeRailId = id;
+    railItems.forEach(function (r) {
+      r.el.classList.toggle('is-active', r.id === id);
+    });
+    placeRailDot();
+  }
+
+  function bindRailResize() {
+    if (bindRailResize.bound) return;
+    bindRailResize.bound = true;
+    window.addEventListener('resize', function () {
+      if (figureEl && stack) {
+        rowH = figureEl.clientHeight || rowH;
+        fitRail();
+        rows.forEach(function (r, i) {
+          r.el.style.top = (i * rowH) + 'px';
+          measureRow(r);
+        });
+        applyStack(0);
+      }
+      placeRailDot();
+    });
+  }
+
+  /* 身份竖轨按视口安全区收敛间距并整体居中，保证不压导航、不溢出底部 */
+  function fitRail() {
+    var list = railEl && railEl.querySelector('.rail__list');
+    if (!list || !list.children.length) return;
+    var count = list.children.length;
+    var h = (figureEl && figureEl.clientHeight) || 1080;
+    var navH = (document.querySelector('.nav') || { offsetHeight: 100 }).offsetHeight + 16;
+    var bottom = h - 56;
+    var avail = Math.max(160, bottom - navH);
+    var gap = Math.max(10, Math.min(64, (avail - count * 24) / Math.max(1, count - 1)));
+    list.style.setProperty('--rail-gap', gap.toFixed(1) + 'px');
+    list.style.top = (h / 2).toFixed(1) + 'px';
+  }
+
+  /* 身份行按「本体 + 同序副本」两段渲染（见 render），纵向首尾衔接靠副本过渡 */
+  function identityCount() { return rows.length ? rows.length / 2 : 0; }
+
+  function jumpTo(index) {
+    activeIndex = index;
+    if (!stack) return;
+    stack.classList.add('is-instant');
+    applyStack(0);
+    void stack.offsetWidth;
+    stack.classList.remove('is-instant');
+  }
+
+  /* 过渡落在副本段后无感切回本体段（内容完全相同，不产生视觉变化） */
+  function normalize() {
+    var n = identityCount();
+    if (!n || activeIndex < n) return;
+    jumpTo(activeIndex - n);
+    var row = rows[activeIndex];
+    if (row) activeRail(row.id);
+  }
+
+  function setActive(i, animate) {
+    var n = identityCount();
+    if (!n) return;
+    /* 向前越过第一行（滚轮/点击）：先无感落到同内容的副本段，末行才会从上方露出 */
+    if (i < 0) {
+      jumpTo(activeIndex + n);
+      i += n;
+    }
+    /* 同一身份存在本体/副本两份，取距当前位置最近的一份，实现首尾相接且不横跨整列 */
+    var base = ((i % n) + n) % n;
+    var best = base;
+    var bestD = Math.abs(base - activeIndex);
+    if (Math.abs(base + n - activeIndex) < bestD) best = base + n;
+    if (base - n >= 0 && Math.abs(base - n - activeIndex) < Math.abs(best - activeIndex)) best = base - n;
+    activeIndex = best;
+    if (!stack) return;
+    var my = ++seq;
+    if (animate !== false) {
+      snapping = true;
+      stack.classList.add('is-snap');
+      var done = function () {
+        if (my !== seq) return;
+        snapping = false;
+        stack.classList.remove('is-snap');
+        stack.removeEventListener('transitionend', done);
+        normalize();
+      };
+      stack.addEventListener('transitionend', done);
+      setTimeout(done, 700);
+    }
+    applyStack(0);
+    var row = rows[activeIndex];
+    if (row) {
+      activeRail(row.id);
+      if (animate) animateRow(row);
+    }
+  }
+
+  function pickIdentity(id) {
+    var idx = -1;
+    rows.forEach(function (r, i) { if (r.id === id && idx < 0) idx = i; });
+    if (idx < 0 || idx === activeIndex) return;
+    setActive(idx, true);
+  }
+
+  /* ------------------------------ 渲染 ------------------------------ */
+  function render() {
+    if (!root) return;
+    API.list('person').then(function (res) {
+      persons = res.items || [];
+      return API.fallbackThumbs('person').then(function (map) {
+        personFallback = map || {};
+      });
+    }).then(function () {
+      /* 无自有图且无关联壁画兜底的人物暂不陈列，数据仍保留 */
+      persons = persons.filter(function (p) {
+        return !!(p.thumb || (p.images && p.images[0]) || personFallback[p.id]);
+      });
+      root.innerHTML = '';
+      rows = [];
+      railItems = [];
+      stack = null;
+      railEl = null;
+      activeIndex = 0;
+      seq += 1;         /* 作废上一轮尚未结束的过渡回调 */
+
+      if (!persons.length) {
+        UI.emptyState(root, {
+          title: '暂无人物',
+          text: '人物数据尚未接入，接入接口后将按身份分类横向陈列。',
+          hint: '可先用「录入人物」添加第一条记录',
+          actionLabel: '录入人物',
+          onAction: create
+        });
+        return;
+      }
+
+      var identities = API.enums.identity.filter(function (e) {
+        return DEITY_IDENTITIES.indexOf(e.label) >= 0;
+      });
+      var ids = {};
+      persons.forEach(function (p) { if (p.identityId) ids[p.identityId] = (ids[p.identityId] || 0) + 1; });
+
+      figureEl = UI.el('div', 'figure');
+      railEl = UI.el('div', 'rail');
+      railEl.innerHTML = '<span class="rail__line"></span><span class="rail__dot"></span><div class="rail__list"></div>';
+      var railList = railEl.querySelector('.rail__list');
+
+      identities.forEach(function (e) {
+        var btn = UI.el('button', 'rail__item' + (ids[e.id] ? '' : ' is-empty'), UI.esc(e.label));
+        btn.type = 'button';
+        btn.addEventListener('click', function () { pickIdentity(e.id); });
+        railList.appendChild(btn);
+        railItems.push({ id: e.id, el: btn });
+      });
+
+      stack = UI.el('div', 'figure__stack');
+      /* 两段同序渲染：前段本体、后段副本，纵向切换时借助副本实现首尾无缝衔接 */
+      for (var pass = 0; pass < 2; pass++) {
+        identities.forEach(function (e) {
+          if (!ids[e.id]) return;
+          var list = persons.filter(function (p) { return p.identityId === e.id; });
+          stack.appendChild(buildRow(e, list));
+        });
+      }
+      var half = rows.length / 2;
+      for (var d = 0; d < half; d++) {
+        rows[d].dup = rows[d + half];
+        rows[d + half].dup = rows[d];
+      }
+
+      figureEl.appendChild(stack);
+      figureEl.appendChild(railEl);
+      figureEl.appendChild(UI.el('div', 'tab-mask tab-mask--bottom'));
+      root.appendChild(figureEl);
+
+      rowH = figureEl.clientHeight || 1080;
+      fitRail();
+      rows.forEach(function (r) { r.el.style.top = (rows.indexOf(r) * rowH) + 'px'; });
+      stack.classList.add('is-instant');
+      applyStack(0);
+      requestAnimationFrame(function () { stack.classList.remove('is-instant'); });
+
+      var start = 0;
+      rows.forEach(function (r, i) { if (r.id === 'IT03') start = i; });
+      setActive(start, false);
+
+      bindGesture();
+      bindRailResize();
+
+      if (!running) {
+        running = true;
+        last = 0;
+        driftRaf = requestAnimationFrame(tick);
+      }
+    });
+  }
+
+  /* ------------------------------ 手势 ------------------------------ */
+  /* 横向位移/惯性始终作用在本体行上，副本行由 applyRow 同步 */
+  function activeRow() {
+    var n = identityCount();
+    return n ? rows[activeIndex % n] : null;
+  }
+
+  function onDown(e) {
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    if (gesture.id !== null) return;
+    /* 一触即停：拖拽 / 双指点击都立刻收住惯性 */
+    var live = activeRow();
+    if (live) { live.vel = 0; live._lastDx = 0; }
+    /* 抓住过渡中的身份行：立即落位并作废尚未执行的回调，避免拖拽中被归位 */
+    if (stack && stack.classList.contains('is-snap')) {
+      seq += 1;
+      stack.classList.remove('is-snap');
+      normalize();
+    }
+    wheelX.vel = 0;
+    clearTimeout(wheelX.timer);
+    gesture.id = e.pointerId;
+    gesture.active = true;
+    gesture.axis = '';
+    gesture.sx = e.clientX;
+    gesture.sy = e.clientY;
+    gesture.dx = 0;
+    gesture.dy = 0;
+    gesture.moved = 0;
+    gesture.vx = 0;
+    gesture.vy = 0;
+    gesture.t = e.timeStamp;
+    gesture.lastT = e.timeStamp;
+  }
+
+  function onMove(e) {
+    if (!gesture.active || e.pointerId !== gesture.id) return;
+    var dx = e.clientX - gesture.sx;
+    var dy = e.clientY - gesture.sy;
+    gesture.moved = Math.max(gesture.moved, Math.abs(dx) + Math.abs(dy));
+    if (!gesture.axis) {
+      if (Math.abs(dx) > 6 || Math.abs(dy) > 6) {
+        gesture.axis = Math.abs(dx) >= Math.abs(dy) ? 'x' : 'y';
+        figureEl.classList.add('is-dragging');
+        if (gesture.axis === 'x') {
+          var r = activeRow();
+          if (r) r.vel = 0;
+        }
+      } else {
+        return;
+      }
+    }
+    var dt = Math.max((e.timeStamp - gesture.lastT) / 1000, 0.008);
+    var instX = (dx - gesture.dx) / dt;
+    var instY = (dy - gesture.dy) / dt;
+    gesture.vx = gesture.vx * 0.7 + instX * 0.3;
+    gesture.vy = gesture.vy * 0.7 + instY * 0.3;
+    gesture.dx = dx;
+    gesture.dy = dy;
+    gesture.lastT = e.timeStamp;
+
+    if (gesture.axis === 'x') {
+      var row = activeRow();
+      if (!row) return;
+      var prev = row._lastDx || 0;
+      row.offset += gesture.dx - prev;
+      row._lastDx = gesture.dx;
+      clampRow(row, false);
+      applyRow(row);
+    } else if (gesture.axis === 'y') {
+      var n = identityCount();
+      /* 在第一行继续下拉：切到内容相同的副本段，向上露出末行，实现首尾衔接 */
+      if (n && activeIndex === 0 && gesture.dy > 0) jumpTo(n);
+      applyStack(gesture.dy);
+    }
+  }
+
+  function onUp(e) {
+    if (!gesture.active || (e && e.pointerId !== gesture.id)) return;
+    var axis = gesture.axis;
+    var moved = gesture.moved;
+    var dy = gesture.dy;
+    var vy = gesture.vy;
+
+    gesture.active = false;
+    gesture.id = null;
+    gesture.axis = '';
+    if (figureEl) figureEl.classList.remove('is-dragging');
+
+    var row = activeRow();
+    if (row) row._lastDx = 0;
+
+    if (axis === 'x' && row) {
+      var sample = gesture.vx;
+      row.vel = Math.max(-MAX_VEL, Math.min(MAX_VEL, sample || 0));
+      if (Math.abs(row.vel) < 60) row.vel = 0;
+    }
+
+    if (axis === 'y') {
+      var target = activeIndex;
+      var vh = rowH_now();
+      if (Math.abs(vy) > 480) target += vy < 0 ? 1 : -1;
+      else if (dy < -vh * 0.16) target += 1;
+      else if (dy > vh * 0.16) target -= 1;
+      setActive(target, true);
+    }
+
+    setTimeout(function () { gesture.moved = 0; }, 0);
+    gesture.dx = 0;
+    gesture.dy = 0;
+    gesture.vx = 0;
+    gesture.vy = 0;
+    if (moved > 6) gesture.moved = moved;
+  }
+
+  /* 电脑触控板双指 / 滚轮：横向滑动卡片，纵向滑动切换身份行 */
+  function onWheel(e) {
+    if (!rows.length || gesture.active) return;
+    if (UI.isDetailOpen() || document.body.classList.contains('detail-morphing')) return;
+
+    if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) {
+      var row = activeRow();
+      if (!row) return;
+      e.preventDefault();
+      var dx = e.deltaX * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 1 : 1);
+      /* 双指横滑只跟手位移，不追加惯性，松手即停 */
+      row.vel = 0;
+      row.offset -= dx;
+      clampRow(row, false);
+      applyRow(row);
+      wheelAcc = 0;
+      return;
+    }
+
+    var now = Date.now();
+    if (now < wheelLockUntil) {
+      e.preventDefault();
+      return;
+    }
+    var dy = e.deltaY * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? rowH_now() : 1);
+    wheelAcc += dy;
+    if (Math.abs(wheelAcc) < WHEEL_STEP) {
+      e.preventDefault();
+      return;
+    }
+
+    var dir = wheelAcc > 0 ? 1 : -1;
+    wheelAcc = 0;
+    e.preventDefault();
+    wheelLockUntil = now + WHEEL_LOCK;
+    setActive(activeIndex + dir, true);
+  }
+
+  function bindGesture() {
+    if (!figureEl || figureEl.dataset.gesture) return;
+    figureEl.dataset.gesture = '1';
+    figureEl.addEventListener('pointerdown', onDown);
+    figureEl.addEventListener('wheel', onWheel, { passive: false });
+    figureEl.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    figureEl.addEventListener('click', function (e) {
+      if (gesture.moved > 6) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+    if (!bindGesture.bound) {
+      bindGesture.bound = true;
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    }
+  }
+
+  /* ------------------------------ 帧循环 ------------------------------ */
+  function tick(ts) {
+    if (!running) return;
+    if (!last) last = ts;
+    var dt = Math.min((ts - last) / 1000, 0.064);
+    last = ts;
+
+    var row = activeRow();
+    if (row && !gesture.active) {
+      var busy = UI.isDetailOpen() || document.body.classList.contains('detail-morphing');
+      var momentum = Math.abs(row.vel) > 24;
+      if (momentum) {
+        row.offset += row.vel * dt;
+        row.vel *= Math.exp(-dt * 3.4);
+        clampRow(row, true);
+        applyRow(row);
+      } else {
+        row.vel = 0;
+        if (!busy && row.maxShift > 0) {
+          row.offset += (row.dir || -1) * DRIFT * dt;
+          clampRow(row, false);
+          applyRow(row);
+        }
+      }
+    }
+
+    driftRaf = requestAnimationFrame(tick);
+  }
+
+  /* ------------------------------ 详情 ------------------------------ */
+  function create() {
+    UI.openForm('person', null, { onSaved: render });
+  }
+
+  function actionsFor(item) {
+    return [
+      {
+        label: '编辑',
+        onClick: function () {
+          UI.openForm('person', item, {
+            onSaved: function () {
+              render();
+              API.get('person', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
+            }
+          });
+        }
+      },
+      {
+        label: '删除', danger: true,
+        onClick: function () {
+          UI.confirm({
+            title: '删除人物',
+            text: '删除「' + item.name + '」后不可恢复，确定删除吗？',
+            okText: '删除'
+          }).then(function (ok) {
+            if (!ok) return;
+            API.remove('person', item.id).then(function () {
+              UI.closeDetail();
+              render();
+              UI.toast('已删除');
+            });
+          });
+        }
+      }
+    ];
+  }
+
+  function openDetail(item, sourceEl) {
+    if (!item) return;
+    Promise.all([API.muralsOfPerson(item.id), API.list('temple'), API.fallbackThumbs('person')]).then(function (res) {
+      var murals = res[0].items || [];
+      var temples = res[1].items || [];
+      var fb = res[2][item.id];
+      var ownImages = UI.detailImages(item);
+      var images = ownImages.length ? ownImages : (fb ? fb.images : []);
+      var mainSrc = images[0] || '';
+      function isMainMural(m) {
+        if (!mainSrc) return false;
+        return (m.images || []).indexOf(mainSrc) >= 0 || UI.cardImage(m) === mainSrc;
+      }
+      var mainMural = murals.filter(isMainMural)[0];
+      function templeOf(id) {
+        var hit = temples.filter(function (t) { return t.id === id; })[0];
+        return hit ? hit.name : '';
+      }
+      function setMain(id) {
+        var m = murals.filter(function (x) { return x.id === id; })[0];
+        if (!m) return;
+        var add = (m.images || []).filter(Boolean);
+        if (!add.length) add = [UI.cardImage(m)];
+        var next = add.concat((item.images || []).filter(Boolean).filter(function (s) { return add.indexOf(s) < 0; }));
+        API.update('person', item.id, { images: next, thumb: next[0] }).then(function (fresh) {
+          item.images = next;
+          item.thumb = next[0];
+          var cardImg = figureEl && figureEl.querySelector('.figure-card[data-id="' + item.id + '"] .figure-card__img');
+          if (cardImg) cardImg.src = next[0];
+          UI.toast('已设为主图');
+          openDetail(fresh || item, null);
+        });
+      }
+      var hasModel = !!item.model3dUrl;
+      currentHasModel = hasModel;
+      /* 每张图取各自名称：来自壁画的图显示壁画名，人物自有图显示人物名 */
+      var imageLabels = images.map(function (src) {
+        var hit = murals.filter(function (m) {
+          return (m.images || []).indexOf(src) >= 0 || UI.cardImage(m) === src;
+        })[0];
+        return hit ? hit.name : item.name;
+      });
+      UI.openDetail({
+        title: item.name,
+        pinyin: item.pinyin,
+        mediaLabel: mainMural ? mainMural.name : item.name,
+        variant: 'person',
+        hint: hasModel ? '拖动 360° 旋转，滚轮/双指缩放' : '',
+        images: images,
+        imageLabels: imageLabels,
+        source: sourceEl || null,
+        data: item,
+        blocks: [
+          {
+            type: 'kvrow',
+            items: [
+              { label: '身份类型', value: API.enumLabel('identity', item.identityId), w: 48 },
+              { label: '人物别名', value: item.aliases, w: 48 },
+              { label: '人物封号', value: item.honorific, w: 48 },
+              { label: '出生时间', value: item.eraText || (item.birthYear ? item.birthYear + '年' : ''), w: 48 },
+              { label: '所属教派', w: 48, links: UI.refLinks('sect', item.sectId ? [item.sectId] : [], sectCache) }
+            ]
+          },
+          { type: 'text', label: '人物简介', value: item.intro || '—' },
+          { type: 'text', label: '壁画绘制特点', value: item.muralStyle || '—' },
+          {
+            type: 'gallery', label: '关联壁画',
+            items: murals.map(function (m) {
+              return {
+                id: m.id, name: m.name, img: UI.cardImage(m), meta: templeOf(m.templeId),
+                isMain: isMainMural(m), onSetMain: true
+              };
+            })
+          }
+        ],
+        actions: actionsFor(item),
+        onThumb: function (id) {
+          var m = murals.filter(function (x) { return x.id === id; })[0];
+          if (m && window.Tabs.mural) window.Tabs.mural.openDetail(m, null);
+        },
+        onSetMain: setMain
+      });
+      bind3d();
+    });
+  }
+
+  var sectCache = null;
+
+  /* 人物 3D：仅在录入模型 URL 时启用拖动/缩放 */
+  var currentHasModel = false;
+
+  function bind3d() {
+    var detail = document.getElementById('detail');
+    var clip = document.querySelector('.detail__hero-clip');
+    var img = document.getElementById('detailHero');
+    if (!detail || !clip || !img || clip.dataset.bound) return;
+    clip.dataset.bound = '1';
+    var rx = 0, ry = 0, scale = 1, dragging = false, px = 0, py = 0;
+
+    function paint() {
+      img.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) scale(' + scale + ')';
+    }
+    function isPerson() {
+      return currentHasModel && detail.classList.contains('is-open') && detail.dataset.variant === 'person';
+    }
+    clip.addEventListener('pointerdown', function (e) {
+      if (!isPerson() || e.button !== 0) return;
+      dragging = true;
+      px = e.clientX;
+      py = e.clientY;
+      clip.setPointerCapture && clip.setPointerCapture(e.pointerId);
+    });
+    clip.addEventListener('pointermove', function (e) {
+      if (!dragging || !isPerson()) return;
+      ry += (e.clientX - px) * 0.35;
+      rx -= (e.clientY - py) * 0.2;
+      rx = Math.max(-25, Math.min(25, rx));
+      px = e.clientX;
+      py = e.clientY;
+      paint();
+    });
+    function end() { dragging = false; }
+    clip.addEventListener('pointerup', end);
+    clip.addEventListener('pointercancel', end);
+    clip.addEventListener('wheel', function (e) {
+      if (!isPerson()) return;
+      e.preventDefault();
+      scale = Math.max(0.8, Math.min(2, scale - e.deltaY * 0.0012));
+      paint();
+    }, { passive: false });
+
+    if (!window.UI.__bound3d) {
+      window.UI.__bound3d = true;
+      var open = window.UI.openDetail;
+      window.UI.openDetail = function (opts) {
+        rx = 0; ry = 0; scale = 1;
+        img.style.transform = '';
+        open.call(window.UI, opts);
+      };
+    }
+  }
+
+  window.Tabs = window.Tabs || {};
+  window.Tabs.figure = {
+    init: function (el) {
+      root = el;
+      API.list('sect').then(function (r) { sectCache = r.items || []; });
+    },
+    render: render,
+    enter: function () {
+      if (!running && stack) { running = true; last = 0; driftRaf = requestAnimationFrame(tick); }
+    },
+    leave: function () {
+      running = false;
+      if (driftRaf) cancelAnimationFrame(driftRaf);
+      driftRaf = null;
+    },
+    create: create,
+    openDetail: openDetail
+  };
+})();
