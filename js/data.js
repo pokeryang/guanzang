@@ -161,8 +161,9 @@
     bar = document.createElement('div');
     bar.id = 'syncWarning';
     bar.className = 'sync-warning';
+    var showLocalLink = location.hostname.indexOf('github.io') < 0;
     bar.innerHTML = '<span class="sync-warning__text"></span>' +
-      '<a class="sync-warning__link" href="http://127.0.0.1:8777/" target="_blank" rel="noopener">打开 8777 端口版本</a>' +
+      (showLocalLink ? '<a class="sync-warning__link" href="http://127.0.0.1:8777/" target="_blank" rel="noopener">打开 8777 端口版本</a>' : '') +
       '<button class="sync-warning__retry" type="button" hidden>重试同步</button>';
     bar.querySelector('.sync-warning__retry').addEventListener('click', function () { savePersist(); });
     document.body.appendChild(bar);
