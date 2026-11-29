@@ -100,6 +100,54 @@
   background: rgba(255, 255, 255, .03);
 }
 
+/* 点击左侧图像进入全区域放大：滚轮缩放 / 拖动平移 / 点击空白退出 */
+.detail:not([data-variant="person"]) .detail__hero-clip { cursor: zoom-in; }
+.detail-zoom {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 50%;
+  z-index: 6;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  background: rgba(0, 0, 0, .45);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  cursor: zoom-out;
+  transition: opacity var(--dur-3) var(--ease-out), visibility 0s linear var(--dur-3);
+}
+.detail-zoom.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--dur-3) var(--ease-out);
+}
+.detail-zoom.is-panning { cursor: grabbing; }
+.detail-zoom__img {
+  display: block;
+  max-width: none;
+  transform-origin: center center;
+  user-select: none;
+  -webkit-user-drag: none;
+  pointer-events: none;
+  will-change: transform;
+}
+.detail-zoom__hint {
+  position: absolute;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--ink-50);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
 /* 图下：名称/来源 + 翻页器 */
 .detail__media-bar {
   flex: 0 0 auto;

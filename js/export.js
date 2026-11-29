@@ -27,6 +27,10 @@
   function arr(v) { return Array.isArray(v) ? v : []; }
 
   /* ------------------------------ 关系解析 ------------------------------ */
+  function normSrc(u) {
+    return String(u == null ? '' : u).replace(/^\.?\//, '');
+  }
+
   function makeLookup() {
     var ctx = { persons: [], temples: [], sects: [], events: [], murals: [] };
     function index(list) {
@@ -57,7 +61,29 @@
     function namesOf(map, ids) {
       return arr(ids).map(function (id) { return nameOf(map, id); }).filter(Boolean).join('、');
     }
-    return { ctx: ctx, reload: reload, nameOf: nameOf, namesOf: namesOf };
+    /* 主图 = images[0]（设为主图会把该壁画图片前置）；
+       没有手动设主图时，展示用「首张关联壁画」兜底，标注为默认首图 */
+    function firstMuralOf(entity, id) {
+      var list = ctx.murals;
+      for (var i = 0; i < list.length; i++) {
+        var m = list[i];
+        var own = entity === 'temple' ? m.templeId === id : arr(m.personIds).indexOf(id) >= 0;
+        if (own && (arr(m.images)[0] || m.thumb)) return m;
+      }
+      return null;
+    }
+    function mainSourceOf(entity, item) {
+      var src = normSrc(arr(item.images)[0] || item.thumb || '');
+      if (src) {
+        var hit = ctx.murals.filter(function (m) {
+          return arr(m.images).some(function (u) { return normSrc(u) === src; });
+        })[0];
+        return hit ? hit.name : '自有图片';
+      }
+      var fm = firstMuralOf(entity, item.id);
+      return fm ? fm.name + '（默认首图）' : '';
+    }
+    return { ctx: ctx, reload: reload, nameOf: nameOf, namesOf: namesOf, mainSourceOf: mainSourceOf };
   }
 
   /* ------------------------------ sheet 定义 ------------------------------ */
@@ -68,7 +94,7 @@
     var PERSON = [
       '人物编号*', '人物名称*', '人物别名', '封号/尊号', '身份类型*', '所属教派',
       '出生年代原文', '出生年代排序值', '出生年代精度', '人物简介', '壁画绘画特点',
-      '资料来源', '备注', '人物3d建模', '人物3d建模缩略图', '', '更新时间'
+      '资料来源', '备注', '人物3d建模', '人物3d建模缩略图', '主图来源', '', '更新时间'
     ];
     var SECT = [
       '教派编号*', '教派名称*', '创派人', '创派年代原文', '创派年代排序值', '创派年代精度',
@@ -78,7 +104,7 @@
     var TEMPLE = [
       '寺庙编号*', '寺庙名称*', '创建人', '所属教派', '创建年代原文', '创建年代排序值',
       '创建年代精度', '寺庙所在地区', '纬度', '经度', '寺庙简介', '寺庙图片', '资料来源',
-      '备注', '图片缩略图', '更新时间'
+      '备注', '图片缩略图', '主图来源', '更新时间'
     ];
     var EVENT = [
       '事件编号*', '事件名称*', '发生年代原文', '发生年代排序值', '发生年代精度', '发生地区',
@@ -93,12 +119,13 @@
     return [
       {
         name: '人物表', headers: PERSON,
-        widths: [10, 18, 20, 14, 10, 12, 16, 12, 10, 50, 40, 24, 20, 26, 22, 6, 20],
+        widths: [10, 18, 20, 14, 10, 12, 16, 12, 10, 50, 40, 24, 20, 26, 22, 22, 6, 20],
         rows: ctx.persons.map(function (p) {
           return [
             p.id, p.name, p.aliases, p.honorific, API.enumLabel('identity', p.identityId),
             L.nameOf(ctx.sectIndex, p.sectId), p.eraText, p.birthYear, p.eraPrecision,
-            p.intro, p.muralStyle, arr(p.sources).join('、'), p.note, p.model3dUrl, '', '', ts
+            p.intro, p.muralStyle, arr(p.sources).join('、'), p.note, p.model3dUrl, '',
+            L.mainSourceOf('person', p), '', ts
           ];
         })
       },
@@ -115,12 +142,13 @@
       },
       {
         name: '寺庙表', headers: TEMPLE,
-        widths: [10, 18, 14, 12, 24, 12, 10, 12, 10, 10, 60, 26, 24, 30, 22, 20],
+        widths: [10, 18, 14, 12, 24, 12, 10, 12, 10, 10, 60, 26, 24, 30, 22, 22, 20],
         rows: ctx.temples.map(function (t) {
           return [
             t.id, t.name, L.nameOf(ctx.personIndex, t.builder), L.nameOf(ctx.sectIndex, t.sectId),
             t.eraText, t.builtYear, t.eraPrecision, API.regionName(t.regionId), t.lat, t.lng,
-            t.intro, abs(arr(t.images)[0]), arr(t.sources).join('、'), t.note, abs(t.thumb), ts
+            t.intro, abs(arr(t.images)[0]), arr(t.sources).join('、'), t.note, abs(t.thumb),
+            L.mainSourceOf('temple', t), ts
           ];
         })
       },

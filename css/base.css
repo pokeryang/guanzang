@@ -394,16 +394,6 @@ body.is-booting .nav__glider { transition: none; }
   color: var(--ink);
 }
 .sel-pop__input::placeholder { color: rgba(255, 255, 255, .3); }
-.sel-pop__total {
-  position: absolute;
-  right: 12px;
-  top: 50%;
-  transform: translateY(-50%);
-  font-size: 12px;
-  line-height: 20px;
-  color: rgba(255, 255, 255, .3);
-  pointer-events: none;
-}
 .sel-pop__list {
   margin-top: 8px;
   max-height: 280px;

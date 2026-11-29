@@ -748,6 +748,8 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
   transition: opacity var(--dur-2) var(--ease-out);
 }
 .temple.is-cards .temple-card { opacity: 1; pointer-events: auto; }
+/* 抽稀/移出视口的卡片：只做渐隐，避免拖动时突然消失 */
+.temple.is-cards .temple-card.is-hidden { opacity: 0; pointer-events: none; }
 .temple.is-zooming .temple-card { opacity: 0; transition: opacity .12s linear; }
 
 .temple-card__title {
@@ -804,10 +806,10 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 }
 .temple-card:hover .temple-card__img { transform: scale(1.04); filter: brightness(1.08); }
 
-/* 图外三角切图：用户切图 64×32，展示 56×30，尖角正好压到落点圆心；卡片被视口钳位时横向补差 */
+/* 图外三角切图：用户切图 64×32，展示 56×30，固定居中于卡片，不做任何横向补差 */
 .temple-card__tail {
   position: absolute;
-  left: calc(50% + var(--tail-dx, 0px));
+  left: 50%;
   top: 100%;
   width: 56px;
   height: 30px;

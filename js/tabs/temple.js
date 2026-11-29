@@ -114,36 +114,50 @@
     order.forEach(function (rec) {
       var best = null;
       var bestScore = Infinity;
+      var clean = null;
+      var cleanScore = Infinity;
+      /* 锚点在视口外的卡片不做横向钳位：保持落点相对位置，进入视口时能平滑滑入 */
+      var onX = rec.ax >= 0 && rec.ax <= vw;
       OFFSETS.forEach(function (off, idx) {
         var flip = !!off[2];
         var wantX = rec.ax - CARD_W / 2 + off[0];
         var wantY = rec.ay + off[1];
-        var rx = clamp(wantX, minX, maxX);
+        var rx = onX ? clamp(wantX, minX, maxX) : wantX;
         var ry = wantY;
         var rect = { x: rx, y: ry, w: CARD_W, h: CARD_H };
         var score = idx * 8;
         if (ry < minY) score += (minY - ry) * 30;
         if (ry > maxY) score += (ry - maxY) * 30;
-        /* 钳位越远，三角尖越难对上落点，重罚 */
+        /* 钳位越远，越偏离落点，重罚 */
         score += Math.abs(rx - wantX) * 12;
         if (flip) score += 260;
+        var ovSum = 0;
         rects.forEach(function (r) {
           var ov = overlapArea(rect, r);
-          if (ov) score += ov * 0.06;
+          if (ov) ovSum += ov;
         });
+        score += ovSum * 0.06;
 
+        /* 优先选完全不重叠的位置，其次才比分数 */
+        if (!ovSum && score < cleanScore) {
+          cleanScore = score;
+          clean = { rect: rect, flip: flip };
+        }
         if (score < bestScore) {
           bestScore = score;
-          best = { rect: rect, flip: flip, tailDx: rec.ax - (rx + CARD_W / 2) };
+          best = { rect: rect, flip: flip };
         }
       });
+      best = clean || best;
       rec.dx = best.rect.x - rec.ax;
       rec.dy = best.rect.y - rec.ay;
       rec.cx = best.rect.x;
       rec.cy = best.rect.y;
       rec.flip = best.flip;
-      rec.tailDx = best.tailDx;
-      rects.push(best.rect);
+      /* 只把视口内的卡片作为避让障碍，占位外的互不干扰 */
+      if (best.rect.x + CARD_W > 0 && best.rect.x < vw && best.rect.y + CARD_H > 0 && best.rect.y < vh) {
+        rects.push(best.rect);
+      }
     });
   }
 
@@ -152,19 +166,18 @@
     node.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
   }
 
-  /* 154 座寺庙：按屏幕网格抽稀，避免标注卡/名称在低缩放级挤成一团 */
+  /* 154 座寺庙：按当前 zoom 的世界像素网格抽稀，避免标注卡/名称在低缩放级挤成一团。
+     网格与排序只依赖世界坐标/id，平移时选中的卡片稳定不跳 */
   function thin(list, cellW, cellH, maxN) {
+    var zoom = map.getZoom();
     var cells = {};
     var out = [];
-    var cx = (templeEl.clientWidth || 1920) / 2;
-    var cy = (templeEl.clientHeight || 1080) / 2;
     list.slice().sort(function (a, b) {
-      var da = (a.ax - cx) * (a.ax - cx) + (a.ay - cy) * (a.ay - cy);
-      var db = (b.ax - cx) * (b.ax - cx) + (b.ay - cy) * (b.ay - cy);
-      return da - db;
+      return a.item.id < b.item.id ? -1 : a.item.id > b.item.id ? 1 : 0;
     }).forEach(function (rec) {
       if (out.length >= maxN) return;
-      var key = Math.floor(rec.ax / cellW) + ':' + Math.floor(rec.ay / cellH);
+      var wp = map.project(rec.latlng, zoom);
+      var key = Math.floor(wp.x / cellW) + ':' + Math.floor(wp.y / cellH);
       if (cells[key]) return;
       cells[key] = 1;
       out.push(rec);
@@ -172,46 +185,55 @@
     return out;
   }
 
+  var lastLayoutKey = '';
+  var lastLayoutZoom = null;
+  var panning = false;
+
   function paint() {
     if (!map || !templeEl) return;
     var zoom = map.getZoom();
     var vw = templeEl.clientWidth || 1920;
     var vh = templeEl.clientHeight || 1080;
 
-    var visible = [];
+    /* 视口外扩 220px 先纳入排布：卡片在进入可视区前就已就位，拖动时从边缘平滑滑入 */
+    var pad = 220;
+    var pool = [];
     records.forEach(function (rec) {
       if (!rec.match) {
-        rec.onScreen = false;
-        rec.card.style.visibility = 'hidden';
+        rec.card.classList.add('is-hidden');
         return;
       }
       var p = map.latLngToContainerPoint(rec.latlng);
       rec.ax = p.x;
       rec.ay = p.y;
-      rec.onScreen = p.x > -40 && p.x < vw + 40 && p.y > -40 && p.y < vh + 40;
-      if (rec.onScreen) visible.push(rec);
+      if (p.x > -pad && p.x < vw + pad && p.y > -pad - CARD_H && p.y < vh + pad) pool.push(rec);
     });
 
     var maxCards = zoom >= 11 ? 40 : zoom >= 8 ? 26 : 16;
-    var cardSet = thin(visible, 210, 250, maxCards);
-    if (cardSet.length) layoutFor(cardSet);
+    var cardSet = thin(pool, 210, 250, maxCards);
+    /* 平移中只跟随地图移动，绝不重排；卡片集合/缩放/视口变化才重新落位 */
+    var key = cardSet.map(function (r) { return r.item.id; }).join(',') + '|' + vw + 'x' + vh;
+    if (!panning && cardSet.length && (key !== lastLayoutKey || zoom !== lastLayoutZoom)) {
+      layoutFor(cardSet);
+      lastLayoutKey = key;
+      lastLayoutZoom = zoom;
+    }
 
     templeEl.classList.add('is-cards');
 
     records.forEach(function (rec) {
       if (cardSet.indexOf(rec) < 0) {
-        rec.card.style.visibility = 'hidden';
+        rec.card.classList.add('is-hidden');
         return;
       }
-      rec.card.style.visibility = '';
+      rec.card.classList.remove('is-hidden');
       rec.card.classList.toggle('is-flip', !!rec.flip);
-      var x = clamp(rec.ax + rec.dx, 24, Math.max(24, vw - CARD_W - 24));
+      /* 直接跟随落点：不在绘制时二次钳位，避免平移后多张卡被钉在同一侧边互相叠压 */
+      var x = rec.ax + rec.dx;
       var y = rec.ay + rec.dy;
       rec.cx = x;
       rec.cy = y;
       setXY(rec.card, x, y);
-      /* 三角尖端水平对位落点：卡片被视口钳位时，切图沿卡片下沿补差 */
-      rec.card.style.setProperty('--tail-dx', (rec.ax - (x + CARD_W / 2)).toFixed(1) + 'px');
     });
   }
 
@@ -310,9 +332,15 @@
 
     bindZoomGestures();
 
-    map.on('move', queuePaint);
-    /* 平移结束后按当前落点重排：避免钳位偏移残留 / 卡片在边缘互相叠压 */
-    map.on('moveend', queuePaint);
+    map.on('move', function () {
+      panning = true;
+      queuePaint();
+    });
+    /* 平移结束后若视口内卡片集合有变化，再落一次位（小幅平移不会变，无跳动） */
+    map.on('moveend', function () {
+      panning = false;
+      queuePaint();
+    });
     map.on('zoomstart', function () { templeEl.classList.add('is-zooming'); });
     map.on('zoomend', function () {
       templeEl.classList.remove('is-zooming');
