@@ -19,7 +19,7 @@
   "gaps": {
     "personsWithoutImage": 296,
     "templesWithoutImage": 170,
-    "sectsWithoutImage": 8,
+    "sectsWithoutImage": 9,
     "eventsWithoutImage": 97,
     "muralsWithoutTemple": 25,
     "muralsWithoutCondition": 1388,
@@ -48,5 +48,5 @@
     "failures": []
   },
   "placeholderBytes": 23152,
-  "dataBytes": 2091296
+  "dataBytes": 2091242
 }

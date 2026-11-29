@@ -56,9 +56,8 @@ SECT_COVERS = {
     '噶举派': 'assets/design/sect/S03.jpg',
     '萨迦派': 'assets/design/sect/S02.jpg',
     # 以下封面为甲方按教派逐一提供的原图（@2x，800×1600），按文件名对应落盘。
-    # 觉囊派未提供新图，沿用设计稿原图 S06。
+    # 觉囊派甲方未提供图片，按“无图”处理（不配置封面，展示占位图）。
     '苯教': 'assets/design/sect/S05.jpg',
-    '觉囊派': 'assets/design/sect/S06.jpg',
     '噶当派': 'assets/design/sect/S07.jpg',
     '直贡噶举': 'assets/design/sect/S09.jpg',
     '夏鲁派': 'assets/design/sect/S13.jpg',
