@@ -55,8 +55,8 @@ SECT_COVERS = {
     '宁玛派': 'assets/design/sect/S01.jpg',
     '噶举派': 'assets/design/sect/S03.jpg',
     '萨迦派': 'assets/design/sect/S02.jpg',
-    # 设计稿 21:68867 右侧 7 张卡片（paint_86:7176/7730/7982/8453/7808/8220/8979），
-    # 依据人物图像特征与教派对应落盘；如发现错位可在此调整路径。
+    # 以下封面为甲方按教派逐一提供的原图（@2x，800×1600），按文件名对应落盘。
+    # 觉囊派未提供新图，沿用设计稿原图 S06。
     '苯教': 'assets/design/sect/S05.jpg',
     '觉囊派': 'assets/design/sect/S06.jpg',
     '噶当派': 'assets/design/sect/S07.jpg',
