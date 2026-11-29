@@ -143,6 +143,8 @@
    * 新增 / 修改 / 删除作为增量存到后端（tools/server.py 写入 data/overrides.json，
    * 并同步 js/data.overrides.js 供启动时同步加载），所有浏览器共享；
    * 后端不可用时退回 localStorage，只保存在本机浏览器。 */
+  var PENDING_KEY = 'mural.pending.v1';
+  /* 旧版把整份快照写进 localStorage；整份回写会覆盖其他页面/设备的改动，仅清理不再读取 */
   var STORE_KEY = 'mural.local.v1';
   var API_BASE = '/api';
   var FILE_MODE = location.protocol === 'file:';
@@ -150,8 +152,13 @@
   var SUPABASE_URL = 'https://nxyzfdrahwmtphngssmy.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q';
   var backend = 'local';
+  /* persist = 页面读到的完整视图；pending = 本页尚未确认写入云端的增量。
+   * 云端保存只提交 pending，并与云端行做合并，避免旧页面用整份快照冲掉别人的改动。 */
   var persist = { v: 1, adds: {}, patches: {}, dels: {} };
+  var pending = { v: 1, adds: {}, patches: {}, dels: {} };
   var saveQueue = Promise.resolve();
+  var saveQueued = false;
+  var saveFailToastShown = false;
 
   /* --------------------------- 同步状态提示条 ---------------------------
    * 成功后自动消失；失败/本地文件模式常驻，避免「改了却没进数据库」无感知。 */
@@ -220,50 +227,134 @@
     return target;
   }
 
+  function isEmptyDelta(d) {
+    var has = function (obj) {
+      return Object.keys(obj || {}).some(function (k) {
+        var v = obj[k];
+        return Array.isArray(v) ? v.length > 0 : v && Object.keys(v).length > 0;
+      });
+    };
+    return !has(d.adds) && !has(d.patches) && !has(d.dels);
+  }
+
+  /* 只记录本页实际改动，云端保存时用它覆盖到最新远端数据之上 */
+  function recordAdd(entity, row) {
+    (pending.adds[entity] = pending.adds[entity] || []).push(Object.assign({}, row));
+  }
+
+  function recordPatch(entity, id, payload) {
+    var adds = pending.adds[entity] || [];
+    var addIdx = adds.findIndex(function (r) { return r.id === id; });
+    if (addIdx >= 0) {
+      /* 本页新建、云端还没见过的记录：直接改增量里的整行 */
+      adds[addIdx] = Object.assign({}, adds[addIdx], payload, { id: id });
+      return;
+    }
+    var byId = pending.patches[entity] = pending.patches[entity] || {};
+    byId[id] = Object.assign({}, byId[id], payload, { id: id });
+  }
+
+  function recordDel(entity, id) {
+    (pending.dels[entity] = pending.dels[entity] || []).push(id);
+    if (pending.patches[entity]) delete pending.patches[entity][id];
+    if (pending.adds[entity]) pending.adds[entity] = pending.adds[entity].filter(function (r) { return r.id !== id; });
+  }
+
+  /* 写入成功后从 pending 中扣掉已确认的部分；期间新增的改动保留给下一次保存 */
+  function subtractDelta(target, done) {
+    Object.keys(done.dels || {}).forEach(function (entity) {
+      var ids = done.dels[entity] || [];
+      target.dels[entity] = (target.dels[entity] || []).filter(function (id) { return ids.indexOf(id) < 0; });
+      if (!target.dels[entity].length) delete target.dels[entity];
+    });
+    Object.keys(done.adds || {}).forEach(function (entity) {
+      var saved = done.adds[entity] || [];
+      target.adds[entity] = (target.adds[entity] || []).filter(function (row) {
+        var hit = saved.filter(function (r) { return r.id === row.id; })[0];
+        /* 写回期间又改过的同一行保留，交给下一次保存 */
+        return !hit || JSON.stringify(hit) !== JSON.stringify(row);
+      });
+      if (!target.adds[entity].length) delete target.adds[entity];
+    });
+    Object.keys(done.patches || {}).forEach(function (entity) {
+      var byId = done.patches[entity] || {};
+      Object.keys(byId).forEach(function (id) {
+        var cur = target.patches[entity] && target.patches[entity][id];
+        if (!cur) return;
+        Object.keys(byId[id]).forEach(function (field) {
+          if (JSON.stringify(cur[field]) === JSON.stringify(byId[id][field])) delete cur[field];
+        });
+        if (!Object.keys(cur).length) delete target.patches[entity][id];
+      });
+      if (target.patches[entity] && !Object.keys(target.patches[entity]).length) delete target.patches[entity];
+    });
+  }
+
   var hadLocalPending = false;
 
   function loadPersist() {
     if (window.MURAL_OVERRIDES && window.MURAL_OVERRIDES.v === 1) {
       persist = mergeDelta(emptyDelta(), window.MURAL_OVERRIDES);
     }
-    /* 后端曾不可用时暂存在本机浏览器，启动时叠加在上层避免改动丢失 */
+    /* 上次没写进云端/后端的增量，叠加到视图并保留在 pending 里等联网后补推 */
     try {
-      var raw = window.localStorage.getItem(STORE_KEY);
-      if (raw) { mergeDelta(persist, JSON.parse(raw)); hadLocalPending = true; }
+      var raw = window.localStorage.getItem(PENDING_KEY);
+      if (raw) {
+        var saved = JSON.parse(raw);
+        mergeDelta(pending, saved);
+        mergeDelta(persist, saved);
+        hadLocalPending = true;
+      }
+      /* 旧版整份快照与新逻辑冲突（回写会覆盖他人改动），直接丢弃 */
+      window.localStorage.removeItem(STORE_KEY);
     } catch (e) { /* 隐私模式或数据损坏时忽略 */ }
+  }
+
+  function notifySaveFailed() {
+    if (saveFailToastShown) return;
+    saveFailToastShown = true;
+    if (window.UI && window.UI.toast) window.UI.toast('保存失败：改动已暂存本机，联网后会自动重试');
   }
 
   function savePersist() {
     persist.v = 1;
-    var body = JSON.stringify(persist);
+    pending.v = 1;
     if (FILE_MODE) {
       showSyncWarning('当前以本地文件（file://）打开，修改不会同步到数据库。', false);
-      try { window.localStorage.setItem(STORE_KEY, body); } catch (e) {}
+      try { window.localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch (e) {}
       return Promise.resolve(false);
     }
+    /* 批量修改会连续触发几十上百次：合并成一轮，执行时再取当时最新的 pending */
+    if (saveQueued) return saveQueue;
+    saveQueued = true;
     saveQueue = saveQueue.then(function () {
-      return backend === 'supabase' ? supabaseSave() : localSave(body);
+      saveQueued = false;
+      var snapshot = JSON.parse(JSON.stringify(pending));
+      if (isEmptyDelta(snapshot)) { hideSyncWarning(); return true; }
+      return backend === 'supabase' ? supabaseSave(snapshot) : localSave(snapshot);
     });
     return saveQueue;
   }
 
-  function localSave(body) {
-    body = body || JSON.stringify(persist);
+  function localSave(snapshot) {
     return fetch(API_BASE + '/overrides', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: body
+      body: JSON.stringify(persist)
     }).then(function (res) {
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      try { window.localStorage.removeItem(STORE_KEY); } catch (e) {}
+      subtractDelta(pending, snapshot);
+      try { window.localStorage.removeItem(PENDING_KEY); } catch (e) {}
+      saveFailToastShown = false;
       hideSyncWarning();
       return true;
     }).catch(function (err) {
       console.warn('后端保存失败，改存本机浏览器', err);
       showSyncWarning('本次修改尚未同步到数据库（已暂存本机浏览器）。', true);
-      try { window.localStorage.setItem(STORE_KEY, body); } catch (e) {
+      try { window.localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch (e) {
         if (window.UI && window.UI.toast) window.UI.toast('保存失败：浏览器存储空间不足');
       }
+      notifySaveFailed();
       return false;
     });
   }
@@ -287,22 +378,34 @@
     });
   }
 
-  function supabaseSave() {
-    return fetch(SUPABASE_URL + '/rest/v1/overrides', {
-      method: 'POST',
-      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-      body: JSON.stringify([{ id: 1, payload: persist, updated_at: new Date().toISOString() }])
+  /* 先读云端行，把本页增量合并上去再写回：只改自己动过的字段，
+   * 不会把其他页面/设备刚保存的保存程度等改动覆盖掉。 */
+  function supabaseSave(snapshot) {
+    var remoteReady = supabaseFetch().then(function (remote) {
+      var merged = remote && remote.v === 1 ? mergeDelta(emptyDelta(), remote) : emptyDelta();
+      mergeDelta(merged, snapshot);
+      return merged;
+    });
+    return remoteReady.then(function (merged) {
+      return fetch(SUPABASE_URL + '/rest/v1/overrides', {
+        method: 'POST',
+        headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
+        body: JSON.stringify([{ id: 1, payload: merged, updated_at: new Date().toISOString() }])
+      });
     }).then(function (res) {
       if (!res.ok) {
         return res.text().then(function (t) { throw new Error(t || ('HTTP ' + res.status)); });
       }
-      try { window.localStorage.removeItem(STORE_KEY); } catch (e) {}
+      subtractDelta(pending, snapshot);
+      try { window.localStorage.removeItem(PENDING_KEY); } catch (e) {}
+      saveFailToastShown = false;
       hideSyncWarning();
       return true;
     }).catch(function (err) {
       console.warn('Supabase 保存失败，改存本机浏览器', err);
-      showSyncWarning('本次修改尚未同步到云端（已暂存本机浏览器）。', true);
-      try { window.localStorage.setItem(STORE_KEY, JSON.stringify(persist)); } catch (e) {}
+      showSyncWarning('本次修改尚未同步到云端（已暂存本机浏览器，联网后自动重试）。', true);
+      try { window.localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch (e) {}
+      notifySaveFailed();
       return false;
     });
   }
@@ -317,6 +420,7 @@
         clearTimeout(timer);
         if (!res.ok) throw new Error('HTTP ' + res.status);
         backend = 'local';
+        if (hadLocalPending) savePersist();
       })
       .catch(function () {
         clearTimeout(timer);
@@ -330,8 +434,8 @@
           if (hadLocalPending) savePersist();
         }).catch(function (err) {
           console.warn('Supabase 读取失败', err);
-          showSyncWarning('云端数据表未就绪，修改只会暂存本机浏览器。', true);
-          if (hadLocalPending) savePersist();
+          /* 读不到远端时不要回写，否则会用旧视图覆盖云端 */
+          showSyncWarning('云端数据读取失败，修改会先暂存本机，下次打开自动重试。', true);
         });
       });
   }
@@ -363,8 +467,7 @@
 
   loadPersist();
   applyPersist();
-  /* 上次失败留下的本机增量：启动后自动补推一次，成功后清掉本机副本 */
-  if (hadLocalPending && !FILE_MODE) savePersist();
+  /* 本机待同步增量由 probeBackend 在确认后端后补推，避免用旧视图抢写云端 */
 
   if (FILE_MODE) {
     var warnFileMode = function () {
@@ -449,6 +552,7 @@
       if (entity === 'mural') syncMuralPersons(row);
       if (entity === 'event') syncEventPersons(row);
       (persist.adds[entity] = persist.adds[entity] || []).push(row);
+      recordAdd(entity, row);
       savePersist();
       emit();
       return Promise.resolve(row);
@@ -465,6 +569,7 @@
       if (entity === 'event') syncEventPersons(row);
       var byId = persist.patches[entity] = persist.patches[entity] || {};
       byId[id] = Object.assign({}, byId[id], payload, { id: id });
+      recordPatch(entity, id, payload);
       savePersist();
       emit();
       return Promise.resolve(row);
@@ -476,6 +581,7 @@
       if (persist.patches[entity]) delete persist.patches[entity][id];
       if (persist.adds[entity]) persist.adds[entity] = persist.adds[entity].filter(function (r) { return r.id !== id; });
       (persist.dels[entity] = persist.dels[entity] || []).push(id);
+      recordDel(entity, id);
       savePersist();
       emit();
       return Promise.resolve(true);
