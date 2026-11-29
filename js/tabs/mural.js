@@ -679,6 +679,7 @@
     var blocks = [
       {
         type: 'kvrow',
+        nowrap: true,
         items: [
           { label: '题材分类', value: infoValue(item.subjectId), w: 48 },
           { label: '绘制人物', w: 48, links: UI.refLinks('person', item.personIds, persons) },

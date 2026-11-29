@@ -273,13 +273,16 @@
 }
 .d-kvrow__cell.is-row-start::before { display: none; }
 .d-kvrow__k { font-size: 12px; line-height: 20px; color: var(--ink); white-space: nowrap; }
-/* 字段值一律单行展示（「克什米尔风格」等不折行） */
 .d-kvrow__v {
   font-size: 12px;
   line-height: 20px;
   color: var(--ink-50);
-  white-space: nowrap;
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: break-word;
 }
+/* 壁画详情的字段值一律单行（「克什米尔风格」不折行） */
+.d-kvrow--nowrap .d-kvrow__v { white-space: nowrap; }
 /* 可跳转的结构化字段：保留字段条字号，不加下划线 */
 .d-kvrow__link {
   font: inherit;

@@ -456,14 +456,14 @@
     }
     if (b.type === 'kvrow') {
       var cells = (b.items || []);
-      return '<div class="d-block"><div class="d-kvrow">' + cells.map(function (c) {
+      return '<div class="d-block"><div class="d-kvrow' + (b.nowrap ? ' d-kvrow--nowrap' : '') + '">' + cells.map(function (c) {
         var w = c.w || 48;
         var val = (c.links && c.links.length)
           ? c.links.map(function (l) {
               return '<button class="d-kvrow__link" type="button" data-link-entity="' + esc(l.entity) + '" data-link-id="' + esc(l.id) + '">' + esc(l.text) + '</button>';
             }).join('<span class="d-kvrow__sep">、</span>')
           : dash(c.value);
-        return '<div class="d-kvrow__cell" style="min-width:' + w + 'px">' +
+        return '<div class="d-kvrow__cell" style="' + (b.nowrap ? 'min-width:' : 'width:') + w + 'px">' +
           '<span class="d-kvrow__k">' + esc(c.label) + '</span>' +
           '<span class="d-kvrow__v">' + val + '</span></div>';
       }).join('') + '</div></div>';
