@@ -533,34 +533,12 @@ def src_size(path):
 
 
 def square_crop(im, size, probes=10):
-    """在长图上选信息量最高的方形窗口（亮度 + 对比度），避免裁到大片暗部/门洞。"""
+    """按原图居中裁方图，不做信息量选窗（选窗会偏向衣纹/莲座等繁忙带，把主尊头面裁掉）。"""
     w, h = im.size
     side = min(w, h)
-    if w == h:
-        box = (0, 0, w, h)
-    else:
-        gray = im.convert('L')
-        if w > h:
-            span, step = w - side, max(1, min(w - side, h) // probes)
-            best = None
-            for x in range(0, w - side + 1, step):
-                st = ImageStat.Stat(gray.crop((x, 0, x + side, h)).resize((32, 32), Image.BILINEAR))
-                score = st.var[0] + st.mean[0] * 3
-                if best is None or score > best[0]:
-                    best = (score, x)
-            x = best[1]
-            box = (x, 0, x + side, side)
-        else:
-            step = max(1, min(h - side, w) // probes)
-            best = None
-            for y in range(0, h - side + 1, step):
-                st = ImageStat.Stat(gray.crop((0, y, w, y + side)).resize((32, 32), Image.BILINEAR))
-                score = st.var[0] + st.mean[0] * 3
-                if best is None or score > best[0]:
-                    best = (score, y)
-            y = best[1]
-            box = (0, y, side, y + side)
-    return im.crop(box).resize((size, size), Image.LANCZOS)
+    x = (w - side) // 2
+    y = (h - side) // 2
+    return im.crop((x, y, x + side, y + side)).resize((size, size), Image.LANCZOS)
 
 
 def make_image(src, thumb, detail, large, force=False):
