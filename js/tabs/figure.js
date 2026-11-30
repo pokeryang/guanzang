@@ -273,9 +273,10 @@
         personFallback = map || {};
       });
     }).then(function () {
-      /* 无自有图且无关联壁画兜底的人物暂不陈列，数据仍保留 */
+      /* 无自有图且无关联壁画兜底的人物暂不陈列；站点内新增的记录始终展示（占位图），便于补图 */
+      var added = API.addedIds('person');
       persons = persons.filter(function (p) {
-        return !!(p.thumb || (p.images && p.images[0]) || personFallback[p.id]);
+        return !!(p.thumb || (p.images && p.images[0]) || personFallback[p.id] || added[p.id]);
       });
       root.innerHTML = '';
       rows = [];

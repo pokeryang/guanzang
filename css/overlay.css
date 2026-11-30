@@ -37,7 +37,7 @@
   flex-direction: column;
   align-items: center;
   padding: 48px 0;
-  /* 超长图容器会被拉长，媒体区可滚动查看完整画面 */
+  /* 固定比例容器不随图片原比例拉伸，媒体区保留滚动兜底 */
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -53,11 +53,11 @@
 
 .detail__hero-clip {
   position: relative;
-  /* 竖向超长图不能跟随容器压缩，按原比例撑长后由媒体区滚动查看 */
+  /* 固定比例容器，不随图片原比例变化；图片在其内完整展示 */
   flex: 0 0 auto;
-  /* 宽度由 JS 按原图比例设置：常规图 360 上限，宽幅长图铺满媒体区 */
+  /* 容器比例与原卡片一致：人物 3:4，其余 1:1，打开详情的位移动画不二次变形 */
   width: min(360px, calc(100% - 96px));
-  aspect-ratio: var(--hero-ratio, 1);
+  aspect-ratio: 1 / 1;
   border-radius: var(--r-lg);
   overflow: hidden;
   background: #101010;

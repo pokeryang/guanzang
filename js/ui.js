@@ -269,10 +269,7 @@
 
   window.addEventListener('resize', function () {
     closeDropdown();
-    if (detail.open) {
-      markKvRows($('#detailScroll'));
-      fitHero();
-    }
+    if (detail.open) markKvRows($('#detailScroll'));
   });
 
   /* ============================== DETAIL =============================== */
@@ -294,37 +291,10 @@
     return detail.images[detail.index] || '';
   }
 
-  /* 容器按原图比例铺开：常规图保持 360 宽，宽幅长图放宽到媒体区可用宽；
-     竖向超长图保持 360 宽并让容器变长，媒体区可滚动查看全貌 */
-  function fitHero() {
-    var img = $('#detailHero');
-    var media = $('#detailMedia');
-    if (!img || !media) return;
-    var nw = img.naturalWidth;
-    var nh = img.naturalHeight;
-    if (!nw || !nh) return;
-    var clip = media.querySelector('.detail__hero-clip');
-    if (!clip) return;
-    var ratio = nw / nh;
-    var availW = Math.max(120, media.clientWidth - 96);
-    var cs = getComputedStyle(media);
-    var padV = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
-    var bar = $('#detailMediaBar');
-    var barH = (bar && cs.display !== 'none') ? bar.offsetHeight + 24 : 0;
-    var availH = Math.max(160, media.clientHeight - padV - barH - 48);
-    var w = ratio >= 2
-      ? Math.min(availW, Math.max(360, availH * ratio))
-      : Math.min(360, availW);
-    clip.style.width = Math.round(w) + 'px';
-    clip.style.setProperty('--hero-ratio', ratio.toFixed(5));
-    clip.style.aspectRatio = ratio.toFixed(5);
-  }
-
   function paintHero() {
     var src = mediaSrc();
     var img = $('#detailHero');
     var empty = $('#detailHeroEmpty');
-    var clip = $('#detailMedia .detail__hero-clip');
     /* 图片名跟随当前页：人物/事件的多图按各自对应的壁画名展示 */
     var label = (detail.labels && detail.labels[detail.index]) || detail.mediaLabel || '';
     $('#detailMediaTitle').textContent = label;
@@ -332,13 +302,10 @@
       img.src = src;
       img.style.visibility = 'visible';
       empty.style.display = 'none';
-      if (img.complete && img.naturalWidth) fitHero();
-      else img.onload = function () { img.onload = null; fitHero(); };
     } else {
       img.removeAttribute('src');
       img.style.visibility = 'hidden';
       empty.style.display = 'flex';
-      if (clip) { clip.style.width = ''; clip.style.aspectRatio = ''; clip.style.removeProperty('--hero-ratio'); }
     }
     $('#pagerCur').textContent = detail.images.length ? detail.index + 1 : 0;
     $('#pagerTotal').textContent = detail.images.length || 0;
@@ -727,12 +694,6 @@
       });
     });
 
-    var heroClip = $('#detailMedia .detail__hero-clip');
-    if (heroClip) {
-      heroClip.style.width = '';
-      heroClip.style.aspectRatio = '';
-      heroClip.style.removeProperty('--hero-ratio');
-    }
     paintHero();
     $('#detailMedia').scrollTop = 0;
     /* 手机端详情整屏可滚动，再次打开时复位到顶部 */
@@ -745,7 +706,6 @@
     detail.open = true;
 
     requestAnimationFrame(function () {
-      fitHero();
       node.classList.add('is-in');
       if (detail.source) morphFrom(detail.source, $('#detailMedia .detail__hero-clip'));
     });

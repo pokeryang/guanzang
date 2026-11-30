@@ -18,6 +18,7 @@
   var paintQueued = false;
   var query = '';
   var emptyEl = null;
+  var offlineEl = null;
   var searchTimer = 0;
 
   var CARD_W = 120;
@@ -60,6 +61,37 @@
     return records.filter(function (rec) { return rec.onMap; });
   }
 
+  /* 搜索命中的寺庙里未填写经纬度的那些：无法落点，但要让用户能找回来补全 */
+  function unlocatedMatches() {
+    if (!query) return [];
+    return items.filter(function (it) { return !latlngOf(it) && templeHit(it); });
+  }
+
+  function syncEmptyState() {
+    var located = records.filter(function (rec) { return rec.match; });
+    var off = unlocatedMatches();
+    if (emptyEl) emptyEl.hidden = !(query && !located.length && !off.length);
+    if (!offlineEl) return;
+    offlineEl.hidden = !off.length;
+    if (!off.length) {
+      offlineEl.innerHTML = '';
+      return;
+    }
+    offlineEl.innerHTML = '<p class="temple__offline-title">以下寺庙尚未填写经纬度，暂无法落点</p>' +
+      off.map(function (it, i) {
+        return '<button class="temple__offline-item" type="button" data-offline="' + i + '">' +
+          '<span class="temple__offline-name">' + UI.esc(it.name) + '</span>' +
+          '<span class="temple__offline-act">补充经纬度</span></button>';
+      }).join('');
+    UI.$$('[data-offline]', offlineEl).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var it = off[+btn.dataset.offline];
+        if (!it) return;
+        UI.openForm('temple', it, { onSaved: function () { render(); } });
+      });
+    });
+  }
+
   /* 搜索时只保留命中的落点/标注，取景自动框住结果；命中的寺庙不论有无图片/壁画都上图 */
   function applyMatch() {
     var matched = [];
@@ -67,10 +99,10 @@
       rec.match = templeHit(rec.item);
       if (rec.match) matched.push(rec);
     });
-    if (emptyEl) emptyEl.hidden = !(query && !matched.length);
     paint();
     if (query) fitAll(true, matched);
     else fitAll(true, mapList());
+    syncEmptyState();
   }
 
   function search(q) {
@@ -432,10 +464,14 @@
     emptyEl.hidden = true;
     templeEl.appendChild(emptyEl);
 
+    offlineEl = UI.el('div', 'temple__offline');
+    offlineEl.hidden = true;
+    templeEl.appendChild(offlineEl);
+
     var matched = records.filter(function (rec) { return rec.match; });
     fitAll(false, query ? matched : mapList());
-    if (emptyEl) emptyEl.hidden = !(query && !matched.length);
     paint();
+    syncEmptyState();
 
     if (!records.length) {
       UI.emptyState(templeEl, {
@@ -481,7 +517,7 @@
         render();
         if (!row) return;
         if (row.lng == null || row.lat == null || row.lng === '' || row.lat === '') {
-          UI.toast('已录入寺庙；填写经纬度后才会出现在地图上');
+          UI.toast('已录入寺庙；尚未填写经纬度，搜索寺庙名称可找到并补全');
         } else if (!(row.images && row.images.length)) {
           UI.toast('已录入寺庙；无图片且无存放壁画时地图默认不显示，可用搜索找到');
         }

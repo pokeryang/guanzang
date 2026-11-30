@@ -231,9 +231,10 @@
       });
       persons = res[1].items || [];
       eventFallback = res[2] || {};
-      /* 无自有图且无关联壁画可用的历史事件暂不陈列，数据仍保留 */
+      /* 无自有图且无关联壁画可用的历史事件暂不陈列；站点内新增的记录始终展示（占位图），便于补图 */
+      var added = API.addedIds('event');
       items = items.filter(function (e) {
-        return !!(e.thumb || (e.images && e.images[0]) || eventFallback[e.id]);
+        return !!(e.thumb || (e.images && e.images[0]) || eventFallback[e.id] || added[e.id]);
       });
       root.innerHTML = '';
 
