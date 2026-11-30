@@ -434,7 +434,9 @@
     });
   }
 
-  /* 本地后端可用就用它；GitHub Pages 等纯静态环境自动切到 Supabase */
+  /* 本地后端可用就用它；GitHub Pages / Cloudflare Pages 等纯静态环境自动切到 Supabase。
+   * 静态托管常把未知路径回落到 index.html（200 text/html），必须校验 JSON 与数据结构，
+   * 否则会误判「本地后端在线」，既不读云端、保存也写进空处。 */
   function probeBackend() {
     if (FILE_MODE) return;
     var ctrl = window.AbortController ? new AbortController() : null;
@@ -442,7 +444,14 @@
     fetch(API_BASE + '/overrides', { method: 'GET', signal: ctrl ? ctrl.signal : undefined })
       .then(function (res) {
         clearTimeout(timer);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
+        var ct = (res.headers.get('content-type') || '').toLowerCase();
+        if (!res.ok || ct.indexOf('json') < 0) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (j) {
+        if (!j || typeof j !== 'object' || (j.v !== 1 && !j.adds && !j.patches && !j.dels)) {
+          throw new Error('not overrides payload');
+        }
         backend = 'local';
         if (hadLocalPending) savePersist();
         fireReady({});
