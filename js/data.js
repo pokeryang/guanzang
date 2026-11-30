@@ -761,15 +761,6 @@
         events: store.event.length, murals: store.mural.length,
         displayedSects: store.sect.filter(function (s) { return s.name !== '无'; }).length
       };
-    },
-
-    /* 通过界面新增（而非 Excel 导入）的记录 id：寺庙 tab 用来让新录入的寺庙
-     * 即使还没有关联壁画也能出现在地图上，其余历史寺庙仍维持「有壁画才显示」 */
-    addedIds: function (entity) {
-      var out = {};
-      (persist.adds[entity] || []).forEach(function (r) { if (r && r.id) out[r.id] = 1; });
-      (pending.adds[entity] || []).forEach(function (r) { if (r && r.id) out[r.id] = 1; });
-      return out;
     }
   };
 

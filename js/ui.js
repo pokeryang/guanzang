@@ -1079,27 +1079,7 @@
     });
 
     // images
-    $$('[data-add]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () { body.querySelector('[data-file="' + btn.dataset.add + '"]').click(); });
-    });
-    $$('[data-file]', body).forEach(function (input) {
-      input.addEventListener('change', function () {
-        var files = Array.prototype.slice.call(input.files || []);
-        var max = +input.dataset.max;
-        files.forEach(function (file) {
-          if (modalState.images.length >= max) return;
-          storeImage(file).then(function (src) {
-            if (!src || modalState.images.length >= max) return;
-            modalState.images.push(src);
-            refreshImages(body);
-          });
-        });
-        input.value = '';
-      });
-    });
-    $$('[data-del]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () { deleteImageAt(+btn.dataset.del, body); });
-    });
+    bindImageBox(body.querySelector('.field--images'), body);
 
     // 统一风格的可搜索选择器（枚举 / 地区 / 关联数据）
     $$('.field__picker', body).forEach(function (btn) {
@@ -1126,33 +1106,42 @@
     });
   }
 
+  /* 图片框必须在节点换新后重新绑定（换新节点会被移出临时容器） */
+  function bindImageBox(box, body) {
+    if (!box) return;
+    $$('[data-add]', box).forEach(function (btn) {
+      btn.addEventListener('click', function () { box.querySelector('[data-file="' + btn.dataset.add + '"]').click(); });
+    });
+    var input = box.querySelector('[data-file]');
+    if (input) {
+      input.addEventListener('change', function () {
+        var files = Array.prototype.slice.call(input.files || []);
+        var max = +input.dataset.max;
+        files.forEach(function (file) {
+          if (modalState.images.length >= max) return;
+          storeImage(file).then(function (src) {
+            if (!src || modalState.images.length >= max) return;
+            modalState.images.push(src);
+            refreshImages(body);
+          });
+        });
+        input.value = '';
+      });
+    }
+    $$('[data-del]', box).forEach(function (btn) {
+      btn.addEventListener('click', function () { deleteImageAt(+btn.dataset.del, body); });
+    });
+  }
+
   function refreshImages(body) {
     var field = fieldSet(modalState.entity).filter(function (f) { return f.type === 'images'; })[0];
     var wrap = body.querySelector('.field--images');
     if (!wrap) return;
     var tmp = document.createElement('div');
     tmp.innerHTML = imagesHTML(field, modalState.images);
-    wrap.replaceWith(tmp.firstChild);
-    tmp.querySelectorAll('[data-add]').forEach(function (btn) {
-      btn.addEventListener('click', function () { tmp.querySelector('[data-file]').click(); });
-    });
-    var input = tmp.querySelector('[data-file]');
-    input.addEventListener('change', function () {
-      var files = Array.prototype.slice.call(input.files || []);
-      var max = +input.dataset.max;
-      files.forEach(function (file) {
-        if (modalState.images.length >= max) return;
-        storeImage(file).then(function (src) {
-          if (!src || modalState.images.length >= max) return;
-          modalState.images.push(src);
-          refreshImages(body);
-        });
-      });
-      input.value = '';
-    });
-    tmp.querySelectorAll('[data-del]').forEach(function (btn) {
-      btn.addEventListener('click', function () { deleteImageAt(+btn.dataset.del, body); });
-    });
+    var next = tmp.firstChild;
+    wrap.replaceWith(next);
+    bindImageBox(next, body);
   }
 
   function openModal(entity, item, opts) {
