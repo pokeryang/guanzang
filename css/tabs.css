@@ -922,3 +922,15 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 .figure__track { gap: 100px; }
 .figure.is-dragging { cursor: grabbing; }
 .figure.is-dragging * { pointer-events: none; user-select: none; }
+
+/* 诊断开关：?perf=nowc 关闭卡片常驻合成层，默认访问不受影响 */
+html.perf-nowc .sect__track,
+html.perf-nowc .figure__stack,
+html.perf-nowc .figure__track,
+html.perf-nowc .figure-card__img,
+html.perf-nowc .mural-card__media img,
+html.perf-nowc .temple-card,
+html.perf-nowc .temple-card__img {
+  will-change: auto;
+}
+html.perf-nowc .figure-card__img { transform: none; }

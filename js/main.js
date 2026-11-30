@@ -16,6 +16,15 @@
   /* 云端增量合入后才需要补渲染的 tab（首次渲染已等待就绪，通常为空） */
   var dirty = {};
 
+  /* 诊断开关，默认访问完全不变：?perf=lazy 按需渲染、?perf=nowc 关卡片合成层、?perf=1 两者都开 */
+  var PERF = (function () {
+    var m = /[?&]perf=([^&]*)/.exec(location.search);
+    var v = m ? m[1] : '';
+    return { lazy: v === '1' || v === 'lazy', nowc: v === '1' || v === 'nowc' };
+  })();
+  if (PERF.nowc) document.documentElement.classList.add('perf-nowc');
+  var lazyDone = {};
+
   /* 导航搜索：壁画 / 寺庙 tab 共用一条输入框，各自记住关键词 */
   var SEARCH_TABS = { mural: '', temple: '' };
 
@@ -156,7 +165,11 @@
     if (!instant) pulseGlider();
 
     var mod = window.Tabs[meta.module];
-    if (dirty[key] && mod && mod.render) { delete dirty[key]; mod.render(); }
+    if (PERF.lazy && mod && mod.render && !lazyDone[key]) {
+      lazyDone[key] = 1;
+      delete dirty[key];
+      mod.render();
+    } else if (dirty[key] && mod && mod.render) { delete dirty[key]; mod.render(); }
     if (mod && mod.enter) mod.enter();
 
     var enterLabel = $('#enterLabel');
@@ -282,7 +295,7 @@
     function firstPaint() {
       if (painted) return;
       painted = true;
-      renderAll();
+      if (!PERF.lazy) renderAll();
       setTab('deity', true);
     }
     if (window.MuralAPI && MuralAPI.onReady) {
