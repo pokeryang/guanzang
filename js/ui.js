@@ -319,6 +319,26 @@
     return detail.images[detail.index] || '';
   }
 
+  /* 大图常要等待（卡片缩略图占满连接时更慢）：先用已缓存的缩略图占位，大图就绪再无缝替换，避免左图空白 */
+  var heroFullLoaded = {};
+  var heroSwapToken = 0;
+  function heroThumbOf(src) {
+    return /\/murals\/large\/[^/]+$/.test(src) ? src.replace('/murals/large/', '/murals/thumb/') : '';
+  }
+  function paintHeroSrc(img, src) {
+    var token = ++heroSwapToken;
+    if (heroFullLoaded[src]) { img.src = src; return; }
+    var thumb = heroThumbOf(src);
+    if (!thumb) { img.src = src; return; }
+    img.src = thumb;
+    var pre = new Image();
+    pre.onload = function () {
+      heroFullLoaded[src] = 1;
+      if (token === heroSwapToken && mediaSrc() === src) img.src = src;
+    };
+    pre.src = src;
+  }
+
   function paintHero() {
     var src = mediaSrc();
     var img = $('#detailHero');
@@ -327,7 +347,7 @@
     var label = (detail.labels && detail.labels[detail.index]) || detail.mediaLabel || '';
     $('#detailMediaTitle').textContent = label;
     if (src) {
-      img.src = src;
+      paintHeroSrc(img, src);
       img.style.visibility = 'visible';
       empty.style.display = 'none';
     } else {
@@ -406,7 +426,8 @@
 
   function openHeroZoom() {
     var hero = $('#detailHero');
-    var src = hero && (hero.currentSrc || hero.getAttribute('src'));
+    /* 优先取当前页的原比例大图，避免占位缩略图未替换时放大层也跟着变糊 */
+    var src = mediaSrc() || (hero && (hero.currentSrc || hero.getAttribute('src')));
     if (!src) return;
     var z = ensureHeroZoom();
     z.img.src = src;
