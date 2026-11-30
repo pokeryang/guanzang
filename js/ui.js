@@ -84,13 +84,39 @@
   function firstImage(item) {
     return (item && item.images && item.images[0]) || (item && item.image) || '';
   }
-  /* 卡片用缩略图；无图时依次退回调用方给的兜底图、统一占位图 */
+  /* 卡片用缩略图；主图（无论来自自有图片还是关联壁画）优先，无图时退兜底图 */
   function cardImage(item, fallback) {
-    return (item && (item.thumb || firstImage(item))) || fallback || PLACEHOLDER;
+    return (item && (item.mainImage || item.thumb || firstImage(item))) || fallback || PLACEHOLDER;
   }
   function detailImages(item) {
     var list = (item && item.images) || [];
     return list.filter(Boolean);
+  }
+  /* 关联壁画带出的全部图片（去重，不含占位图） */
+  function muralsImages(murals) {
+    var out = [];
+    (murals || []).forEach(function (m) {
+      (m.images || []).forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
+      if (m.thumb && out.indexOf(m.thumb) < 0) out.push(m.thumb);
+    });
+    return out;
+  }
+  /* 实体自有图片：剔除关联壁画带的图，旧版设主图曾把壁画图片写进实体 images */
+  function ownImages(item, murals) {
+    var fromMural = {};
+    muralsImages(murals).forEach(function (s) { fromMural[s] = 1; });
+    return detailImages(item).filter(function (s) { return !fromMural[s]; });
+  }
+  /* 详情左侧图序：主图置顶 → 自有图片 → 关联壁画图片 */
+  function galleryImages(item, own, muralImgs, legacyMain) {
+    var all = own.concat(muralImgs);
+    var main = item && item.mainImage && all.indexOf(item.mainImage) >= 0 ? item.mainImage : (legacyMain || '');
+    if (main && all.indexOf(main) < 0) main = '';
+    var out = [];
+    if (main) out.push(main);
+    own.forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
+    muralImgs.forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
+    return { images: out, main: out[0] || '' };
   }
   function hasRealImage(item) {
     var src = firstImage(item);
@@ -864,7 +890,8 @@
         { key: 'year', label: '事件时间', required: true, type: 'year' },
         { key: 'regionId', label: '事件地点', type: 'region', placeholder: '请选择地区' },
         { key: 'personId', label: '关联人物', type: 'select', source: 'person', placeholder: '请选择人物' },
-        { key: 'intro', label: '事件简介', type: 'textarea', max: 2000, placeholder: '请输入' }
+        { key: 'intro', label: '事件简介', type: 'textarea', max: 2000, placeholder: '请输入' },
+        { key: 'images', label: '事件图片', type: 'images', max: 5 }
       ];
       case 'mural': return [
         { key: 'name', label: '壁画名称', required: true, type: 'text', max: 50, placeholder: '请输入' },
@@ -1006,13 +1033,18 @@
       okText: '删除'
     }).then(function (ok) {
       if (!ok) return;
+      var removed = modalState.images[index];
       modalState.images.splice(index, 1);
       var item = modalState.item;
       if (item && item.id) {
         var next = modalState.images.slice();
-        window.MuralAPI.update(modalState.entity, item.id, { images: next, thumb: next[0] || '' }).catch(function () {});
+        var patch = { images: next, thumb: next[0] || '' };
+        /* 被删的正好是主图时一并清掉，避免卡片继续指向不存在的图片 */
+        if (removed && item.mainImage === removed) patch.mainImage = next[0] || '';
+        window.MuralAPI.update(modalState.entity, item.id, patch).catch(function () {});
         item.images = next;
         item.thumb = next[0] || '';
+        if (patch.mainImage !== undefined) item.mainImage = patch.mainImage;
       }
       refreshImages(body);
     });
@@ -1047,7 +1079,8 @@
         control = '<span class="field"><input type="number" data-key="' + f.key + '" placeholder="请选择年份" value="' + esc(value == null ? '' : value) + '"></span>';
       } else if (f.type === 'textarea') {
         var tmax = f.max || 500;
-        control = '<span class="field field--area"><textarea data-key="' + f.key + '" rows="2" maxlength="' + tmax + '" placeholder="' + esc(f.placeholder || '请输入') + '">' + esc(value || '') + '</textarea>' +
+        /* 简介与图片组件等高（80px），其余多行字段保持原高 */
+        control = '<span class="field field--area' + (f.key === 'intro' ? ' field--intro' : '') + '"><textarea data-key="' + f.key + '" rows="2" maxlength="' + tmax + '" placeholder="' + esc(f.placeholder || '请输入') + '">' + esc(value || '') + '</textarea>' +
           '<i class="field__count">' + String(value || '').length + '/' + tmax + '</i></span>';
       } else if (f.type === 'enum') {
         var eopts = enumOptions(f.enumType);
@@ -1313,7 +1346,9 @@
   window.UI = {
     $: $, $$: $$, el: el, esc: esc, icon: icon, dash: dash, year: year,
     clamp: clamp, raf: raf, toast: toast, emptyState: emptyState,
-    firstImage: firstImage, cardImage: cardImage, detailImages: detailImages, hasRealImage: hasRealImage,
+    firstImage: firstImage, cardImage: cardImage, detailImages: detailImages,
+    muralsImages: muralsImages, ownImages: ownImages, galleryImages: galleryImages,
+    hasRealImage: hasRealImage,
     placeholder: PLACEHOLDER,
     openDetail: openDetail, closeDetail: closeDetail, openRelated: openRelated, refLinks: refLinks, isDetailOpen: function () { return detail.open; },
     confirm: askConfirm,

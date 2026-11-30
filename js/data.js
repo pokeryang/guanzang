@@ -684,12 +684,13 @@
     /* 展示兜底：实体自身未录入图片时，取关联壁画首图（不改写实体 images/thumb） */
     fallbackThumbs: function (entity) {
       var out = {};
-      function put(ownerId, mural) {
+      function put(ownerId, mural, isMain) {
         if (!ownerId || !mural || out[ownerId]) return;
         var thumb = mural.thumb || (mural.images || [])[0] || '';
         if (!thumb) return;
         out[ownerId] = {
           thumb: thumb,
+          main: !!isMain,
           images: (mural.images || []).filter(Boolean).length ? mural.images.filter(Boolean) : [thumb],
           muralId: mural.id
         };
@@ -704,7 +705,7 @@
             var byId = {};
             (res[1].items || []).forEach(function (m) { byId[m.id] = m; });
             /* 主图标记的关联优先，保证卡片/详情取到的是主图而非任意关联壁画 */
-            rel.filter(function (r) { return r.isMain; }).forEach(function (r) { put(r.personId, byId[r.muralId]); });
+            rel.filter(function (r) { return r.isMain; }).forEach(function (r) { put(r.personId, byId[r.muralId], true); });
             rel.forEach(function (r) { put(r.personId, byId[r.muralId]); });
             return out;
           });
@@ -721,7 +722,7 @@
         var muralById = {};
         store.mural.forEach(function (m) { muralById[m.id] = m; });
         /* 主图标记的关联优先，其余关联只做兜底（put 已写入的跳过） */
-        store.personMural.filter(function (r) { return r.isMain; }).forEach(function (r) { put(r.personId, muralById[r.muralId]); });
+        store.personMural.filter(function (r) { return r.isMain; }).forEach(function (r) { put(r.personId, muralById[r.muralId], true); });
         store.personMural.forEach(function (r) { put(r.personId, muralById[r.muralId]); });
       } else if (entity === 'temple') {
         store.mural.forEach(function (m) { put(m.templeId, m); });

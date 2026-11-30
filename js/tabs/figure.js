@@ -42,13 +42,20 @@
   };
 
   /* ------------------------------ 卡片 ------------------------------ */
+  function cardSrc(item) {
+    var fb = personFallback[item.id];
+    /* 主图优先：新主图存 mainImage；旧数据的主壁画标记由 fallback.main 带出 */
+    if (item.mainImage) return item.mainImage;
+    if (fb && fb.main && fb.thumb) return fb.thumb;
+    return UI.cardImage(item, fb && fb.thumb);
+  }
+
   function card(item) {
     var el = UI.el('button', 'figure-card');
     el.type = 'button';
     el.dataset.id = item.id;
-    var fb = personFallback[item.id];
     el.innerHTML =
-      '<img class="figure-card__img" alt="" draggable="false" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item, fb && fb.thumb)) + '">' +
+      '<img class="figure-card__img" alt="" draggable="false" loading="lazy" decoding="async" src="' + UI.esc(cardSrc(item)) + '">' +
       '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
       '<span class="figure-card__intro">' + UI.esc(item.intro || '') + '</span>';
     el.addEventListener('click', function () {
@@ -607,30 +614,54 @@
     ];
   }
 
+  /* 设主图后同步更新卡片（同一人物有首尾两段副本） */
+  function refreshCardImg(id, src) {
+    if (!root) return;
+    UI.$$('.figure-card[data-id="' + id + '"] .figure-card__img', root).forEach(function (img) { img.src = src; });
+  }
+
   function openDetail(item, sourceEl) {
     if (!item) return;
     Promise.all([API.muralsOfPerson(item.id), API.list('temple'), API.fallbackThumbs('person')]).then(function (res) {
       var murals = res[0].items || [];
       var temples = res[1].items || [];
       var fb = res[2][item.id];
-      var mainId = res[0].mainId || null;
-      var mainMural = murals.filter(function (m) { return m.id === mainId; })[0] || null;
-      var ownImages = UI.detailImages(item);
-      /* 主图壁画的图置顶展示（仅展示，不写进人物 images）；无自有图且无主图时走关联兜底 */
-      var mainImages = mainMural ? (mainMural.images || []).filter(Boolean) : [];
-      var images = mainImages.concat(ownImages.filter(function (s) { return mainImages.indexOf(s) < 0; }));
-      if (!images.length && fb) images = fb.images;
-      function isMainMural(m) {
-        return !!mainId && m.id === mainId;
+      /* 左图顺序：主图 → 人物自有图片 → 关联壁画图片 */
+      var own = UI.ownImages(item, murals);
+      var muralImgs = UI.muralsImages(murals);
+      var legacyMural = murals.filter(function (m) { return m.id === (res[0].mainId || null); })[0] || null;
+      var legacyMain = legacyMural ? (legacyMural.thumb || (legacyMural.images || [])[0] || '') : '';
+      var montage = UI.galleryImages(item, own, muralImgs, legacyMain);
+      var images = montage.images.length ? montage.images : (fb ? fb.images : []);
+      var mainSrc = montage.main || (images[0] || '');
+      function isMainSrc(src) {
+        return !!src && src === mainSrc;
       }
+      function isMainMural(m) {
+        if (!mainSrc) return false;
+        return (m.images || []).indexOf(mainSrc) >= 0 || m.thumb === mainSrc || UI.cardImage(m) === mainSrc;
+      }
+      var mainMural = murals.filter(isMainMural)[0] || null;
       function templeOf(id) {
         var hit = temples.filter(function (t) { return t.id === id; })[0];
         return hit ? hit.name : '';
       }
-      function setMain(id) {
-        API.setMainMural(item.id, id).then(function () {
+      /* 自有图片与壁画图都可设主图：统一写人物行的 mainImage（URL） */
+      function setMain(ref) {
+        var url = '';
+        if (ref.indexOf('image|') === 0) {
+          url = ref.slice(6);
+        } else {
+          var m = murals.filter(function (x) { return x.id === ref; })[0];
+          if (!m) return;
+          url = m.thumb || (m.images || [])[0] || UI.cardImage(m);
+        }
+        if (!url) return;
+        API.update('person', item.id, { mainImage: url }).then(function (fresh) {
+          item.mainImage = url;
+          refreshCardImg(item.id, url);
           UI.toast('已设为主图');
-          openDetail(item, null);
+          openDetail(fresh || item, null);
         });
       }
       var hasModel = !!item.model3dUrl;
@@ -638,7 +669,7 @@
       /* 每张图取各自名称：来自壁画的图显示壁画名，人物自有图显示人物名 */
       var imageLabels = images.map(function (src) {
         var hit = murals.filter(function (m) {
-          return (m.images || []).indexOf(src) >= 0 || UI.cardImage(m) === src;
+          return (m.images || []).indexOf(src) >= 0 || m.thumb === src || UI.cardImage(m) === src;
         })[0];
         return hit ? hit.name : item.name;
       });
@@ -665,6 +696,15 @@
           },
           { type: 'text', label: '人物简介', value: item.intro || '—' },
           { type: 'text', label: '壁画绘制特点', value: item.muralStyle || '—' },
+          (own.length ? {
+            type: 'gallery', label: '人物图片',
+            items: own.map(function (src, i) {
+              return {
+                id: 'image|' + src, name: '图片 ' + (i + 1), img: src,
+                isMain: isMainSrc(src), onSetMain: true
+              };
+            })
+          } : null),
           {
             type: 'gallery', label: '关联壁画',
             items: murals.map(function (m) {
@@ -677,6 +717,7 @@
         ],
         actions: actionsFor(item),
         onThumb: function (id) {
+          if (id.indexOf('image|') === 0) return;
           var m = murals.filter(function (x) { return x.id === id; })[0];
           if (m && window.Tabs.mural) window.Tabs.mural.openDetail(m, null);
         },

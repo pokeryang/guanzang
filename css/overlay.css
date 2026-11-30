@@ -645,6 +645,8 @@
 }
 .field--area { display: block; }
 .field--area .field__count { top: 10px; }
+/* 简介与图片组件等高 */
+.field--intro textarea { height: 80px; min-height: 80px; }
 .form-row.is-error .field input,
 .form-row.is-error .field textarea,
 .form-row.is-error .field__picker { border-color: rgba(255, 60, 60, .8); }

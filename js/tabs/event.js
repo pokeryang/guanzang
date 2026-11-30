@@ -313,20 +313,26 @@
     Promise.all([API.muralsOfEvent(item.id), API.list('temple')]).then(function (res) {
       var murals = res[0].items || [];
       var temples = res[1].items || [];
-      /* 事件自有图片优先（设为主图会写入 images[0]），其余壁画的图片作为补充 */
-      var images = (item.images || []).filter(Boolean);
-      murals.forEach(function (m) { images = images.concat((m.images || []).filter(Boolean)); });
-      images = images.filter(function (src, i) { return src && images.indexOf(src) === i; });
-      var mainSrc = images[0] || '';
+      var fb = eventFallback[item.id];
+      /* 左图顺序：主图 → 事件自有图片 → 关联壁画图片 */
+      var own = UI.ownImages(item, murals);
+      var muralImgs = UI.muralsImages(murals);
+      var legacyMain = (item.images || [])[0] || '';
+      var montage = UI.galleryImages(item, own, muralImgs, legacyMain);
+      var images = montage.images.length ? montage.images : (fb ? fb.images : []);
+      var mainSrc = montage.main || (images[0] || '');
+      function isMainSrc(src) {
+        return !!src && src === mainSrc;
+      }
       function isMainMural(m) {
         if (!mainSrc) return false;
-        return (m.images || []).indexOf(mainSrc) >= 0 || UI.cardImage(m) === mainSrc;
+        return (m.images || []).indexOf(mainSrc) >= 0 || m.thumb === mainSrc || UI.cardImage(m) === mainSrc;
       }
-      var mainMural = murals.filter(isMainMural)[0];
+      var mainMural = murals.filter(isMainMural)[0] || null;
       /* 多图时逐张标注归属：壁画的图显示壁画名，事件自有图显示事件名 */
       var imageLabels = images.map(function (src) {
         var hit = murals.filter(function (m) {
-          return (m.images || []).indexOf(src) >= 0 || UI.cardImage(m) === src;
+          return (m.images || []).indexOf(src) >= 0 || m.thumb === src || UI.cardImage(m) === src;
         })[0];
         return hit ? hit.name : item.name;
       });
@@ -334,17 +340,21 @@
         var hit = temples.filter(function (t) { return t.id === id; })[0];
         return hit ? hit.name : '';
       }
-      function setMain(id) {
-        var m = murals.filter(function (x) { return x.id === id; })[0];
-        if (!m) return;
-        var add = (m.images || []).filter(Boolean);
-        if (!add.length) add = [UI.cardImage(m)];
-        var next = add.concat((item.images || []).filter(Boolean).filter(function (s) { return add.indexOf(s) < 0; }));
-        API.update('event', item.id, { images: next, thumb: next[0] }).then(function (fresh) {
-          item.images = next;
-          item.thumb = next[0];
+      /* 自有图片与壁画图都可设主图：统一写事件行的 mainImage（URL） */
+      function setMain(ref) {
+        var url = '';
+        if (ref.indexOf('image|') === 0) {
+          url = ref.slice(6);
+        } else {
+          var m = murals.filter(function (x) { return x.id === ref; })[0];
+          if (!m) return;
+          url = m.thumb || (m.images || [])[0] || UI.cardImage(m);
+        }
+        if (!url) return;
+        API.update('event', item.id, { mainImage: url }).then(function (fresh) {
+          item.mainImage = url;
           var rowImg = innerEl && innerEl.querySelector('.event-row[data-id="' + item.id + '"] .event-row__img');
-          if (rowImg) rowImg.src = next[0];
+          if (rowImg) rowImg.src = url;
           UI.toast('已设为主图');
           openDetail(fresh || item, null);
         });
@@ -354,7 +364,7 @@
         title: item.name,
         pinyin: item.pinyin,
         variant: 'event',
-        mediaLabel: mainMural ? mainMural.name : (murals[0] ? murals[0].name : item.name),
+        mediaLabel: mainMural ? mainMural.name : (item.name || (murals[0] ? murals[0].name : '')),
         images: images,
         imageLabels: imageLabels,
         source: sourceEl || null,
@@ -369,6 +379,15 @@
             ]
           },
           { type: 'text', label: '事件简介', value: item.intro || '—' },
+          (own.length ? {
+            type: 'gallery', label: '事件图片',
+            items: own.map(function (src, i) {
+              return {
+                id: 'image|' + src, name: '图片 ' + (i + 1), img: src,
+                isMain: isMainSrc(src), onSetMain: true
+              };
+            })
+          } : null),
           {
             type: 'gallery', label: '关联壁画',
             items: murals.map(function (m) {
@@ -381,6 +400,7 @@
         ],
         actions: actionsFor(item),
         onThumb: function (id) {
+          if (id.indexOf('image|') === 0) return;
           var m = murals.filter(function (x) { return x.id === id; })[0];
           if (m && window.Tabs.mural) window.Tabs.mural.openDetail(m, null);
         },

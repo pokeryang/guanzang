@@ -527,34 +527,45 @@
     API.muralsOfTemple(item.id).then(function (res) {
       var murals = res.items || [];
       var fb = templeFallback[item.id];
-      var ownImages = UI.detailImages(item);
-      var images = ownImages.length ? ownImages : (fb ? fb.images : []);
-      var mainSrc = images[0] || '';
+      /* 左图顺序：主图 → 寺庙自有图片 → 关联壁画图片 */
+      var own = UI.ownImages(item, murals);
+      var muralImgs = UI.muralsImages(murals);
+      var legacyMain = (item.images || [])[0] || '';
+      var montage = UI.galleryImages(item, own, muralImgs, legacyMain);
+      var images = montage.images.length ? montage.images : (fb ? fb.images : []);
+      var mainSrc = montage.main || (images[0] || '');
+      function isMainSrc(src) {
+        return !!src && src === mainSrc;
+      }
       function isMainMural(m) {
         if (!mainSrc) return false;
-        return (m.images || []).indexOf(mainSrc) >= 0 || UI.cardImage(m) === mainSrc;
+        return (m.images || []).indexOf(mainSrc) >= 0 || m.thumb === mainSrc || UI.cardImage(m) === mainSrc;
       }
-      var mainMural = murals.filter(isMainMural)[0];
+      var mainMural = murals.filter(isMainMural)[0] || null;
       /* 每张图取各自名称：来自壁画的图显示壁画名，寺庙自有图显示寺庙名 */
       var imageLabels = images.map(function (src) {
         var hit = murals.filter(function (m) {
-          return (m.images || []).indexOf(src) >= 0 || UI.cardImage(m) === src;
+          return (m.images || []).indexOf(src) >= 0 || m.thumb === src || UI.cardImage(m) === src;
         })[0];
         return hit ? hit.name : item.name;
       });
-      function setMain(id) {
-        var m = murals.filter(function (x) { return x.id === id; })[0];
-        if (!m) return;
-        var add = (m.images || []).filter(Boolean);
-        if (!add.length) add = [UI.cardImage(m)];
-        var next = add.concat((item.images || []).filter(Boolean).filter(function (s) { return add.indexOf(s) < 0; }));
-        API.update('temple', item.id, { images: next, thumb: next[0] }).then(function (fresh) {
-          item.images = next;
-          item.thumb = next[0];
+      /* 自有图片与壁画图都可设主图：统一写寺庙行的 mainImage（URL） */
+      function setMain(ref) {
+        var url = '';
+        if (ref.indexOf('image|') === 0) {
+          url = ref.slice(6);
+        } else {
+          var m = murals.filter(function (x) { return x.id === ref; })[0];
+          if (!m) return;
+          url = m.thumb || (m.images || [])[0] || UI.cardImage(m);
+        }
+        if (!url) return;
+        API.update('temple', item.id, { mainImage: url }).then(function (fresh) {
+          item.mainImage = url;
           records.forEach(function (rec) {
             if (rec.item.id !== item.id) return;
             var cardImg = rec.card && rec.card.querySelector('.temple-card__img');
-            if (cardImg) cardImg.src = next[0];
+            if (cardImg) cardImg.src = url;
           });
           UI.toast('已设为主图');
           openDetail(fresh || item, null);
@@ -582,6 +593,15 @@
             ? { type: 'text', label: '修建年代', value: item.eraText }
             : null),
           { type: 'text', label: '寺庙简介', value: item.intro || '—' },
+          (own.length ? {
+            type: 'gallery', label: '寺庙图片',
+            items: own.map(function (src, i) {
+              return {
+                id: 'image|' + src, name: '图片 ' + (i + 1), img: src,
+                isMain: isMainSrc(src), onSetMain: true
+              };
+            })
+          } : null),
           {
             type: 'gallery', label: '关联壁画',
             items: murals.map(function (m) {
@@ -594,6 +614,7 @@
         ],
         actions: actionsFor(item),
         onThumb: function (id) {
+          if (id.indexOf('image|') === 0) return;
           var m = murals.filter(function (x) { return x.id === id; })[0];
           if (m && window.Tabs.mural) window.Tabs.mural.openDetail(m, null);
         },
