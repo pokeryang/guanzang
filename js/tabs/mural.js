@@ -47,6 +47,29 @@
   function shortLabel(s) { return String(s || '').replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim(); }
 
   /* ------------------------------ 卡片 ------------------------------ */
+  /* 图片按进入视口再加载：1400+ 张卡若一次下发 src，会把连接队列占满，
+     导致其他 tab 可见卡片的缩略图长时间空白（慢网络尤其明显） */
+  var thumbIO = null;
+  function loadThumb(el) {
+    var img = el.querySelector('.mural-card__media img');
+    if (!img || img.getAttribute('src')) return;
+    var src = img.getAttribute('data-src');
+    if (src) img.setAttribute('src', src);
+  }
+  function watchThumb(el) {
+    if (!('IntersectionObserver' in window) || !scrollEl) { loadThumb(el); return; }
+    if (!thumbIO) {
+      thumbIO = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (!en.isIntersecting) return;
+          thumbIO.unobserve(en.target);
+          loadThumb(en.target);
+        });
+      }, { root: scrollEl, rootMargin: '600px 0px' });
+    }
+    thumbIO.observe(el);
+  }
+
   function cardInner(item) {
     var pnames = personNames(item.personIds);
     var enames = eventNames(item.eventIds);
@@ -55,7 +78,7 @@
       : enames.length ? ['绘制事件', enames[0]]
       : ['题材分类', subj];
 
-    return '<span class="mural-card__media"><img alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item)) + '"></span>' +
+    return '<span class="mural-card__media"><img alt="" decoding="async" data-src="' + UI.esc(UI.cardImage(item)) + '"></span>' +
       '<span class="mural-card__name">' + UI.esc(item.name) + '</span>' +
       '<span class="mural-card__rows">' +
         '<span class="mural-row"><i>' + UI.esc(row1[0]) + '</i><b>' + UI.dash(row1[1]) + '</b></span>' +
@@ -81,6 +104,7 @@
       }
       openDetail(cur, el.querySelector('.mural-card__media img'));
     });
+    watchThumb(el);
     return el;
   }
 
@@ -696,6 +720,7 @@
       selecting = false;
       selected = {};
       batchBar = null;
+      thumbIO = null;
 
       scrollEl = UI.el('div', 'mural');
       plane = UI.el('div', 'mural__plane');

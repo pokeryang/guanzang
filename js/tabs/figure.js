@@ -55,7 +55,7 @@
     el.type = 'button';
     el.dataset.id = item.id;
     el.innerHTML =
-      '<img class="figure-card__img" alt="" draggable="false" loading="lazy" decoding="async" src="' + UI.esc(cardSrc(item)) + '">' +
+      '<img class="figure-card__img" alt="" draggable="false" decoding="async" data-src="' + UI.esc(cardSrc(item)) + '">' +
       '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
       '<span class="figure-card__intro">' + UI.esc(item.intro || '') + '</span>';
     el.addEventListener('click', function () {
@@ -146,6 +146,18 @@
       void c.offsetWidth;
       c.classList.add('enter');
       c.style.animationDelay = Math.min(i * 0.03, 0.36) + 's';
+    });
+  }
+
+  /* 只加载当前身份行的图片：loading=lazy 在 translate3d 轨道里不生效，全量 200+ 张会挤占连接、慢网络下可视卡片长时间空白 */
+  function warmRow(row) {
+    if (!row) return;
+    UI.$$('.figure-card__img', row.el).forEach(function (img) {
+      if (img.getAttribute('src')) return;
+      var src = img.getAttribute('data-src');
+      if (!src) return;
+      img.loading = 'eager';
+      img.setAttribute('src', src);
     });
   }
 
@@ -253,6 +265,7 @@
     var row = rows[activeIndex];
     if (row) {
       activeRail(row.id);
+      warmRow(row);
       if (animate) animateRow(row);
     }
   }
