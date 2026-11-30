@@ -739,16 +739,33 @@
 
 .modal__foot {
   flex: none;
+  display: flex;
+  gap: 12px;
   margin-top: 32px;
   padding: 0;
 }
 .modal__submit {
-  width: 100%;
+  flex: 1 1 0;
   height: 40px;
   font-size: 16px;
   line-height: 22px;
   font-weight: 500;
 }
+/* 编辑态右侧删除：与详情「删除」同一套黑色半透玻璃 */
+.modal__delete {
+  flex: none;
+  width: 96px;
+  height: 40px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--ink);
+  background: rgba(0, 0, 0, .45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.modal__delete:hover { background: rgba(0, 0, 0, .62); }
+.modal__delete:active { background: rgba(0, 0, 0, .7); }
+.modal__delete[hidden] { display: none; }
 
 /* ============================== 确认框 ============================== */
 

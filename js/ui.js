@@ -110,7 +110,9 @@
   /* 详情左侧图序：主图置顶 → 自有图片 → 关联壁画图片 */
   function galleryImages(item, own, muralImgs, legacyMain) {
     var all = own.concat(muralImgs);
-    var main = item && item.mainImage && all.indexOf(item.mainImage) >= 0 ? item.mainImage : (legacyMain || '');
+    var main = item && item.mainImage && all.indexOf(item.mainImage) >= 0 ? item.mainImage : '';
+    /* 旧数据把壁画图写进了实体 images：只在它确实是自有图时才当作主图，保证默认先展示自有图 */
+    if (!main && legacyMain && own.indexOf(legacyMain) >= 0) main = legacyMain;
     if (main && all.indexOf(main) < 0) main = '';
     var out = [];
     if (main) out.push(main);
@@ -1047,6 +1049,8 @@
   function renderForm(entity, item, muralImgSet) {
     modalState.entity = entity;
     modalState.item = item || null;
+    /* 只有编辑已存在的数据才有可删除的对象 */
+    $('#modalDelete').hidden = !modalState.item;
     /* 图片与关联壁画是两套数据：实体图库里不展示关联壁画带来的图片（旧版设主图曾写入 images） */
     var formImages = (item && item.images ? item.images.slice() : []);
     if (muralImgSet && entity !== 'mural') {
@@ -1178,7 +1182,7 @@
 
   function openModal(entity, item, opts) {
     modalState.batch = null;
-    $('#modalSubmit').textContent = '完成';
+    $('#modalSubmit').textContent = '保存';
     modalState.opts = opts || {};
     var meta = ENTITY_META[entity];
     $('#modalTitle').textContent = meta.label;
@@ -1212,6 +1216,7 @@
     modalState.item = null;
     modalState.images = [];
     modalState.fieldOpts = {};
+    $('#modalDelete').hidden = true;
     $('#modalTitle').textContent = opts.title || '批量修改';
     $('#modalSubmit').textContent = opts.submitText || '应用修改';
     $('#modal').classList.add('is-open');
@@ -1252,7 +1257,8 @@
   function closeModal() {
     closeDropdown();
     modalState.batch = null;
-    $('#modalSubmit').textContent = '完成';
+    $('#modalDelete').hidden = true;
+    $('#modalSubmit').textContent = '保存';
     var node = $('#modal');
     node.classList.remove('is-in');
     node.classList.remove('is-open');
@@ -1363,8 +1369,35 @@
     });
   }
 
+  /* 弹窗内的删除：确认后从数据库彻底删除，并关闭弹窗与详情 */
+  function deleteFromModal() {
+    var entity = modalState.entity;
+    var item = modalState.item;
+    if (!entity || !item) return;
+    var label = ENTITY_META[entity].label;
+    askConfirm({
+      title: '删除' + label,
+      text: '删除「' + (item.name || '') + '」后不可恢复，确定删除吗？',
+      okText: '删除'
+    }).then(function (ok) {
+      if (!ok) return;
+      window.MuralAPI.remove(entity, item.id).then(function () {
+        var opts = modalState.opts || {};
+        toast('已删除');
+        closeModal();
+        closeDetail();
+        if (opts.onDeleted) opts.onDeleted(item);
+        else if (opts.onSaved) opts.onSaved(null);
+      }).catch(function (err) {
+        console.error(err);
+        toast('删除失败：' + err.message);
+      });
+    });
+  }
+
   $('#modalClose').addEventListener('click', closeModal);
   $('#modalSubmit').addEventListener('click', submitModal);
+  $('#modalDelete').addEventListener('click', deleteFromModal);
   $('#modal').addEventListener('click', function (e) { if (e.target === $('#modal')) closeModal(); });
 
   /* expose */

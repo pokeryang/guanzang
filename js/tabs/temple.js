@@ -14,7 +14,6 @@
   var sectCache = [];
   var personCache = [];
   var templeFallback = {};  /* templeId -> 关联壁画首图（寺庙未录入图片时的展示兜底） */
-  var mapVisible = {};      /* templeId -> 1：有自有图片或有存放壁画，默认在地图上展示 */
   var paintQueued = false;
   var query = '';
   var emptyEl = null;
@@ -57,9 +56,9 @@
     return normText([item.name, item.pinyin].join('|')).indexOf(query) >= 0;
   }
 
-  /* 默认上图集合：有自有图片或存有壁画 */
+  /* 默认上图集合：所有填写了经纬度的寺庙 */
   function mapList() {
-    return records.filter(function (rec) { return rec.onMap && !rec.noCoord; });
+    return records.filter(function (rec) { return !rec.noCoord; });
   }
 
   /* 未填写经纬度的寺庙共用一个拉萨兜底点；多条同时命中时用小环错开，避免叠成一张卡 */
@@ -215,8 +214,8 @@
     var pad = 220;
     var pool = [];
     records.forEach(function (rec) {
-      /* 无查询时只画默认上图集合；没填经纬度的寺庙只在搜索命中时以拉萨兜底点出现 */
-      if (!rec.match || (!query && (!rec.onMap || rec.noCoord))) {
+      /* 没填经纬度的寺庙只在搜索命中时以拉萨兜底点出现 */
+      if (!rec.match || (!query && rec.noCoord)) {
         rec.card.classList.add('is-hidden');
         return;
       }
@@ -427,7 +426,6 @@
         item: item,
         latlng: real || fallbackLatLng(i),
         noCoord: !real,
-        onMap: !!mapVisible[item.id],
         dx: 0, dy: -(CARD_H + TAIL_H), cx: null, cy: null,
         match: templeHit(item)
       };
@@ -469,19 +467,11 @@
     if (!root) return;
     API.list('temple').then(function (res) {
       var temples = res.items || [];
-      return Promise.all([API.list('sect'), API.list('person'), API.list('mural'), API.fallbackThumbs('temple')]).then(function (arr) {
+      return Promise.all([API.list('sect'), API.list('person'), API.fallbackThumbs('temple')]).then(function (arr) {
         sectCache = (arr[0] && arr[0].items) || [];
         personCache = (arr[1] && arr[1].items) || [];
-        /* 默认地图：有自有图片或存有壁画的寺庙才展示；两者都没有的按原规划不显示。
-         * 但搜索时不套这个过滤——搜索命中的寺庙一律上图 */
-        var hasMural = {};
-        ((arr[2] && arr[2].items) || []).forEach(function (m) { if (m.templeId) hasMural[m.templeId] = 1; });
-        mapVisible = {};
-        temples.forEach(function (t) {
-          if (hasMural[t.id] || (t.images && t.images.length) || t.thumb) mapVisible[t.id] = 1;
-        });
         items = temples;
-        templeFallback = arr[3] || {};
+        templeFallback = arr[2] || {};
       });
     }).then(function () {
       root.innerHTML = '';
@@ -498,8 +488,6 @@
         if (!row) return;
         if (row.lng == null || row.lat == null || row.lng === '' || row.lat === '') {
           UI.toast('已录入寺庙；尚未填写经纬度，地图暂不显示，搜索寺庙名称可找到');
-        } else if (!(row.images && row.images.length)) {
-          UI.toast('已录入寺庙；无图片且无存放壁画时地图默认不显示，可用搜索找到');
         }
       }
     });

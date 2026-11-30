@@ -273,10 +273,6 @@
         personFallback = map || {};
       });
     }).then(function () {
-      /* 无自有图且无关联壁画兜底的人物暂不陈列（没有图像就不进预览） */
-      persons = persons.filter(function (p) {
-        return !!(p.thumb || (p.images && p.images[0]) || personFallback[p.id]);
-      });
       root.innerHTML = '';
       rows = [];
       railItems = [];

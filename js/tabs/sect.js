@@ -134,8 +134,9 @@
 
   function openDetail(item, sourceEl) {
     if (!item) return;
-    API.templesOfSect(item.id).then(function (res) {
-      var sectTemples = res.items || [];
+    Promise.all([API.templesOfSect(item.id), API.fallbackThumbs('temple')]).then(function (res) {
+      var sectTemples = res[0].items || [];
+      var templeFallback = res[1] || {};
       var own = UI.detailImages(item);
       var legacyMain = (item.images || [])[0] || '';
       var mainSrc = item.mainImage && own.indexOf(item.mainImage) >= 0 ? item.mainImage : (legacyMain || '');
@@ -191,7 +192,9 @@
           {
             type: 'gallery', label: '关联寺庙',
             items: sectTemples.map(function (t) {
-              return { id: t.id, name: t.name, img: UI.cardImage(t) };
+              /* 主图（自有图或关联壁画）优先；没有主图取第一个关联壁画；都没有用占位图 */
+              var fb = templeFallback[t.id];
+              return { id: t.id, name: t.name, img: UI.cardImage(t, fb && fb.thumb) };
             })
           }
         ],

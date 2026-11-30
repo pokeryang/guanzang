@@ -231,10 +231,6 @@
       });
       persons = res[1].items || [];
       eventFallback = res[2] || {};
-      /* 无自有图且无关联壁画可用的历史事件暂不陈列（没有图像就不进预览） */
-      items = items.filter(function (e) {
-        return !!(e.thumb || (e.images && e.images[0]) || eventFallback[e.id]);
-      });
       root.innerHTML = '';
 
       if (!items.length) {
