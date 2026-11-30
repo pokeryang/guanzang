@@ -113,7 +113,14 @@ input, textarea, select { font: inherit; color: inherit; }
   column-gap: 24px;
   z-index: 60;
   pointer-events: none;
+  /* 导航固定在视口上：点按时的横向抖动不允许带动整页横向平移，
+     否则一点 tab 整个舞台就被推走、竖轨也滑出屏幕 */
+  touch-action: pan-y;
 }
+/* touch-action 不继承且固定定位下祖先值不生效，交互元素上要各自声明 */
+.nav button,
+.nav a,
+.nav input { touch-action: pan-y; }
 .nav::before {
   content: "";
   position: absolute;
@@ -350,10 +357,21 @@ body.is-booting .nav__glider { transition: none; }
   .nav { padding: 0 12px; column-gap: 8px; }
   .brand__name { display: none; }
   .nav__left { flex: 1 1 auto; gap: 8px; }
-  .nav__tabs { flex: 1 1 auto; }
-  .nav__tab { padding-left: 10px; padding-right: 10px; }
+  /* 5 个 tab 平分剩余宽度：等分后「寺庙 / 壁画」不会被挤出可视区，
+     也不会被右侧「录入」按钮压住导致点错 */
+  .nav__tabs { flex: 1 1 auto; gap: 0; }
+  .nav__tab { flex: 1 1 0; padding-left: 0; padding-right: 0; }
   .nav__actions { gap: 8px; }
   .nav__actions .btn-glass { padding-left: 14px; padding-right: 14px; }
+  /* 手机宽度下「筛选」固定收成一枚胶囊，并在所有 tab 上占位（壁画 tab 才可见），
+     这样切到壁画时 tab 条不会突然缩短、把按钮挪到手指下面 */
+  .nav .nav__filters { display: flex; visibility: hidden; }
+  .nav__filters .filter { display: none !important; }
+  .nav__filters .nav__filter-toggle { display: flex; }
+  body[data-tab="mural"] .nav__filters { visibility: visible; }
+  /* 手机宽度下「录入」收成图标按钮，把宽度让给 tab */
+  .nav__actions .btn-enter { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
+  .btn-enter #enterLabel { display: none; }
   .nav-search { display: none !important; }
   /* 手机宽度下优先保证 tab 与「录入」，导出走桌面端 */
   .btn-export { display: none; }

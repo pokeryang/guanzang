@@ -105,6 +105,19 @@
   pointer-events: none;
 }
 
+/* 手机：竖轨文字热区只有 16~40px 宽，手指很难点准。
+   用透明伪元素把热区扩到约 44px 高、两侧各 20px 以上，不改变视觉位置 */
+@media (max-width: 799px) {
+  .rail__item::after {
+    content: "";
+    position: absolute;
+    left: -22px;
+    right: -28px;
+    top: -11px;
+    bottom: -11px;
+  }
+}
+
 /* ============================== 教派 tab ============================== */
 
 .sect {

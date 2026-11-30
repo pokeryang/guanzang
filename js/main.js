@@ -168,6 +168,58 @@
     return current === 'temple' && !!(target && target.closest && target.closest('.temple'));
   }
 
+  /* 手机 tap 兜底：手指轻点常带 10~30px 抖动，越过浏览器 ~10px 的 tap 阈值后
+   * 会直接 pointercancel，click 永远不来——表现为「按钮看得见但点不动」。
+   * 这里用 touchstart/move/end 自建轻量 tap：位移小、时间短的触摸补发一次 click。 */
+  function bindTapFallback() {
+    var SLOP = 28;
+    var DUR = 700;
+    var SELECTOR = 'button, a, [role="button"], .figure-card, .brand, label, #confirm';
+    var sx = 0, sy = 0, t0 = 0, maxD = 0, target = null, multi = false, sawClick = false;
+    var synthEl = null, synthAt = 0;
+
+    document.addEventListener('click', function (e) {
+      sawClick = true;
+      /* 补发点击后浏览器若又补一个原生 click，吞掉避免双触发 */
+      if (e.isTrusted && synthEl && Date.now() - synthAt < 400 && synthEl.contains(e.target)) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+    }, true);
+
+    document.addEventListener('touchstart', function (e) {
+      if (e.touches.length > 1) { multi = true; target = null; return; }
+      multi = false;
+      sawClick = false;
+      var t = e.touches[0];
+      sx = t.clientX; sy = t.clientY; t0 = Date.now(); maxD = 0;
+      target = e.target;
+    }, { capture: true, passive: true });
+
+    document.addEventListener('touchmove', function (e) {
+      if (!target || e.touches.length > 1) { multi = true; return; }
+      var t = e.touches[0];
+      maxD = Math.max(maxD, Math.abs(t.clientX - sx) + Math.abs(t.clientY - sy));
+    }, { capture: true, passive: true });
+
+    document.addEventListener('touchend', function () {
+      var el = target;
+      var dt = Date.now() - t0;
+      var moved = maxD;
+      target = null;
+      if (!el || multi || dt > DUR || moved > SLOP || sawClick) return;
+      var hit = el.closest ? el.closest(SELECTOR) : null;
+      if (!hit || !hit.isConnected) return;
+      if (/^(input|textarea|select)$/i.test(hit.tagName)) return;
+      setTimeout(function () {
+        if (sawClick || !hit.isConnected) return;
+        synthEl = hit;
+        synthAt = Date.now();
+        hit.click();
+      }, 0);
+    }, { capture: true, passive: true });
+  }
+
   function guardPinch() {
     document.addEventListener('wheel', function (e) {
       if (!e.ctrlKey || pinchAllowed(e.target)) return;
@@ -183,6 +235,7 @@
   /* ------------------------------ 启动 -------------------------------- */
   function boot() {
     guardPinch();
+    bindTapFallback();
     initSearch();
     var mods = window.Tabs || {};
     ['sect', 'event', 'figure', 'temple', 'mural'].forEach(function (name) {

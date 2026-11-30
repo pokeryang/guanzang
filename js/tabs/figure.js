@@ -360,6 +360,9 @@
   function onDown(e) {
     if (e.pointerType === 'mouse' && e.button !== 0) return;
     if (gesture.id !== null) return;
+    /* 竖轨分类是纯点击目标：不参与卡片拖拽，否则手指抖动带来的几像素位移
+       会让下面的 click 抑制逻辑把这次点按当成拖拽吞掉 */
+    if (e.target && e.target.closest && e.target.closest('.rail__item')) return;
     /* 一触即停：拖拽 / 双指点击都立刻收住惯性 */
     var live = activeRow();
     if (live) { live.vel = 0; live._lastDx = 0; }
@@ -444,9 +447,16 @@
     if (row) row._lastDx = 0;
 
     if (axis === 'x' && row) {
-      var sample = gesture.vx;
-      row.vel = Math.max(-MAX_VEL, Math.min(MAX_VEL, sample || 0));
-      if (Math.abs(row.vel) < 60) row.vel = 0;
+      if (moved <= tapSlop()) {
+        /* 抖动级位移按点击处理：把卡片退回原位，避免轻点后卡片留下偏移 */
+        row.offset -= gesture.dx;
+        clampRow(row, false);
+        applyRow(row);
+      } else {
+        var sample = gesture.vx;
+        row.vel = Math.max(-MAX_VEL, Math.min(MAX_VEL, sample || 0));
+        if (Math.abs(row.vel) < 60) row.vel = 0;
+      }
     }
 
     if (axis === 'y') {
@@ -504,6 +514,11 @@
     setActive(activeIndex + dir, true);
   }
 
+  /* 触摸抖动容差：真机轻点的位移常达 10~20px，超过它才算拖拽 */
+  function tapSlop() {
+    return gesture.pt === 'touch' ? 26 : 6;
+  }
+
   function bindGesture() {
     if (!figureEl || figureEl.dataset.gesture) return;
     figureEl.dataset.gesture = '1';
@@ -511,9 +526,7 @@
     figureEl.addEventListener('wheel', onWheel, { passive: false });
     figureEl.addEventListener('dragstart', function (e) { e.preventDefault(); });
     figureEl.addEventListener('click', function (e) {
-      /* 手指点击的抖动路径常超过 6px，阈值过低会把正常点按也吞掉 */
-      var thresh = gesture.pt === 'touch' ? 18 : 6;
-      if (gesture.moved > thresh) {
+      if (gesture.moved > tapSlop()) {
         e.preventDefault();
         e.stopPropagation();
       }
