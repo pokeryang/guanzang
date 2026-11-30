@@ -322,21 +322,26 @@
   /* 大图常要等待（卡片缩略图占满连接时更慢）：先用已缓存的缩略图占位，大图就绪再无缝替换，避免左图空白 */
   var heroFullLoaded = {};
   var heroSwapToken = 0;
+  /* 首图与卡片同源同裁切：都用方裁图（detail）cover 到卡片比例，放大层才用原比例大图（large） */
+  function heroDisplaySrc(src) {
+    return /\/murals\/large\/[^/]+$/.test(src) ? src.replace('/murals/large/', '/murals/detail/') : src;
+  }
   function heroThumbOf(src) {
-    return /\/murals\/large\/[^/]+$/.test(src) ? src.replace('/murals/large/', '/murals/thumb/') : '';
+    return /\/murals\/(?:large|detail)\/[^/]+$/.test(src) ? src.replace(/\/murals\/(?:large|detail)\//, '/murals/thumb/') : '';
   }
   function paintHeroSrc(img, src) {
     var token = ++heroSwapToken;
-    if (heroFullLoaded[src]) { img.src = src; return; }
+    var disp = heroDisplaySrc(src);
+    if (heroFullLoaded[disp]) { img.src = disp; return; }
     var thumb = heroThumbOf(src);
-    if (!thumb) { img.src = src; return; }
+    if (!thumb) { img.src = disp; return; }
     img.src = thumb;
     var pre = new Image();
     pre.onload = function () {
-      heroFullLoaded[src] = 1;
-      if (token === heroSwapToken && mediaSrc() === src) img.src = src;
+      heroFullLoaded[disp] = 1;
+      if (token === heroSwapToken && heroDisplaySrc(mediaSrc()) === disp) img.src = disp;
     };
-    pre.src = src;
+    pre.src = disp;
   }
 
   function paintHero() {

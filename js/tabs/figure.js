@@ -20,8 +20,8 @@
   var MAX_VEL = 2000;
   var ROW_LEFT = 240;     /* 轨道起点，避开左侧身份竖轨 */
 
-  /* PRD 神明 tab 只展示这六类身份（对应 IT01–IT06） */
-  var DEITY_IDENTITIES = ['佛', '菩萨', '上师', '本尊', '女尊', '护法'];
+  /* PRD 神明 tab 只展示这六类身份（对应 IT01–IT06）；「上师」排在最底部 */
+  var DEITY_IDENTITIES = ['佛', '菩萨', '本尊', '女尊', '护法', '上师'];
 
   var WHEEL_STEP = 90;    /* 双指/滚轮累计位移达到该值切换一档身份 */
   var WHEEL_LOCK = 650;   /* 切换后的冷却，避免一次惯性连跳多行 */
@@ -292,9 +292,11 @@
         return;
       }
 
-      var identities = API.enums.identity.filter(function (e) {
-        return DEITY_IDENTITIES.indexOf(e.label) >= 0;
-      });
+      /* 按 DEITY_IDENTITIES 的顺序排列竖轨与身份行（上师置底），不沿用数据表枚举顺序 */
+      var enumByLabel = {};
+      API.enums.identity.forEach(function (e) { enumByLabel[e.label] = e; });
+      var identities = DEITY_IDENTITIES.map(function (label) { return enumByLabel[label]; })
+        .filter(function (e) { return !!e; });
       var ids = {};
       persons.forEach(function (p) { if (p.identityId) ids[p.identityId] = (ids[p.identityId] || 0) + 1; });
 
@@ -339,7 +341,7 @@
       requestAnimationFrame(function () { stack.classList.remove('is-instant'); });
 
       var start = 0;
-      rows.forEach(function (r, i) { if (r.id === 'IT03') start = i; });
+      rows.forEach(function (r, i) { if (r.id === 'IT01') start = i; /* 默认定位「佛」 */ });
       setActive(start, false);
 
       bindGesture();
