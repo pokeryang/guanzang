@@ -36,6 +36,11 @@
     }
     return y < 0 ? 0 : ERAS.length - 1;
   }
+  /* 无具体年份（久远劫前 / 本生故事 / 经典所说无具体年代 / 兜率内院等）按「古代」处理 */
+  function eraIndexOf(item) {
+    var idx = eraIndex(item && item.year);
+    return idx >= 0 ? idx : 0;
+  }
 
   function personName(id) {
     var hit = persons.filter(function (p) { return p.id === id; })[0];
@@ -77,8 +82,8 @@
     innerEl.innerHTML = '';
     items.forEach(function (it, i) {
       var r = row(it);
-      var idx = eraIndex(it.year);
-      r.dataset.era = idx >= 0 ? String(idx) : '';
+      var idx = eraIndexOf(it);
+      r.dataset.era = String(idx);
       if (animate) {
         r.classList.add('is-enter');
         r.style.animationDelay = Math.min(i * 0.055, 0.33) + 's';
@@ -224,9 +229,10 @@
   function render() {
     if (!root) return;
     Promise.all([API.list('event'), API.list('person'), API.fallbackThumbs('event')]).then(function (res) {
+      /* 无具体年份的久远/传说事件排在最前（古代），而不是被 Infinity 推到现代之后 */
       items = (res[0].items || []).slice().sort(function (a, b) {
-        var ya = a.year == null ? Infinity : +a.year;
-        var yb = b.year == null ? Infinity : +b.year;
+        var ya = (a.year == null || a.year === '') ? -99999 : +a.year;
+        var yb = (b.year == null || b.year === '') ? -99999 : +b.year;
         return ya - yb;
       });
       persons = res[1].items || [];

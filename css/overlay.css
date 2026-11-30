@@ -751,10 +751,9 @@
   line-height: 22px;
   font-weight: 500;
 }
-/* 编辑态右侧删除：与详情「删除」同一套黑色半透玻璃 */
+/* 编辑态右侧删除：与保存等分两栏，同一套黑色半透玻璃 */
 .modal__delete {
-  flex: none;
-  width: 96px;
+  flex: 1 1 0;
   height: 40px;
   font-size: 16px;
   line-height: 22px;

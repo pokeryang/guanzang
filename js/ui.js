@@ -92,32 +92,57 @@
     var list = (item && item.images) || [];
     return list.filter(Boolean);
   }
-  /* 关联壁画带出的全部图片（去重，不含占位图） */
+  /* 同一幅壁画的大图与缩略图视为同一张：按 M 编号归并，避免详情出现相邻重复图 */
+  function muralPhotoKey(src) {
+    var m = String(src || '').match(/\/(M\d+)\./);
+    return m ? m[1] : String(src || '');
+  }
+  /* 关联壁画带出的全部图片（同一幅只保留一张，不含占位图） */
   function muralsImages(murals) {
     var out = [];
+    var seen = {};
+    function push(src) {
+      if (!src) return;
+      var k = muralPhotoKey(src);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(src);
+    }
     (murals || []).forEach(function (m) {
-      (m.images || []).forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
-      if (m.thumb && out.indexOf(m.thumb) < 0) out.push(m.thumb);
+      (m.images || []).forEach(push);
+      if (m.thumb) push(m.thumb);
     });
     return out;
   }
-  /* 实体自有图片：剔除关联壁画带的图，旧版设主图曾把壁画图片写进实体 images */
+  function keyIn(list, src) {
+    var k = muralPhotoKey(src);
+    return list.filter(function (s) { return muralPhotoKey(s) === k; })[0] || '';
+  }
+  /* 实体自有图片：剔除关联壁画带的图（按同一幅归并），旧版设主图曾把壁画图片写进实体 images */
   function ownImages(item, murals) {
     var fromMural = {};
-    muralsImages(murals).forEach(function (s) { fromMural[s] = 1; });
-    return detailImages(item).filter(function (s) { return !fromMural[s]; });
+    muralsImages(murals).forEach(function (s) { fromMural[muralPhotoKey(s)] = 1; });
+    return detailImages(item).filter(function (s) { return !fromMural[muralPhotoKey(s)]; });
   }
-  /* 详情左侧图序：主图置顶 → 自有图片 → 关联壁画图片 */
+  /* 详情左侧图序：主图置顶 → 自有图片 → 关联壁画图片（同一幅只留一张） */
   function galleryImages(item, own, muralImgs, legacyMain) {
     var all = own.concat(muralImgs);
-    var main = item && item.mainImage && all.indexOf(item.mainImage) >= 0 ? item.mainImage : '';
+    /* mainImage / 旧主图多为缩略图 URL，按 M 编号匹配到列表里的代表图，避免“主图不在列表”被丢弃 */
+    var main = item && item.mainImage ? keyIn(all, item.mainImage) : '';
     /* 旧数据把壁画图写进了实体 images：只在它确实是自有图时才当作主图，保证默认先展示自有图 */
-    if (!main && legacyMain && own.indexOf(legacyMain) >= 0) main = legacyMain;
-    if (main && all.indexOf(main) < 0) main = '';
+    if (!main && legacyMain) main = keyIn(own, legacyMain);
     var out = [];
-    if (main) out.push(main);
-    own.forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
-    muralImgs.forEach(function (s) { if (s && out.indexOf(s) < 0) out.push(s); });
+    var seen = {};
+    function push(src) {
+      if (!src) return;
+      var k = muralPhotoKey(src);
+      if (seen[k]) return;
+      seen[k] = 1;
+      out.push(src);
+    }
+    if (main) push(main);
+    own.forEach(push);
+    muralImgs.forEach(push);
     return { images: out, main: out[0] || '' };
   }
   function hasRealImage(item) {
