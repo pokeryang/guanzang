@@ -4,7 +4,7 @@
     "temple": 170,
     "person": 296,
     "event": 125,
-    "mural": 1456,
+    "mural": 1474,
     "personMural": 941,
     "personEvent": 170
   },
@@ -22,7 +22,7 @@
     "sectsWithoutImage": 9,
     "eventsWithoutImage": 97,
     "muralsWithoutTemple": 25,
-    "muralsWithoutCondition": 1388,
+    "muralsWithoutCondition": 1406,
     "eventsWithoutYear": 9,
     "personsWithoutSect": 172,
     "personsWithout3d": 296
@@ -39,14 +39,14 @@
   "warnings": [],
   "missingFiles": [],
   "images": {
-    "total": 1456,
-    "done": 1456,
+    "total": 1474,
+    "done": 1474,
     "cached": 1456,
-    "thumbMB": 35.0,
-    "detailMB": 174.4,
-    "largeMB": 161.7,
+    "thumbMB": 35.9,
+    "detailMB": 180.5,
+    "largeMB": 164.0,
     "failures": []
   },
   "placeholderBytes": 23152,
-  "dataBytes": 2091242
+  "dataBytes": 2098280
 }
