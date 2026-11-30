@@ -351,11 +351,22 @@
   var tt = {
     video: null, url: '', dur: 0, angle: 0, vel: 0, target: 0, scale: 1,
     raf: 0, seekRaf: 0, drag: null, pinch: null, pointers: {}, bound: false, lastTap: null,
-    blobUrl: '', blobTried: false
+    blobUrl: '', blobTried: false, framed: false
   };
 
   function ttActive() { return !!(detail.open && detail.turntable); }
   function ttNorm(a) { a = a % 360; return a < 0 ? a + 360 : a; }
+
+  /* 转台正面帧：视频同目录的 -poster.jpg，卡片与详情占位共用这一张 */
+  function ttPosterOf(url) {
+    return String(url || '').replace(/\.(mp4|webm|m4v|mov)(\?.*)?$/i, '-poster.jpg');
+  }
+  /* 视频真正解码出一帧后再撤掉 poster 占位；之前一直保留，避免预览图消失后黑场 */
+  function ttFrameReady() {
+    tt.framed = true;
+    var p = $('#detailHero3dPoster');
+    if (p) p.classList.add('is-hidden');
+  }
 
   /* 视频 seek 是异步的：同一帧内只保留最新目标时间，避免拖动时排队丢帧 */
   function ttPump() {
@@ -448,13 +459,29 @@
     var v = document.getElementById('detailHero3d');
     if (!v) return;
     tt.video = v;
+    var psrc = ttPosterOf(url);
+    var hasPoster = !!url && psrc !== url;
     if (tt.url !== url) {
       tt.url = url;
       tt.dur = 0;
       tt.blobTried = false;
+      tt.framed = false;
       if (tt.blobUrl) { try { URL.revokeObjectURL(tt.blobUrl); } catch (e) {} tt.blobUrl = ''; }
       v.src = url;
       try { v.load(); } catch (e) {}
+    }
+    var poster = $('#detailHero3dPoster');
+    if (poster) {
+      if (hasPoster) {
+        if (poster.getAttribute('src') !== psrc) poster.src = psrc;
+        poster.classList.remove('is-none');
+      } else {
+        poster.removeAttribute('src');
+        poster.classList.add('is-none');
+      }
+      /* 同一视频二次打开：帧已经在 currentTime=0，直接撤占位 */
+      if (v.readyState >= 2 && v.videoWidth && Math.abs(v.currentTime) < 0.05) tt.framed = true;
+      poster.classList.toggle('is-hidden', !hasPoster || tt.framed);
     }
     tt.angle = 0;
     tt.vel = 0;
@@ -486,6 +513,18 @@
       ttSeek();
       ttCheckSeekable();
     });
+    /* 首帧解码 / seek 落帧后再撤 poster 占位（含 Blob 回退场景） */
+    v.addEventListener('loadeddata', function () {
+      if (ttActive() && tt.video === v) ttFrameReady();
+    });
+    v.addEventListener('seeked', function () {
+      if (ttActive() && tt.video === v) ttFrameReady();
+    });
+
+    var poster = $('#detailHero3dPoster');
+    if (poster) {
+      poster.addEventListener('error', function () { poster.classList.add('is-none'); });
+    }
 
     function twoDist() {
       var ids = Object.keys(tt.pointers);
@@ -1074,7 +1113,9 @@
       tt.drag = null;
       tt.pinch = null;
       tt.pointers = {};
-      if (tt.video) { try { tt.video.pause(); } catch (e) {} }
+      if (tt.video) {
+        try { tt.video.pause(); tt.video.currentTime = 0; } catch (e) {}
+      }
       detail.turntable = '';
       node.classList.remove('is-turntable');
     }
