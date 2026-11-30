@@ -542,6 +542,7 @@
   /* ------------------------------ 帧循环 ------------------------------ */
   function tick(ts) {
     if (!running) return;
+    if (window.PERF && (window.PERF.nodrift || window.PERF.flat)) { running = false; driftRaf = 0; return; }
     if (!last) last = ts;
     var dt = Math.min((ts - last) / 1000, 0.064);
     last = ts;

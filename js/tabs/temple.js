@@ -393,6 +393,11 @@
     if (map) { map.remove(); map = null; }
     if (!templeEl) return;
 
+    if (window.PERF && window.PERF.nomap) {
+      templeEl.appendChild(UI.el('div', 'temple__nodiag', '诊断模式：地图已关闭'));
+      return;
+    }
+
     records = [];
     buildMap();
 

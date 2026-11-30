@@ -164,11 +164,15 @@
         return API.update('mural', rec.item.id, patch).then(function (fresh) {
           rec.item = Object.assign({}, rec.item, fresh || {}, patch);
           rec.el.innerHTML = cardInner(rec.item);
+          /* 分批模式按 murals 重建可见集合，源数组也要同步 */
+          for (var i = 0; i < murals.length; i++) {
+            if (murals[i].id === rec.item.id) { murals[i] = rec.item; break; }
+          }
         }).catch(function () { failed++; });
       });
     }, Promise.resolve()).then(function () {
       setSelecting(false);
-      applyView();
+      applyView(false);
       UI.toast(failed ? '有 ' + failed + ' 幅修改失败' : '已修改 ' + targets.length + ' 幅壁画');
     });
   }
@@ -234,61 +238,149 @@
     root.appendChild(batchBar);
   }
 
-  function layout(list) {
-    var n = list.length;
-    if (!n) return;
-    /* 可用宽度扣除左右各 160 安全边距；列数按 160+80 步进自动增减，多余卡片换行 */
+  function colsFor() {
     var viewW = scrollEl ? scrollEl.clientWidth : 1440;
     var avail = Math.max(CARD_W, viewW - SIDE * 2);
-    var cols = Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
+    return Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
+  }
+
+  function place(rec, index, cols) {
+    var c = index % cols;
+    var r = Math.floor(index / cols);
+    var x = c * PITCH_X;
+    var y = TOP + r * PITCH_Y;
+    if (window.PERF && window.PERF.flat) {
+      rec.el.style.transform = '';
+      rec.el.style.left = x + 'px';
+      rec.el.style.top = y + 'px';
+    } else {
+      rec.el.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
+    }
+    rec.c = c;
+    rec.r = r;
+  }
+
+  /* 一次性布局：默认路径用，与线上行为一致 */
+  function layoutAll(list) {
+    if (!list.length) return;
+    var cols = colsFor();
     var maxY = 0;
     list.forEach(function (rec, i) {
-      var c = i % cols;
-      var r = Math.floor(i / cols);
-      rec.el.style.transform = 'translate3d(' + (c * PITCH_X) + 'px,' + (TOP + r * PITCH_Y) + 'px,0)';
-      rec.c = c;
-      rec.r = r;
-      maxY = Math.max(maxY, TOP + r * PITCH_Y + 224);
+      place(rec, i, cols);
+      maxY = Math.max(maxY, TOP + rec.r * PITCH_Y + 224);
     });
-    /* 网格整体居中，左右余量不小于 160 */
     plane.style.width = (cols * PITCH_X - GAP_X) + 'px';
     plane.style.height = (maxY + 200) + 'px';
     syncFilterClip();
   }
 
-  /* 按当前筛选 + 搜索词显隐卡片，只对可见卡片重新排版 */
-  function applyView() {
-    if (!plane) return;
+  /* 分批渲染（仅 ?perf=batch）：一次只建一屏多的卡，滚动接近底部再补下一批，
+     避免 1400+ 张卡在首屏就全部生成 DOM 和合成层 */
+  var BATCH = 96;
+  var visibleItems = [];
+  var rendered = 0;
+
+  /* 高度按筛选后的总数算，滚动条长度与一次性渲染时一致 */
+  function setPlaneSize(cols, total) {
+    var rows = Math.ceil(total / cols);
+    plane.style.width = (cols * PITCH_X - GAP_X) + 'px';
+    plane.style.height = (TOP + rows * PITCH_Y + 152) + 'px';
+  }
+
+  function appendBatch() {
+    if (!plane || rendered >= visibleItems.length) return;
+    var cols = colsFor();
+    var end = Math.min(rendered + BATCH, visibleItems.length);
+    for (var i = rendered; i < end; i++) {
+      var item = visibleItems[i];
+      var el = card(item, i);
+      plane.appendChild(el);
+      var rec = { item: item, el: el, c: 0, r: 0, vis: true };
+      el.__rec = rec;
+      cards.push(rec);
+      place(rec, i, cols);
+    }
+    rendered = end;
+    setPlaneSize(cols, visibleItems.length);
+  }
+
+  function onScroll() {
+    if (!plane || rendered >= visibleItems.length) return;
+    if (scrollEl.scrollTop + scrollEl.clientHeight > plane.offsetHeight - 900) appendBatch();
+  }
+
+  function clearEmpty() {
+    if (emptyNode) {
+      if (emptyNode.parentNode) emptyNode.parentNode.removeChild(emptyNode);
+      emptyNode = null;
+    }
+  }
+
+  function showEmpty() {
+    clearEmpty();
+    plane.style.width = '0px';
+    plane.style.height = '0px';
+    var filtered = state.subject || state.person || state.temple || state.school || state.condition;
+    emptyNode = UI.emptyState(scrollEl, {
+      title: state.q ? '没有找到相关壁画' : '没有符合条件的壁画',
+      text: state.q ? '试试更换关键词，或清除全部条件。' : '试试放宽筛选条件，或重新选择分类。',
+      actionLabel: (state.q || filtered) ? '清除全部条件' : '录入壁画',
+      actionIcon: (state.q || filtered) ? false : undefined,
+      onAction: function () {
+        if (!state.q && !filtered) { create(); return; }
+        state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
+        buildFilters();
+        applyView(true);
+        if (window.NavSearch) window.NavSearch.clear();
+      }
+    });
+  }
+
+  /* 默认路径：卡片在 render 时一次性建好，这里只切 display 并对可见卡重排 */
+  function applyViewAll() {
     var visible = [];
     cards.forEach(function (rec) {
       rec.vis = matches(rec.item);
       rec.el.style.display = rec.vis ? '' : 'none';
       if (rec.vis) visible.push(rec);
     });
-    if (emptyNode) {
-      if (emptyNode.parentNode) emptyNode.parentNode.removeChild(emptyNode);
-      emptyNode = null;
-    }
-    if (!visible.length) {
-      plane.style.width = '0px';
-      plane.style.height = '0px';
-      var filtered = state.subject || state.person || state.temple || state.school || state.condition;
-      emptyNode = UI.emptyState(scrollEl, {
-        title: state.q ? '没有找到相关壁画' : '没有符合条件的壁画',
-        text: state.q ? '试试更换关键词，或清除全部条件。' : '试试放宽筛选条件，或重新选择分类。',
-        actionLabel: (state.q || filtered) ? '清除全部条件' : '录入壁画',
-        actionIcon: (state.q || filtered) ? false : undefined,
-        onAction: function () {
-          if (!state.q && !filtered) { create(); return; }
-          state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
-          buildFilters();
-          applyView();
-          if (window.NavSearch) window.NavSearch.clear();
-        }
-      });
-      return;
-    }
-    layout(visible);
+    if (!visible.length) { showEmpty(); return; }
+    clearEmpty();
+    layoutAll(visible);
+  }
+
+  /* 分批路径：筛选变化时重建可见集合，只先建第一批 */
+  function applyViewBatch(resetScroll) {
+    visibleItems = murals.filter(matches);
+    rendered = 0;
+    plane.innerHTML = '';
+    cards = [];
+    clearEmpty();
+    if (!visibleItems.length) { showEmpty(); return; }
+    if (resetScroll && scrollEl) scrollEl.scrollTop = 0;
+    setPlaneSize(colsFor(), visibleItems.length);
+    appendBatch();
+    syncFilterClip();
+  }
+
+  function isBatch() { return !!(window.PERF && window.PERF.batch); }
+
+  /* 按当前筛选 + 搜索词重建可见集合 */
+  function applyView(resetScroll) {
+    if (!plane) return;
+    if (isBatch()) { applyViewBatch(resetScroll); return; }
+    applyViewAll();
+  }
+
+  /* 窗口尺寸变化：只重排已创建的卡片，不重建 */
+  function relayout() {
+    if (!plane) { syncFilterClip(); return; }
+    if (!isBatch()) { applyViewAll(); return; }
+    if (!visibleItems.length) { syncFilterClip(); return; }
+    var cols = colsFor();
+    cards.forEach(function (rec, i) { place(rec, i, cols); });
+    setPlaneSize(cols, visibleItems.length);
+    syncFilterClip();
   }
 
   /* 三项均布：左 logo / 中间筛选 / 右侧按钮。可用宽度放不下四项筛选时，
@@ -402,7 +494,7 @@
     closeFilterMenu();
     if (!cards.length) { syncFilterClip(); return; }
     clearTimeout(resizeTimer);
-    resizeTimer = setTimeout(function () { applyView(); syncFilterClip(); }, 120);
+    resizeTimer = setTimeout(relayout, 120);
   });
 
   /* ------------------------------ 筛选条 ------------------------------ */
@@ -469,7 +561,7 @@
 
   function applyState() {
     buildFilters();
-    applyView();
+    applyView(true);
   }
 
   function buildFilters() {
@@ -597,17 +689,21 @@
         return;
       }
 
-      murals.forEach(function (item, i) {
-        var el = card(item, i);
-        plane.appendChild(el);
-        var rec = { item: item, el: el, c: 0, r: 0 };
-        el.__rec = rec;
-        cards.push(rec);
-      });
+      if (isBatch()) {
+        scrollEl.addEventListener('scroll', onScroll, { passive: true });
+      } else {
+        murals.forEach(function (item, i) {
+          var el = card(item, i);
+          plane.appendChild(el);
+          var rec = { item: item, el: el, c: 0, r: 0 };
+          el.__rec = rec;
+          cards.push(rec);
+        });
+      }
 
       buildBatchBar();
       scrollEl.addEventListener('pointerdown', marqueeStart);
-      applyView();
+      applyView(true);
     });
   }
 
@@ -616,7 +712,7 @@
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () {
       state.q = normText(q);
-      applyView();
+      applyView(true);
     }, 90);
   }
 
@@ -718,7 +814,7 @@
       navFilters = document.getElementById('navFilters');
     },
     render: render,
-    enter: function () { if (plane) applyView(); syncFilterClip(); },
+    enter: function () { if (plane) relayout(); syncFilterClip(); },
     leave: function () {
       if (selecting) setSelecting(false);
       UI.closeDropdown();

@@ -16,13 +16,25 @@
   /* 云端增量合入后才需要补渲染的 tab（首次渲染已等待就绪，通常为空） */
   var dirty = {};
 
-  /* 诊断开关，默认访问完全不变：?perf=lazy 按需渲染、?perf=nowc 关卡片合成层、?perf=1 两者都开 */
+  /* 诊断开关，默认访问完全不变。?perf= 取 1/lazy/nowc/flat/nomap/noblur/nodrift/batch/safe */
   var PERF = (function () {
     var m = /[?&]perf=([^&]*)/.exec(location.search);
     var v = m ? m[1] : '';
-    return { lazy: v === '1' || v === 'lazy', nowc: v === '1' || v === 'nowc' };
+    var safe = v === 'safe';
+    return {
+      lazy: safe || v === '1' || v === 'lazy',
+      nowc: safe || v === '1' || v === 'nowc',
+      flat: safe || v === 'flat',
+      nomap: safe || v === 'nomap',
+      noblur: safe || v === 'noblur',
+      nodrift: safe || v === 'nodrift',
+      batch: safe || v === '1' || v === 'batch'
+    };
   })();
-  if (PERF.nowc) document.documentElement.classList.add('perf-nowc');
+  window.PERF = PERF;
+  ['nowc', 'flat', 'noblur', 'nodrift'].forEach(function (k) {
+    if (PERF[k]) document.documentElement.classList.add('perf-' + k);
+  });
   var lazyDone = {};
 
   /* 导航搜索：壁画 / 寺庙 tab 共用一条输入框，各自记住关键词 */
@@ -161,8 +173,6 @@
     });
 
     if (target) target.classList.add('is-active');
-    moveGlider(instant);
-    if (!instant) pulseGlider();
 
     var mod = window.Tabs[meta.module];
     if (PERF.lazy && mod && mod.render && !lazyDone[key]) {
@@ -170,6 +180,9 @@
       delete dirty[key];
       mod.render();
     } else if (dirty[key] && mod && mod.render) { delete dirty[key]; mod.render(); }
+    /* 渲染会改变导航可用控件宽度，必须在渲染之后再量 tab 位置 */
+    moveGlider(instant);
+    if (!instant) pulseGlider();
     if (mod && mod.enter) mod.enter();
 
     var enterLabel = $('#enterLabel');

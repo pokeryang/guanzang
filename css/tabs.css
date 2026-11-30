@@ -934,3 +934,27 @@ html.perf-nowc .temple-card__img {
   will-change: auto;
 }
 html.perf-nowc .figure-card__img { transform: none; }
+
+/* 诊断开关：?perf=flat 关闭逐卡合成层，?perf=noblur 关闭毛玻璃，?perf=nodrift 关闭无限动画 */
+html.perf-flat .sect__track,
+html.perf-flat .figure__stack,
+html.perf-flat .figure__track,
+html.perf-flat .figure-card__img,
+html.perf-flat .mural-card__media img,
+html.perf-flat .temple-card,
+html.perf-flat .temple-card__img {
+  will-change: auto;
+}
+html.perf-flat .figure-card__img { transform: none; }
+html.perf-noblur * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+html.perf-nodrift * { animation: none !important; }
+.temple__nodiag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(255, 255, 255, .7);
+  font-size: 14px;
+  letter-spacing: .1em;
+}
