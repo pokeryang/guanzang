@@ -64,6 +64,11 @@ SECT_COVERS = {
     '噶玛噶举': 'assets/design/sect/S14.jpg',
     '帕竹噶举': 'assets/design/sect/S19.jpg',
 }
+# 人物 3D 转台视频（360° 环绕 mp4，站点内相对路径）：Excel 未填时按姓名兜底，
+# 资源随仓库一起发布；重导数据不会把已接好的演示视频冲掉。
+MODEL3D = {
+    '观世音菩萨': 'assets/3d/guanyin-360.mp4',
+}
 LARGE_MAX = 720
 LARGE_Q = 72
 # 详情 hero 为 600×600 + object-fit:cover：large 的短边至少备到 600，避免方框内放大发虚
@@ -333,7 +338,7 @@ def parse_xlsx():
             'sectId': resolve_sect(r[5]),
             'intro': clean(r[9]),
             'muralStyle': clean(r[10]),
-            'model3dUrl': clean(r[13]),
+            'model3dUrl': clean(r[13]) or MODEL3D.get(clean(r[1]), ''),
             'images': [],
             'thumb': '',
             'sourceId': sid,

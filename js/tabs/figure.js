@@ -671,7 +671,6 @@
         });
       }
       var hasModel = !!item.model3dUrl;
-      currentHasModel = hasModel;
       /* 每张图取各自名称：来自壁画的图显示壁画名，人物自有图显示人物名 */
       var imageLabels = images.map(function (src) {
         var hit = murals.filter(function (m) {
@@ -684,7 +683,9 @@
         pinyin: item.pinyin,
         mediaLabel: mainMural ? mainMural.name : item.name,
         variant: 'person',
-        hint: hasModel ? '拖动 360° 旋转，滚轮/双指缩放' : '',
+        hint: hasModel ? '拖动 360° 旋转，双指缩放，双击复位' : '',
+        /* 录入的是 360° 环绕视频时，左图区换成可拖动的视频转台 */
+        turntable: hasModel ? item.model3dUrl : '',
         images: images,
         imageLabels: imageLabels,
         source: sourceEl || null,
@@ -745,65 +746,10 @@
         },
         onSetMain: setMain
       });
-      bind3d();
     });
   }
 
   var sectCache = null;
-
-  /* 人物 3D：仅在录入模型 URL 时启用拖动/缩放 */
-  var currentHasModel = false;
-
-  function bind3d() {
-    var detail = document.getElementById('detail');
-    var clip = document.querySelector('.detail__hero-clip');
-    var img = document.getElementById('detailHero');
-    if (!detail || !clip || !img || clip.dataset.bound) return;
-    clip.dataset.bound = '1';
-    var rx = 0, ry = 0, scale = 1, dragging = false, px = 0, py = 0;
-
-    function paint() {
-      img.style.transform = 'rotateX(' + rx + 'deg) rotateY(' + ry + 'deg) scale(' + scale + ')';
-    }
-    function isPerson() {
-      return currentHasModel && detail.classList.contains('is-open') && detail.dataset.variant === 'person';
-    }
-    clip.addEventListener('pointerdown', function (e) {
-      if (!isPerson() || e.button !== 0) return;
-      dragging = true;
-      px = e.clientX;
-      py = e.clientY;
-      clip.setPointerCapture && clip.setPointerCapture(e.pointerId);
-    });
-    clip.addEventListener('pointermove', function (e) {
-      if (!dragging || !isPerson()) return;
-      ry += (e.clientX - px) * 0.35;
-      rx -= (e.clientY - py) * 0.2;
-      rx = Math.max(-25, Math.min(25, rx));
-      px = e.clientX;
-      py = e.clientY;
-      paint();
-    });
-    function end() { dragging = false; }
-    clip.addEventListener('pointerup', end);
-    clip.addEventListener('pointercancel', end);
-    clip.addEventListener('wheel', function (e) {
-      if (!isPerson()) return;
-      e.preventDefault();
-      scale = Math.max(0.8, Math.min(2, scale - e.deltaY * 0.0012));
-      paint();
-    }, { passive: false });
-
-    if (!window.UI.__bound3d) {
-      window.UI.__bound3d = true;
-      var open = window.UI.openDetail;
-      window.UI.openDetail = function (opts) {
-        rx = 0; ry = 0; scale = 1;
-        img.style.transform = '';
-        open.call(window.UI, opts);
-      };
-    }
-  }
 
   window.Tabs = window.Tabs || {};
   window.Tabs.figure = {

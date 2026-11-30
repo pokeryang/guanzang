@@ -311,7 +311,8 @@
     mediaLabel: '',
     data: null,
     onClose: null,
-    heroMainOf: null
+    heroMainOf: null,
+    turntable: ''
   };
 
   function mediaSrc() {
@@ -344,12 +345,273 @@
     pre.src = disp;
   }
 
+  /* ------------------------- 人物 3D 视频转台 ------------------------- */
+  /* 360° 环绕视频当转台用：拖动距离换角度，角度按比例映射到 currentTime；
+   * 双指/滚轮缩放、双击（含快速双击触摸）复位。 */
+  var tt = {
+    video: null, url: '', dur: 0, angle: 0, vel: 0, target: 0, scale: 1,
+    raf: 0, seekRaf: 0, drag: null, pinch: null, pointers: {}, bound: false, lastTap: null,
+    blobUrl: '', blobTried: false
+  };
+
+  function ttActive() { return !!(detail.open && detail.turntable); }
+  function ttNorm(a) { a = a % 360; return a < 0 ? a + 360 : a; }
+
+  /* 视频 seek 是异步的：同一帧内只保留最新目标时间，避免拖动时排队丢帧 */
+  function ttPump() {
+    tt.seekRaf = 0;
+    var v = tt.video;
+    if (!v || !tt.dur) return;
+    if (v.seeking) { tt.seekRaf = requestAnimationFrame(ttPump); return; }
+    if (Math.abs(v.currentTime - tt.target) > 0.02) {
+      try { v.currentTime = tt.target; } catch (e) {}
+    }
+  }
+  function ttSeek() {
+    var v = tt.video;
+    if (!v || !tt.dur) return;
+    var t = ttNorm(tt.angle) / 360 * tt.dur;
+    var max = Math.max(0, tt.dur - 0.04);
+    tt.target = t > max ? max : t;
+    if (!tt.seekRaf) tt.seekRaf = requestAnimationFrame(ttPump);
+  }
+  function ttPaintScale() {
+    if (tt.video) tt.video.style.transform = tt.scale > 1.001 ? 'scale(' + tt.scale + ')' : '';
+  }
+  function ttStopInertia() {
+    if (tt.raf) cancelAnimationFrame(tt.raf);
+    tt.raf = 0;
+  }
+  /* 惯性按时间衰减（vel 单位 °/ms），避免一帧像素速度被放大成整圈狂转 */
+  function ttInertia() {
+    ttStopInertia();
+    var last = performance.now();
+    function step(now) {
+      if (!ttActive()) { tt.raf = 0; return; }
+      var dt = Math.min(48, Math.max(8, now - last));
+      last = now;
+      tt.angle = ttNorm(tt.angle + tt.vel * dt);
+      tt.vel *= Math.exp(-dt / 110);
+      ttSeek();
+      if (Math.abs(tt.vel) < 0.02) { tt.vel = 0; tt.raf = 0; }
+      else tt.raf = requestAnimationFrame(step);
+    }
+    tt.raf = requestAnimationFrame(step);
+  }
+  function ttReset() {
+    ttStopInertia();
+    tt.vel = 0;
+    tt.scale = 1;
+    ttPaintScale();
+    var from = ttNorm(tt.angle);
+    if (from > 180) from -= 360;
+    if (Math.abs(from) < 0.5) { tt.angle = 0; ttSeek(); return; }
+    var t0 = performance.now();
+    function anim(now) {
+      var k = Math.min(1, (now - t0) / 320);
+      var e = 1 - Math.pow(1 - k, 3);
+      tt.angle = from * (1 - e);
+      ttSeek();
+      if (k < 1) requestAnimationFrame(anim);
+    }
+    requestAnimationFrame(anim);
+  }
+  /* 有的静态服务器不支持 Range，视频 seekable 为空、currentTime 写不进去；
+   * 这种情况整段拉成 Blob 再播，保证任何环境都能拖动转台。 */
+  function ttCheckSeekable() {
+    var v = tt.video;
+    if (!v || !tt.dur || tt.blobTried) return;
+    var end = v.seekable && v.seekable.length ? v.seekable.end(v.seekable.length - 1) : 0;
+    if (end > 0.5) return;
+    tt.blobTried = true;
+    var url = tt.url;
+    fetch(url).then(function (r) {
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      return r.blob();
+    }).then(function (blob) {
+      if (tt.url !== url) return;
+      if (tt.blobUrl) { try { URL.revokeObjectURL(tt.blobUrl); } catch (e) {} }
+      tt.blobUrl = URL.createObjectURL(blob);
+      var keep = tt.angle;
+      v.src = tt.blobUrl;
+      v.addEventListener('loadedmetadata', function once() {
+        v.removeEventListener('loadedmetadata', once);
+        tt.dur = isFinite(v.duration) ? v.duration : 0;
+        tt.angle = keep;
+        ttSeek();
+      });
+      try { v.load(); } catch (e) {}
+    }).catch(function () {});
+  }
+
+  function ttSetSource(url) {
+    var v = document.getElementById('detailHero3d');
+    if (!v) return;
+    tt.video = v;
+    if (tt.url !== url) {
+      tt.url = url;
+      tt.dur = 0;
+      tt.blobTried = false;
+      if (tt.blobUrl) { try { URL.revokeObjectURL(tt.blobUrl); } catch (e) {} tt.blobUrl = ''; }
+      v.src = url;
+      try { v.load(); } catch (e) {}
+    }
+    tt.angle = 0;
+    tt.vel = 0;
+    tt.scale = 1;
+    tt.pointers = {};
+    tt.drag = null;
+    tt.pinch = null;
+    tt.lastTap = null;
+    ttStopInertia();
+    ttPaintScale();
+    try { v.pause(); } catch (e) {}
+    if (v.readyState >= 1 && isFinite(v.duration)) {
+      tt.dur = v.duration || 0;
+      ttSeek();
+      ttCheckSeekable();
+    }
+  }
+
+  function ttBind() {
+    if (tt.bound) return;
+    var clip = $('#detailMedia .detail__hero-clip');
+    var v = document.getElementById('detailHero3d');
+    if (!clip || !v) return;
+    tt.bound = true;
+    tt.video = v;
+
+    v.addEventListener('loadedmetadata', function () {
+      tt.dur = isFinite(v.duration) ? v.duration : 0;
+      ttSeek();
+      ttCheckSeekable();
+    });
+
+    function twoDist() {
+      var ids = Object.keys(tt.pointers);
+      if (ids.length < 2) return 0;
+      var a = tt.pointers[ids[0]], b = tt.pointers[ids[1]];
+      var dx = a.x - b.x, dy = a.y - b.y;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    clip.addEventListener('pointerdown', function (e) {
+      if (!ttActive()) return;
+      ttStopInertia();
+      tt.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      if (clip.setPointerCapture) { try { clip.setPointerCapture(e.pointerId); } catch (err) {} }
+      var ids = Object.keys(tt.pointers);
+      if (ids.length === 1) {
+        tt.drag = { id: e.pointerId, x: e.clientX, t: performance.now(), vel: 0 };
+      } else if (ids.length === 2) {
+        tt.drag = null;
+        tt.pinch = { d0: twoDist(), s0: tt.scale };
+      }
+      /* iOS 上暂停态视频需在手势内 play 一次才会缓冲，随即暂停 */
+      if (v.readyState < 2) {
+        try {
+          var pr = v.play();
+          if (pr && pr.then) pr.then(function () { v.pause(); ttSeek(); }, function () {});
+        } catch (err) {}
+      }
+      if (e.pointerType === 'touch') e.preventDefault();
+    });
+
+    clip.addEventListener('pointermove', function (e) {
+      if (!ttActive()) return;
+      var p = tt.pointers[e.pointerId];
+      if (!p) return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (tt.pinch) {
+        if (tt.pinch.d0 > 0) {
+          tt.scale = clamp(tt.pinch.s0 * twoDist() / tt.pinch.d0, 1, 3.5);
+          ttPaintScale();
+        }
+        return;
+      }
+      var d = tt.drag;
+      if (!d || d.id !== e.pointerId) return;
+      var now = performance.now();
+      var dt = Math.max(8, now - (d.t || now));
+      var dx = e.clientX - d.x;
+      d.x = e.clientX;
+      d.t = now;
+      /* 向左拖 = 角度增大（物体向右转），与直接拨动转台一致 */
+      var da = -dx * 0.5;
+      tt.angle = ttNorm(tt.angle + da);
+      d.vel = da / dt;
+      ttSeek();
+    });
+
+    function ttEnd(e) {
+      delete tt.pointers[e.pointerId];
+      var ids = Object.keys(tt.pointers);
+      if (ids.length < 2) tt.pinch = null;
+      if (tt.drag && tt.drag.id === e.pointerId) {
+        var v0 = tt.drag.vel;
+        tt.drag = null;
+        /* 甩动才继续滑行，普通慢拖松手即停 */
+        tt.vel = Math.abs(v0) < 0.06 ? 0 : Math.max(-0.7, Math.min(0.7, v0));
+        if (tt.vel) ttInertia();
+      }
+      if (ids.length === 1) {
+        tt.drag = { id: +ids[0], x: tt.pointers[ids[0]].x, t: performance.now(), vel: 0 };
+      }
+      /* 触摸连续双击复位（iOS 不一定派发 dblclick） */
+      if (e.pointerType === 'touch') {
+        var now = performance.now();
+        var lp = tt.lastTap;
+        if (lp && now - lp.t < 320 && Math.abs(lp.x - e.clientX) < 24 && Math.abs(lp.y - e.clientY) < 24) {
+          tt.lastTap = null;
+          ttReset();
+        } else {
+          tt.lastTap = { t: now, x: e.clientX, y: e.clientY };
+        }
+      }
+    }
+    clip.addEventListener('pointerup', ttEnd);
+    clip.addEventListener('pointercancel', function (e) {
+      delete tt.pointers[e.pointerId];
+      tt.drag = null;
+      tt.pinch = null;
+      tt.vel = 0;
+    });
+
+    clip.addEventListener('wheel', function (e) {
+      if (!ttActive()) return;
+      e.preventDefault();
+      tt.scale = clamp(tt.scale * Math.exp(-e.deltaY * 0.0016), 1, 3.5);
+      ttPaintScale();
+    }, { passive: false });
+
+    clip.addEventListener('dblclick', function (e) {
+      if (!ttActive()) return;
+      e.preventDefault();
+      ttReset();
+    });
+  }
+
   function paintHero() {
     var src = mediaSrc();
     var img = $('#detailHero');
     var empty = $('#detailHeroEmpty');
     /* 图片名跟随当前页：人物/事件的多图按各自对应的壁画名展示 */
     var label = (detail.labels && detail.labels[detail.index]) || detail.mediaLabel || '';
+    if (detail.turntable) {
+      /* 3D 转台只有一屏：隐藏静态图，提示行 + 1/1 分页（按设计稿 86:4216） */
+      img.removeAttribute('src');
+      img.style.visibility = 'hidden';
+      empty.style.display = 'none';
+      $('#detailMediaTitle').textContent = '';
+      ttSetSource(detail.turntable);
+      $('#pagerCur').textContent = '1';
+      $('#pagerTotal').textContent = '1';
+      $('#detailPager').style.visibility = detail.pager === false ? 'hidden' : 'visible';
+      var ttBtn = $('#detailHeroMain');
+      if (ttBtn) ttBtn.hidden = true;
+      return;
+    }
     $('#detailMediaTitle').textContent = label;
     if (src) {
       paintHeroSrc(img, src);
@@ -531,13 +793,14 @@
     if (!clip) return;
     clip.addEventListener('click', function (e) {
       if (!detail.open) return;
-      if (detail.data && detail.data.model3dUrl) return;
+      if (detail.turntable) return;
       if (!$('#detailHero').getAttribute('src')) return;
       e.preventDefault();
       openHeroZoom();
     });
   }
   bindHeroZoomTrigger();
+  ttBind();
   /* 首图设主图：不触发放大/3D 拖动 */
   var heroMainBtn = $('#detailHeroMain');
   if (heroMainBtn) {
@@ -720,8 +983,10 @@
     detail.data = opts.data || null;
     detail.onClose = opts.onClose || null;
     detail.heroMainOf = opts.heroMainOf || null;
+    detail.turntable = opts.turntable || '';
 
     node.dataset.variant = opts.variant || 'media';
+    node.classList.toggle('is-turntable', !!detail.turntable);
     $('#detailMediaBar').style.display = 'flex';
     var hint = $('#detailHint');
     hint.hidden = !opts.hint;
@@ -802,6 +1067,17 @@
     node.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('detail-open');
     detail.open = false;
+    /* 3D 转台：停惯性、暂停视频并复位手势状态 */
+    if (detail.turntable) {
+      ttStopInertia();
+      tt.vel = 0;
+      tt.drag = null;
+      tt.pinch = null;
+      tt.pointers = {};
+      if (tt.video) { try { tt.video.pause(); } catch (e) {} }
+      detail.turntable = '';
+      node.classList.remove('is-turntable');
+    }
 
     /* 只做整体渐隐：图片不飞回卡片、不留残影，关闭后立刻复位 */
     if (detail.onClose) detail.onClose();
@@ -818,7 +1094,7 @@
 
   /* pager */
   $$('#detailPager .pager__btn').forEach(function (b) {
-    b.addEventListener('click', function () { if (detail.images.length > 1) swapHero(+b.dataset.step); });
+    b.addEventListener('click', function () { if (detail.images.length > 1 && !detail.turntable) swapHero(+b.dataset.step); });
   });
   $('#detailClose').addEventListener('click', closeDetail);
   $('#detailScroll').addEventListener('scroll', hideThumbTip, { passive: true });
@@ -845,7 +1121,7 @@
       if (detail.open) closeDetail();
     }
     if (heroZoom.open) return;
-    if (detail.open && detail.images.length > 1) {
+    if (detail.open && detail.images.length > 1 && !detail.turntable) {
       if (e.key === 'ArrowRight') swapHero(1);
       if (e.key === 'ArrowLeft') swapHero(-1);
     }
@@ -929,7 +1205,7 @@
         { key: 'sectId', label: '所属教派', type: 'select', source: 'sect', placeholder: '请选择教派' },
         { key: 'intro', label: '人物简介', type: 'textarea', max: 2000, placeholder: '请输入' },
         { key: 'muralStyle', label: '壁画绘制特点', type: 'textarea', max: 500, placeholder: '请输入' },
-        { key: 'model3dUrl', label: '人物3D建模', type: 'text', placeholder: '粘贴模型 URL' },
+        { key: 'model3dUrl', label: '人物3D建模', type: 'text', placeholder: '粘贴 360° 环绕视频 URL' },
         { key: 'images', label: '人物图片', type: 'images', max: 5 }
       ];
       case 'event': return [

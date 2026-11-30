@@ -85,6 +85,30 @@
 @keyframes heroInRight { from { opacity: 0; transform: translateX(22px) scale(.985); } to { opacity: 1; transform: none; } }
 @keyframes heroInLeft { from { opacity: 0; transform: translateX(-22px) scale(.985); } to { opacity: 1; transform: none; } }
 
+/* 人物 3D 转台：360° 环绕视频按容器铺满，拖动改 currentTime 实现旋转 */
+.detail__hero3d {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: none;
+  object-fit: contain;
+  background: #000;
+  touch-action: none;
+  -webkit-user-drag: none;
+  user-select: none;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+.detail.is-turntable .detail__hero3d { display: block; }
+.detail.is-turntable .detail__hero,
+.detail.is-turntable .detail__hero-empty,
+.detail.is-turntable .detail__hero-main { display: none !important; }
+/* 转台只有一屏，翻页按钮置灰不可点 */
+.detail.is-turntable .pager__btn { opacity: .25; pointer-events: none; }
+.detail.is-turntable .detail__hero-clip { cursor: grab; }
+.detail.is-turntable .detail__hero-clip:active { cursor: grabbing; }
+
 .detail__hero-shade { display: none; }
 
 .detail__hero-empty {
