@@ -567,6 +567,8 @@ body.is-booting .nav__glider { transition: none; }
   display: flex;
   align-items: center;
   gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
   padding: 10px 16px;
   border-radius: var(--r-pill);
   background: rgba(64, 24, 24, .88);
@@ -578,10 +580,13 @@ body.is-booting .nav__glider { transition: none; }
   color: rgba(255, 240, 240, .92);
   opacity: 0;
   pointer-events: none;
-  z-index: 210;
+  z-index: 100;
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
 }
-.sync-warning.is-on { opacity: 1; transform: translate3d(-50%, 0, 0); pointer-events: auto; }
+/* 提示条只让自身按钮可点，整条胶囊不得吞掉页面点击（弹窗内的删除按钮等） */
+.sync-warning.is-on { opacity: 1; transform: translate3d(-50%, 0, 0); }
+.sync-warning.is-on .sync-warning__link,
+.sync-warning.is-on .sync-warning__retry { pointer-events: auto; }
 .sync-warning__link,
 .sync-warning__retry {
   flex: none;

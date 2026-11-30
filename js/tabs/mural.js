@@ -121,10 +121,11 @@
     updateBatchBar();
   }
 
+  var BATCH_OTHER = '__other__';
   function batchOptions(type) {
     return [{ id: '', label: '不修改' }].concat((API.enums[type] || []).map(function (e) {
       return { id: e.id, label: e.label };
-    }));
+    })).concat([{ id: BATCH_OTHER, label: '其他（清空该字段）' }]);
   }
 
   function openBatchModal() {
@@ -139,7 +140,7 @@
           key: 'personId', label: '绘制人物',
           options: [{ id: '', label: '不修改（保留原有）' }].concat(persons.map(function (p) {
             return { id: p.id, label: p.name };
-          }))
+          })).concat([{ id: BATCH_OTHER, label: '其他（清空该字段）' }])
         },
         { key: 'artSchoolId', label: '绘画流派', options: batchOptions('artSchool') },
         { key: 'conditionId', label: '保存程度', options: batchOptions('condition') }
@@ -150,10 +151,10 @@
 
   function applyBatch(values) {
     var patch = {};
-    if (values.subjectId) patch.subjectId = values.subjectId;
-    if (values.artSchoolId) patch.artSchoolId = values.artSchoolId;
-    if (values.conditionId) patch.conditionId = values.conditionId;
-    if (values.personId) patch.personIds = [values.personId];
+    if (values.subjectId) patch.subjectId = values.subjectId === BATCH_OTHER ? '' : values.subjectId;
+    if (values.artSchoolId) patch.artSchoolId = values.artSchoolId === BATCH_OTHER ? '' : values.artSchoolId;
+    if (values.conditionId) patch.conditionId = values.conditionId === BATCH_OTHER ? '' : values.conditionId;
+    if (values.personId) patch.personIds = values.personId === BATCH_OTHER ? [] : [values.personId];
     if (!Object.keys(patch).length) { UI.toast('没有选择要修改的字段'); return; }
 
     var targets = selectedList();
@@ -511,6 +512,13 @@
     var hit = (API.enums[type] || []).filter(function (e) { return e.label === '其他'; })[0];
     return hit ? hit.id : null;
   }
+  function enumKnown(type, id) {
+    return (API.enums[type] || []).some(function (e) { return e.id === id; });
+  }
+  /* 枚举型「其他」：未设置、显式选了其他、或枚举表里没有的旧值都归入这一类 */
+  function otherEnumHit(id, type, otherId) {
+    return !id || id === otherId || !enumKnown(type, id);
+  }
   var OTHER_SUBJECT = otherIdOf('subject');
   var OTHER_SCHOOL = otherIdOf('artSchool');
   var OTHER_CONDITION = otherIdOf('condition');
@@ -518,10 +526,10 @@
   var OTHER_TEMPLE = '__other_temple__';
 
   function defs() {
-    return [
+    var list = [
       { key: 'subject', label: '题材', other: OTHER_SUBJECT, options: API.usedEnum('subject', 'subjectId').map(function (e) {
         return { value: e.id, label: e.label, count: countOf(function (m) {
-          if (e.id === OTHER_SUBJECT) return !m.subjectId || m.subjectId === e.id;
+          if (e.id === OTHER_SUBJECT) return otherEnumHit(m.subjectId, 'subject', OTHER_SUBJECT);
           return m.subjectId === e.id;
         }) };
       }) },
@@ -533,23 +541,40 @@
       }) },
       { key: 'school', label: '流派', other: OTHER_SCHOOL, options: API.usedEnum('artSchool', 'artSchoolId').map(function (e) {
         return { value: e.id, label: e.label, count: countOf(function (m) {
-          if (e.id === OTHER_SCHOOL) return !m.artSchoolId || m.artSchoolId === e.id;
+          if (e.id === OTHER_SCHOOL) return otherEnumHit(m.artSchoolId, 'artSchool', OTHER_SCHOOL);
           return m.artSchoolId === e.id;
         }) };
       }) },
       { key: 'condition', label: '保存', other: OTHER_CONDITION, options: (API.enums.condition || []).map(function (e) {
         return { value: e.id, label: e.label, count: countOf(function (m) {
-          if (e.id === OTHER_CONDITION) return !m.conditionId || m.conditionId === e.id;
+          if (e.id === OTHER_CONDITION) return otherEnumHit(m.conditionId, 'condition', OTHER_CONDITION);
           return m.conditionId === e.id;
         }) };
       }) }
     ];
+    /* 五项筛选都保证有「其他」结尾：勾选其他 = 未设置/未收录的壁画 */
+    list.forEach(function (def) {
+      var count = null;
+      if (def.key === 'person') count = countOf(function (m) { return !personIdsOf(m).length; });
+      else if (def.key === 'temple') count = countOf(function (m) { return !m.templeId; });
+      else if (def.key === 'subject') count = countOf(function (m) { return otherEnumHit(m.subjectId, 'subject', OTHER_SUBJECT); });
+      else if (def.key === 'school') count = countOf(function (m) { return otherEnumHit(m.artSchoolId, 'artSchool', OTHER_SCHOOL); });
+      else if (def.key === 'condition') count = countOf(function (m) { return otherEnumHit(m.conditionId, 'condition', OTHER_CONDITION); });
+      if (count != null) withOther(def, count);
+    });
+    return list;
   }
 
-  /* 人物/寺庙没有枚举表，补一个「其他」选项兜住未设置该属性的壁画 */
+  /* 人物/寺庙没有枚举表，补一个「其他」选项兜住未设置该属性的壁画；
+   * 枚举表自带的「其他」也统一挪到末尾，五项筛选兜底项位置一致 */
   function withOther(def, count) {
-    if (!def.other || def.options.some(function (o) { return o.value === def.other; })) return def;
-    def.options = def.options.concat([{ value: def.other, label: '其他', count: count }]);
+    if (!def.other) return def;
+    var idx = -1;
+    def.options.forEach(function (o, i) { if (o.value === def.other) idx = i; });
+    var opt = idx >= 0 ? def.options.splice(idx, 1)[0] : { value: def.other, label: '其他' };
+    opt.label = '其他';
+    opt.count = count;
+    def.options.push(opt);
     return def;
   }
 
@@ -623,16 +648,16 @@
 
   function matches(m) {
     if (state.condition === OTHER_CONDITION) {
-      if (m.conditionId && m.conditionId !== OTHER_CONDITION) return false;
+      if (!otherEnumHit(m.conditionId, 'condition', OTHER_CONDITION)) return false;
     } else if (state.condition && m.conditionId !== state.condition) return false;
     if (state.subject) {
       if (state.subject === OTHER_SUBJECT) {
-        if (m.subjectId && m.subjectId !== OTHER_SUBJECT) return false;
+        if (!otherEnumHit(m.subjectId, 'subject', OTHER_SUBJECT)) return false;
       } else if (m.subjectId !== state.subject) return false;
     }
     if (state.school) {
       if (state.school === OTHER_SCHOOL) {
-        if (m.artSchoolId && m.artSchoolId !== OTHER_SCHOOL) return false;
+        if (!otherEnumHit(m.artSchoolId, 'artSchool', OTHER_SCHOOL)) return false;
       } else if (m.artSchoolId !== state.school) return false;
     }
     if (state.temple) {

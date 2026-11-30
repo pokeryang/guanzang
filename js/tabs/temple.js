@@ -449,10 +449,12 @@
       return Promise.all([API.list('sect'), API.list('person'), API.list('mural'), API.fallbackThumbs('temple')]).then(function (arr) {
         sectCache = (arr[0] && arr[0].items) || [];
         personCache = (arr[1] && arr[1].items) || [];
-        /* 地图只标注有壁画的寺庙；无壁画寺庙仍保留在数据里，仅不在图上出现 */
+        /* 地图默认只标注有壁画的寺庙；通过界面新录入的寺庙即使暂无壁画也显示，
+           否则新增后在地图上完全找不到（无壁画的历史寺庙仍维持不显示） */
         var hasMural = {};
         ((arr[2] && arr[2].items) || []).forEach(function (m) { if (m.templeId) hasMural[m.templeId] = 1; });
-        items = temples.filter(function (t) { return !!hasMural[t.id]; });
+        var added = API.addedIds ? API.addedIds('temple') : {};
+        items = temples.filter(function (t) { return !!hasMural[t.id] || !!added[t.id]; });
         templeFallback = arr[3] || {};
       });
     }).then(function () {
@@ -464,7 +466,14 @@
   }
 
   function create() {
-    UI.openForm('temple', null, { onSaved: render });
+    UI.openForm('temple', null, {
+      onSaved: function (row) {
+        render();
+        if (row && (row.lng == null || row.lat == null || row.lng === '' || row.lat === '')) {
+          UI.toast('已录入寺庙；填写经纬度后才会出现在地图上');
+        }
+      }
+    });
   }
 
   function actionsFor(item) {

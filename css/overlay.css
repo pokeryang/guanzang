@@ -696,7 +696,18 @@
   background: rgba(0, 0, 0, .8);
   color: var(--ink-80);
   opacity: .85;
+  z-index: 2;
+  touch-action: manipulation;
   transition: background-color var(--dur-1), opacity var(--dur-1);
+}
+/* 视觉仍是 24px，但向外扩一圈 44px 命中区，避免手机点不中 */
+.thumb__x::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 44px;
+  height: 44px;
 }
 .thumb__x:hover { background: #000; opacity: 1; }
 .thumb__x .ico { width: 12px; height: 12px; }

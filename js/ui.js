@@ -785,11 +785,13 @@
   /* ============================== CONFIRM ============================== */
 
   var confirmResolve = null;
+  var confirmOpenedAt = 0;
   function askConfirm(opts) {
     var node = $('#confirm');
     $('#confirmTitle').textContent = opts.title || '删除';
     $('#confirmText').textContent = opts.text || '删除后不可恢复，确定删除吗？';
     $('#confirmOk').textContent = opts.okText || '删除';
+    confirmOpenedAt = Date.now();
     node.classList.add('is-open');
     node.setAttribute('aria-hidden', 'false');
     raf(function () { node.classList.add('is-in'); });
@@ -804,7 +806,13 @@
   }
   $('#confirmCancel').addEventListener('click', function () { closeConfirm(false); });
   $('#confirmOk').addEventListener('click', function () { closeConfirm(true); });
-  $('#confirm').addEventListener('click', function (e) { if (e.target === $('#confirm')) closeConfirm(false); });
+  $('#confirm').addEventListener('click', function (e) {
+    if (e.target !== $('#confirm')) return;
+    /* 触摸抬起后浏览器补发的 click 会命中刚出现的确认层蒙版，
+     * 直接把刚打开的确认框关掉——表现为「删除按钮点不动」。开层瞬间忽略。 */
+    if (Date.now() - confirmOpenedAt < 400) return;
+    closeConfirm(false);
+  });
 
   /* =============================== FORM =============================== */
 
@@ -877,16 +885,26 @@
 
   var modalState = { entity: null, item: null, opts: null, images: [], selects: {}, fieldOpts: {} };
 
+  /* 下拉框统一兜底项：选「其他」= 该字段留空（未分类），与保存程度「其他=未填」口径一致。
+   * 用哨兵值避免和真实 id 冲突，提交前转成空字符串。 */
+  var OTHER_OPT = { id: '__other__', label: '其他' };
+
   function sourceOptions(source) {
     return (modalState.selects[source] || []).map(function (it) {
       return { id: it.id, label: it.name || it.label };
-    });
+    }).concat([OTHER_OPT]);
   }
 
   function enumOptions(type) {
-    return (window.MuralAPI.enums[type] || []).map(function (e) {
+    var opts = (window.MuralAPI.enums[type] || []).map(function (e) {
       return { id: e.id, label: e.label };
     });
+    /* 枚举表里已有「其他」时也挪到末尾，保证所有下拉的兜底项位置一致 */
+    var oi = -1;
+    opts.forEach(function (o, i) { if (o.label === '其他') oi = i; });
+    if (oi >= 0) opts.push(opts.splice(oi, 1)[0]);
+    else opts.push(OTHER_OPT);
+    return opts;
   }
 
   function regionOptions() {
@@ -897,7 +915,7 @@
     return regions.map(function (r) {
       var parent = byId[r.parentId];
       return { id: r.id, label: r.name, group: parent ? parent.name : '国家 / 地区' };
-    });
+    }).concat([OTHER_OPT]);
   }
 
   /* 触发器 + 隐藏 input：与普通输入框同一套盒子样式，选中值统一白色 */
@@ -1240,6 +1258,10 @@
     var entity = modalState.entity;
     var fields = fieldSet(entity);
     var data = collectForm();
+    /* 下拉框的「其他」= 留空（未分类） */
+    Object.keys(data).forEach(function (k) {
+      if (data[k] === OTHER_OPT.id) data[k] = '';
+    });
     var missing = null;
     fields.forEach(function (f) {
       if (f.required && !data[f.key]) missing = f;
@@ -1284,10 +1306,10 @@
       ? window.MuralAPI.update(entity, modalState.item.id, data)
       : window.MuralAPI.create(entity, data);
 
-    p.then(function () {
+    p.then(function (row) {
       toast(modalState.item ? '已保存修改' : '已录入' + ENTITY_META[entity].label);
       closeModal();
-      if (modalState.opts.onSaved) modalState.opts.onSaved();
+      if (modalState.opts.onSaved) modalState.opts.onSaved(row);
     }).catch(function (err) {
       console.error(err);
       toast('保存失败：' + err.message);
