@@ -599,31 +599,24 @@
       var murals = res[0].items || [];
       var temples = res[1].items || [];
       var fb = res[2][item.id];
+      var mainId = res[0].mainId || null;
+      var mainMural = murals.filter(function (m) { return m.id === mainId; })[0] || null;
       var ownImages = UI.detailImages(item);
-      var images = ownImages.length ? ownImages : (fb ? fb.images : []);
-      var mainSrc = images[0] || '';
+      /* 主图壁画的图置顶展示（仅展示，不写进人物 images）；无自有图且无主图时走关联兜底 */
+      var mainImages = mainMural ? (mainMural.images || []).filter(Boolean) : [];
+      var images = mainImages.concat(ownImages.filter(function (s) { return mainImages.indexOf(s) < 0; }));
+      if (!images.length && fb) images = fb.images;
       function isMainMural(m) {
-        if (!mainSrc) return false;
-        return (m.images || []).indexOf(mainSrc) >= 0 || UI.cardImage(m) === mainSrc;
+        return !!mainId && m.id === mainId;
       }
-      var mainMural = murals.filter(isMainMural)[0];
       function templeOf(id) {
         var hit = temples.filter(function (t) { return t.id === id; })[0];
         return hit ? hit.name : '';
       }
       function setMain(id) {
-        var m = murals.filter(function (x) { return x.id === id; })[0];
-        if (!m) return;
-        var add = (m.images || []).filter(Boolean);
-        if (!add.length) add = [UI.cardImage(m)];
-        var next = add.concat((item.images || []).filter(Boolean).filter(function (s) { return add.indexOf(s) < 0; }));
-        API.update('person', item.id, { images: next, thumb: next[0] }).then(function (fresh) {
-          item.images = next;
-          item.thumb = next[0];
-          var cardImg = figureEl && figureEl.querySelector('.figure-card[data-id="' + item.id + '"] .figure-card__img');
-          if (cardImg) cardImg.src = next[0];
+        API.setMainMural(item.id, id).then(function () {
           UI.toast('已设为主图');
-          openDetail(fresh || item, null);
+          openDetail(item, null);
         });
       }
       var hasModel = !!item.model3dUrl;

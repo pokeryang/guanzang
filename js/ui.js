@@ -975,6 +975,27 @@
     return html;
   }
 
+  /* 删除已入库实体的一张图片：确认后立即写库（即使随后取消表单也生效），
+   * 未保存的新记录只从表单本地移除。 */
+  function deleteImageAt(index, body) {
+    askConfirm({
+      title: '删除图片',
+      text: '确认后该图片将从数据库中彻底删除，不可恢复。',
+      okText: '删除'
+    }).then(function (ok) {
+      if (!ok) return;
+      modalState.images.splice(index, 1);
+      var item = modalState.item;
+      if (item && item.id) {
+        var next = modalState.images.slice();
+        window.MuralAPI.update(modalState.entity, item.id, { images: next, thumb: next[0] || '' }).catch(function () {});
+        item.images = next;
+        item.thumb = next[0] || '';
+      }
+      refreshImages(body);
+    });
+  }
+
   function renderForm(entity, item) {
     modalState.entity = entity;
     modalState.item = item || null;
@@ -1055,10 +1076,7 @@
       });
     });
     $$('[data-del]', body).forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        modalState.images.splice(+btn.dataset.del, 1);
-        refreshImages(body);
-      });
+      btn.addEventListener('click', function () { deleteImageAt(+btn.dataset.del, body); });
     });
 
     // 统一风格的可搜索选择器（枚举 / 地区 / 关联数据）
@@ -1111,7 +1129,7 @@
       input.value = '';
     });
     tmp.querySelectorAll('[data-del]').forEach(function (btn) {
-      btn.addEventListener('click', function () { modalState.images.splice(+btn.dataset.del, 1); refreshImages(body); });
+      btn.addEventListener('click', function () { deleteImageAt(+btn.dataset.del, body); });
     });
   }
 

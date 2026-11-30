@@ -112,19 +112,31 @@
   }
 
   /* ------------------------------ 关联同步 ------------------------------ */
+  /* isMain 标记「该壁画是此人物的主图」，存在 personMural 行上；
+   * 重建关联行时必须保留，否则壁画改字段后主图标记会丢。 */
   function syncMuralPersons(mural) {
+    var wasMain = {};
+    store.personMural.forEach(function (r) {
+      if (r.muralId === mural.id && r.isMain) wasMain[r.personId] = 1;
+    });
     store.personMural = store.personMural.filter(function (r) { return r.muralId !== mural.id; });
     (mural.personIds || []).forEach(function (pid, i) {
       store.personMural.push({
         id: 'PM_' + mural.id + '_' + i,
         personId: pid,
         muralId: mural.id,
+        isMain: !!wasMain[pid],
         image: mural.thumb || (mural.images || [])[0] || '',
         sourceId: mural.sourceId || null,
         sources: mural.sources || [],
         note: ''
       });
     });
+  }
+
+  function mainMuralIdOf(personId) {
+    var hit = store.personMural.filter(function (r) { return r.personId === personId && r.isMain; })[0];
+    return hit ? hit.muralId : null;
   }
 
   function syncEventPersons(event) {
@@ -472,7 +484,13 @@
         if (entity === 'event') syncEventPersons(row);
       });
     });
-    Object.keys(persist.patches).forEach(function (entity) {
+    /* 关联行补丁必须先于 mural/event 补丁应用：后者触发 syncMuralPersons 重建，
+     * 会按重建时行上的 isMain 保留标记；顺序反了标记会落到已被移除的旧行上 */
+    var patchKeys = Object.keys(persist.patches).sort(function (a, b) {
+      var rank = function (e) { return (e === 'personMural' || e === 'personEvent') ? 0 : 1; };
+      return rank(a) - rank(b);
+    });
+    patchKeys.forEach(function (entity) {
       var byId = persist.patches[entity] || {};
       Object.keys(byId).forEach(function (id) {
         var idx = store[entity].findIndex(function (r) { return r.id === id; });
@@ -614,21 +632,42 @@
       return Promise.resolve(true);
     },
 
+    /* 设人物主图：只改壁画-人物关联行的 isMain 标记，不把壁画图片写进人物 images。
+     * 人物无自有图时，卡片/详情由 fallbackThumbs 凭该标记取主图壁画展示。 */
+    setMainMural: function (personId, muralId) {
+      if (FILE_MODE) return blockedInFileMode();
+      if (state.mode === 'http') return request('/relations/person-murals', { method: 'PUT', body: JSON.stringify({ personId: personId, muralId: muralId, isMain: true }) });
+      store.personMural.forEach(function (r) {
+        if (r.personId !== personId) return;
+        var next = r.muralId === muralId;
+        if (!!r.isMain === next) return;
+        r.isMain = next;
+        var byId = persist.patches.personMural = persist.patches.personMural || {};
+        byId[r.id] = Object.assign({}, byId[r.id], { id: r.id, isMain: next });
+        recordPatch('personMural', r.id, { isMain: next });
+      });
+      savePersist();
+      emit();
+      return Promise.resolve(true);
+    },
+
     /* 反查关联 */
     templesOfSect: function (sectId) { return API.list('temple', { sectId: sectId }); },
     muralsOfTemple: function (templeId) { return API.list('mural', { templeId: templeId }); },
     muralsOfPerson: function (personId) {
       if (state.mode === 'http') return request('/relations/person-murals?personId=' + encodeURIComponent(personId), { method: 'GET' }).then(function (rel) {
         var ids = (rel.items || rel || []).map(function (r) { return r.muralId; });
+        var mainRow = (rel.items || rel || []).filter(function (r) { return r.isMain; })[0];
         return API.list('mural').then(function (all) {
-          return { items: all.items.filter(function (m) { return ids.indexOf(m.id) >= 0; }), total: ids.length, derived: true };
+          return { items: all.items.filter(function (m) { return ids.indexOf(m.id) >= 0; }), total: ids.length, derived: true, mainId: mainRow ? mainRow.muralId : null };
         });
       });
       var ids = store.personMural.filter(function (r) { return r.personId === personId; }).map(function (r) { return r.muralId; });
       return Promise.resolve({
         items: store.mural.filter(function (m) { return ids.indexOf(m.id) >= 0; }),
         total: ids.length,
-        derived: true
+        derived: true,
+        mainId: mainMuralIdOf(personId)
       });
     },
     /* 仅返回壁画表「绘制事件」直连该事件的壁画，不做人物反推 */
@@ -664,6 +703,8 @@
             var rel = (res[0] && (res[0].items || res[0])) || [];
             var byId = {};
             (res[1].items || []).forEach(function (m) { byId[m.id] = m; });
+            /* 主图标记的关联优先，保证卡片/详情取到的是主图而非任意关联壁画 */
+            rel.filter(function (r) { return r.isMain; }).forEach(function (r) { put(r.personId, byId[r.muralId]); });
             rel.forEach(function (r) { put(r.personId, byId[r.muralId]); });
             return out;
           });
@@ -679,6 +720,8 @@
       if (entity === 'person') {
         var muralById = {};
         store.mural.forEach(function (m) { muralById[m.id] = m; });
+        /* 主图标记的关联优先，其余关联只做兜底（put 已写入的跳过） */
+        store.personMural.filter(function (r) { return r.isMain; }).forEach(function (r) { put(r.personId, muralById[r.muralId]); });
         store.personMural.forEach(function (r) { put(r.personId, muralById[r.muralId]); });
       } else if (entity === 'temple') {
         store.mural.forEach(function (m) { put(m.templeId, m); });
