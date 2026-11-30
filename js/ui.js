@@ -451,12 +451,14 @@
       clampHeroZoom();
       applyHeroZoom();
     });
-    function endDrag() {
+    function endDrag(e) {
       var d = z.drag;
       if (!d) return;
       z.drag = null;
       ov.classList.remove('is-panning');
-      if (d.moved < 6) closeHeroZoom();
+      /* 手机上轻点的抖动常超过 6px，阈值放宽到 22，否则点空白退不出放大 */
+      var slop = e && e.pointerType === 'touch' ? 22 : 6;
+      if (d.moved < slop) closeHeroZoom();
     }
     ov.addEventListener('pointerup', endDrag);
     ov.addEventListener('pointercancel', function () {
@@ -707,6 +709,8 @@
     }
     paintHero();
     $('#detailMedia').scrollTop = 0;
+    /* 手机端详情整屏可滚动，再次打开时复位到顶部 */
+    node.scrollTop = 0;
     panel.scrollTop = 0;
 
     node.classList.add('is-open');

@@ -208,9 +208,12 @@
       var moved = maxD;
       target = null;
       if (!el || multi || dt > DUR || moved > SLOP || sawClick) return;
-      var hit = el.closest ? el.closest(SELECTOR) : null;
+      /* 没有可点击的祖先时直接对触点元素补发：详情空白处关闭、图像放大等
+         依赖冒泡的处理器，也需要收到这次「点击」 */
+      var hit = el.closest ? (el.closest(SELECTOR) || el) : el;
       if (!hit || !hit.isConnected) return;
       if (/^(input|textarea|select)$/i.test(hit.tagName)) return;
+      if (typeof hit.click !== 'function') return;
       setTimeout(function () {
         if (sawClick || !hit.isConnected) return;
         synthEl = hit;

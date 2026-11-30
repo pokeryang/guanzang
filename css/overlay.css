@@ -748,3 +748,83 @@
 .confirm__text { margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--ink-60); }
 .confirm__actions { display: flex; gap: 12px; margin-top: 26px; }
 .confirm__actions .btn-glass { flex: 1; height: 44px; font-size: 16px; }
+/* ==========================================================================
+   手机（≤799px）：浮层改为占满视口的单列
+   设计稿是 1440 桌面布局；窄屏下整站是 800px 画布可横向拖动，但浮层按画布
+   铺开会让右半区（信息面板）和关闭按钮落在屏幕外，手指够不到。这里把三个
+   浮层固定在视口上、详情改成图片在上信息在下的单列，关闭按钮常驻右上角。
+   ========================================================================== */
+@media (max-width: 799px) {
+  .detail,
+  .modal,
+  .confirm {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .detail {
+    flex-direction: column;
+    justify-content: flex-start;
+    align-items: stretch;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
+  /* 媒体区高度封顶，图片整体可见；信息面板随内容自然增高，整屏一起滚动 */
+  .detail__media {
+    width: 100%;
+    height: 56vh;
+    flex: 0 0 auto;
+    padding: 52px 0 0;
+    overflow: hidden;
+  }
+
+  .detail__panel {
+    width: 100%;
+    height: auto;
+    flex: 0 0 auto;
+    transform: none;
+    opacity: 1;
+  }
+
+  .detail__scroll {
+    height: auto;
+    padding: 20px 24px 104px;
+    overflow: visible;
+    overscroll-behavior: auto;
+  }
+
+  .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 16px; }
+  .detail[data-variant="person"] .detail__hint { top: auto; bottom: 10px; }
+
+  /* 图像放大层原本只铺左侧一半，手机改成整屏；自己接管拖动，不让页面滚动抢手势 */
+  .detail-zoom { width: 100%; touch-action: none; }
+
+  /* 关闭按钮常驻视口右上角，避免落到 800px 画布之外 */
+  .detail__close {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top));
+    right: 12px;
+    z-index: 150;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .42);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    opacity: .9;
+  }
+  .detail__close:hover { transform: none; }
+  .detail__close:active { transform: scale(.94); }
+
+  .modal,
+  .confirm { padding: 16px; }
+}
