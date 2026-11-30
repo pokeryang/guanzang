@@ -252,6 +252,7 @@
   height: 400px;
   border-radius: var(--r-lg);
   object-fit: cover;
+  object-position: 50% 50%;
   background: #101010;
   -webkit-user-drag: none;
   transform: translateZ(0) scale(1);
