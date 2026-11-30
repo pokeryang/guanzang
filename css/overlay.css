@@ -106,8 +106,23 @@
 .detail.is-turntable .detail__hero-main { display: none !important; }
 /* 转台只有一屏，翻页按钮置灰不可点 */
 .detail.is-turntable .pager__btn { opacity: .25; pointer-events: none; }
-.detail.is-turntable .detail__hero-clip { cursor: grab; }
+.detail.is-turntable .detail__hero-clip { cursor: grab; touch-action: none; }
 .detail.is-turntable .detail__hero-clip:active { cursor: grabbing; }
+/* 3D 详情：左图区放大到 1.5 倍（540×720）、去掉容器圆角；遮罩纯黑不透明，不用毛玻璃 */
+.detail.is-turntable {
+  background: #000;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.detail.is-turntable .detail__hero-clip {
+  width: min(540px, calc(100% - 96px));
+  border-radius: 0;
+  background: transparent;
+}
+.detail.is-turntable .detail__pager { display: none; }
+.detail.is-turntable .detail__hint { top: auto; bottom: 28px; }
+/* 人物 3D：舞台变高后提示行不能再钉在 652px，压到底部的空白区 */
+.detail.is-turntable[data-variant="person"] .detail__hint { top: auto; bottom: 28px; }
 
 .detail__hero-shade { display: none; }
 

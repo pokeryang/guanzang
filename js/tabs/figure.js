@@ -42,22 +42,39 @@
   };
 
   /* ------------------------------ 卡片 ------------------------------ */
-  function cardSrc(item) {
+  /* 3D 人物：主图固定为转台正面帧（视频首帧导出的 poster） */
+  function modelPoster(url) {
+    return String(url || '').replace(/\.(mp4|webm|m4v|mov)(\?.*)?$/i, '-poster.jpg');
+  }
+
+  function cardFallbackSrc(item) {
     var fb = personFallback[item.id];
-    /* 主图优先：新主图存 mainImage；旧数据的主壁画标记由 fallback.main 带出 */
-    if (item.mainImage) return item.mainImage;
-    if (fb && fb.main && fb.thumb) return fb.thumb;
-    return UI.cardImage(item, fb && fb.thumb);
+    /* 卡片与详情同源：用 720 方图，320 缩略图在 2x 屏上会糊 */
+    return UI.cardImage(item, fb && (fb.images[0] || fb.thumb));
+  }
+
+  function cardSrc(item) {
+    if (item.model3dUrl) return modelPoster(item.model3dUrl);
+    return cardFallbackSrc(item);
   }
 
   function card(item) {
     var el = UI.el('button', 'figure-card');
     el.type = 'button';
     el.dataset.id = item.id;
+    var alt = item.model3dUrl ? cardFallbackSrc(item) : '';
     el.innerHTML =
-      '<img class="figure-card__img" alt="" draggable="false" decoding="async" data-src="' + UI.esc(cardSrc(item)) + '">' +
+      '<img class="figure-card__img" alt="" draggable="false" decoding="async" data-src="' + UI.esc(cardSrc(item)) + '"' +
+        (alt ? ' data-alt-src="' + UI.esc(alt) + '"' : '') + '>' +
       '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
       '<span class="figure-card__intro">' + UI.esc(item.intro || '') + '</span>';
+    if (alt) {
+      var img = el.querySelector('.figure-card__img');
+      img.addEventListener('error', function onErr() {
+        img.removeEventListener('error', onErr);
+        img.setAttribute('src', alt);
+      });
+    }
     el.addEventListener('click', function () {
       openDetail(item, el.querySelector('.figure-card__img'));
     });
@@ -721,7 +738,7 @@
             items: own.map(function (src, i) {
               return {
                 id: 'image|' + src, name: '图片 ' + (i + 1), img: src,
-                isMain: isMainSrc(src), onSetMain: true
+                isMain: isMainSrc(src), onSetMain: !hasModel
               };
             })
           },
@@ -730,7 +747,7 @@
             items: murals.map(function (m) {
               return {
                 id: m.id, name: m.name, img: UI.cardImage(m), meta: templeOf(m.templeId),
-                isMain: isMainMural(m), onSetMain: true
+                isMain: isMainMural(m), onSetMain: !hasModel
               };
             })
           }
@@ -738,7 +755,8 @@
         actions: actionsFor(item),
         /* 详情首图上的「设为主图」：当前这张无论是自有图还是关联壁画都可设 */
         heroMainOf: function (src) {
-          if (!src) return null;
+          /* 3D 人物的主图固定为转台正面帧，不提供设主图 */
+          if (!src || hasModel) return null;
           var m = murals.filter(function (x) {
             return (x.images || []).indexOf(src) >= 0 || x.thumb === src || UI.cardImage(x) === src;
           })[0];
