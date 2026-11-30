@@ -344,6 +344,20 @@ body.is-booting .nav__glider { transition: none; }
 @media (max-width: 799px) {
   .nav { position: fixed; }
 }
+/* 手机视口：导航两侧 48px 安全边距 + 品牌文字会把 tab 条压成 0 宽，
+   收紧边距、只留 logo、tab 条占剩余空间并可横滑 */
+@media (max-width: 799px) {
+  .nav { padding: 0 12px; column-gap: 8px; }
+  .brand__name { display: none; }
+  .nav__left { flex: 1 1 auto; gap: 8px; }
+  .nav__tabs { flex: 1 1 auto; }
+  .nav__tab { padding-left: 10px; padding-right: 10px; }
+  .nav__actions { gap: 8px; }
+  .nav__actions .btn-glass { padding-left: 14px; padding-right: 14px; }
+  .nav-search { display: none !important; }
+  /* 手机宽度下优先保证 tab 与「录入」，导出走桌面端 */
+  .btn-export { display: none; }
+}
 
 .btn-icon {
   display: inline-flex;

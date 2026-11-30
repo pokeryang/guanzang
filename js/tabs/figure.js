@@ -37,7 +37,7 @@
   var seq = 0;            /* 身份切换序号，用于丢弃被打断的过渡回调 */
 
   var gesture = {
-    id: null, active: false, axis: '', sx: 0, sy: 0, dx: 0, dy: 0,
+    id: null, active: false, axis: '', pt: 'mouse', sx: 0, sy: 0, dx: 0, dy: 0,
     moved: 0, vx: 0, vy: 0, t: 0, lastT: 0
   };
 
@@ -374,6 +374,7 @@
     gesture.id = e.pointerId;
     gesture.active = true;
     gesture.axis = '';
+    gesture.pt = e.pointerType || 'mouse';
     gesture.sx = e.clientX;
     gesture.sy = e.clientY;
     gesture.dx = 0;
@@ -510,7 +511,9 @@
     figureEl.addEventListener('wheel', onWheel, { passive: false });
     figureEl.addEventListener('dragstart', function (e) { e.preventDefault(); });
     figureEl.addEventListener('click', function (e) {
-      if (gesture.moved > 6) {
+      /* 手指点击的抖动路径常超过 6px，阈值过低会把正常点按也吞掉 */
+      var thresh = gesture.pt === 'touch' ? 18 : 6;
+      if (gesture.moved > thresh) {
         e.preventDefault();
         e.stopPropagation();
       }
