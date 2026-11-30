@@ -903,42 +903,6 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
   pointer-events: none;
 }
 .temple__empty[hidden] { display: none; }
-/* 搜索命中但没有经纬度的寺庙：提供补全入口，避免新增后凭空消失 */
-.temple__offline {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 9;
-  transform: translate(-50%, -50%);
-  min-width: 280px;
-  max-width: min(420px, calc(100% - 96px));
-  padding: 16px 18px 10px;
-  border-radius: var(--r-md);
-  background: rgba(26, 26, 26, .92);
-  box-shadow: inset 0 0 0 1px var(--ink-10);
-  color: var(--ink-60);
-  font-size: 13px;
-  line-height: 20px;
-}
-.temple__offline[hidden] { display: none; }
-.temple__offline-title { margin: 0 0 6px; white-space: normal; }
-.temple__offline-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  width: 100%;
-  padding: 8px 0;
-  border: 0;
-  background: none;
-  color: var(--ink);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.temple__offline-item + .temple__offline-item { border-top: 1px solid var(--ink-10); }
-.temple__offline-item:hover { opacity: .75; }
-.temple__offline-act { flex: none; color: var(--ink-40); font-size: 12px; }
 .temple__credit {
   position: absolute;
   left: 44px;

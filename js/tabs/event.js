@@ -231,10 +231,9 @@
       });
       persons = res[1].items || [];
       eventFallback = res[2] || {};
-      /* 无自有图且无关联壁画可用的历史事件暂不陈列；站点内新增的记录始终展示（占位图），便于补图 */
-      var added = API.addedIds('event');
+      /* 无自有图且无关联壁画可用的历史事件暂不陈列（没有图像就不进预览） */
       items = items.filter(function (e) {
-        return !!(e.thumb || (e.images && e.images[0]) || eventFallback[e.id] || added[e.id]);
+        return !!(e.thumb || (e.images && e.images[0]) || eventFallback[e.id]);
       });
       root.innerHTML = '';
 
@@ -380,15 +379,15 @@
             ]
           },
           { type: 'text', label: '事件简介', value: item.intro || '—' },
-          (own.length ? {
-            type: 'gallery', label: '事件图片',
+          {
+            type: 'gallery', label: '事件图片', empty: '暂无上传图片',
             items: own.map(function (src, i) {
               return {
                 id: 'image|' + src, name: '图片 ' + (i + 1), img: src,
                 isMain: isMainSrc(src), onSetMain: true
               };
             })
-          } : null),
+          },
           {
             type: 'gallery', label: '关联壁画',
             items: murals.map(function (m) {
@@ -400,6 +399,22 @@
           }
         ],
         actions: actionsFor(item),
+        /* 详情首图上的「设为主图」：当前这张无论是自有图还是关联壁画都可设 */
+        heroMainOf: function (src) {
+          if (!src) return null;
+          var m = murals.filter(function (x) {
+            return (x.images || []).indexOf(src) >= 0 || x.thumb === src || UI.cardImage(x) === src;
+          })[0];
+          if (!m && own.indexOf(src) < 0 && !(fb && src === fb.thumb)) return null;
+          return {
+            isMain: src === mainSrc,
+            onSet: function () {
+              if (own.indexOf(src) >= 0) setMain('image|' + src);
+              else if (m) setMain(m.id);
+              else if (fb && fb.muralId) setMain(fb.muralId);
+            }
+          };
+        },
         onThumb: function (id) {
           if (id.indexOf('image|') === 0) return;
           var m = murals.filter(function (x) { return x.id === id; })[0];

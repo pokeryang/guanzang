@@ -71,13 +71,13 @@
 .detail__hero {
   width: 100%;
   height: 100%;
-  /* 原比例完整展示，不裁切 */
-  object-fit: contain;
+  /* 与预览卡一致：撑满容器、居中裁切，打开详情时不再改变图内布局 */
+  object-fit: cover;
+  object-position: 50% 50%;
   transform-origin: 50% 45%;
   transition: transform .5s var(--ease-out);
   will-change: transform;
 }
-.detail[data-variant="person"] .detail__hero { object-fit: contain; }
 .detail__hero.swap-out-left { opacity: 0; transform: translateX(-22px) scale(.985); transition: opacity .18s ease, transform .18s ease; }
 .detail__hero.swap-out-right { opacity: 0; transform: translateX(22px) scale(.985); transition: opacity .18s ease, transform .18s ease; }
 .detail__hero.swap-in-right { animation: heroInRight .38s var(--ease-out) both; }
@@ -99,6 +99,29 @@
   color: var(--ink-30);
   background: rgba(255, 255, 255, .03);
 }
+
+/* 首图上的设主图胶囊：当前这张图/关联壁画都可设，已在主图位时置灰 */
+.detail__hero-main {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  z-index: 3;
+  height: 30px;
+  padding: 0 14px;
+  border: 1px solid rgba(255, 255, 255, .22);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .52);
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 28px;
+  cursor: pointer;
+  transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.detail__hero-main[hidden] { display: none; }
+.detail__hero-main:disabled { color: var(--ink-40); cursor: default; }
+.detail__hero-main:not(:disabled):hover { background: rgba(0, 0, 0, .72); }
 
 /* 点击左侧图像进入全区域放大：滚轮缩放 / 拖动平移 / 点击空白退出 */
 .detail:not([data-variant="person"]) .detail__hero-clip { cursor: zoom-in; }

@@ -17,7 +17,7 @@
   }
 
   function hasCover(item) {
-    return !!(item && (item.thumb || (item.images && item.images[0])));
+    return !!(item && (item.mainImage || item.thumb || (item.images && item.images[0])));
   }
 
   function card(item, first) {
@@ -136,11 +136,31 @@
     if (!item) return;
     API.templesOfSect(item.id).then(function (res) {
       var sectTemples = res.items || [];
+      var own = UI.detailImages(item);
+      var legacyMain = (item.images || [])[0] || '';
+      var mainSrc = item.mainImage && own.indexOf(item.mainImage) >= 0 ? item.mainImage : (legacyMain || '');
+      var images = mainSrc ? [mainSrc].concat(own.filter(function (s) { return s !== mainSrc; })) : own.slice();
+      function isMainSrc(src) {
+        return !!src && src === mainSrc;
+      }
+      /* 教派图片同样可设主图：写教派行的 mainImage（URL） */
+      function setMain(src) {
+        if (!src) return;
+        API.update('sect', item.id, { mainImage: src }).then(function (fresh) {
+          item.mainImage = src;
+          if (root) {
+            var cardImg = root.querySelector('.sect-card[data-id="' + item.id + '"] .sect-card__img');
+            if (cardImg) cardImg.src = src;
+          }
+          UI.toast('已设为主图');
+          openDetail(fresh || item, null);
+        });
+      }
       UI.openDetail({
         title: item.name,
         pinyin: item.pinyin,
         mediaLabel: item.name,
-        images: UI.detailImages(item),
+        images: images,
         source: sourceEl || null,
         data: item,
         blocks: [
@@ -160,6 +180,15 @@
             : null),
           { type: 'text', label: '教派简介', value: item.intro || '—' },
           {
+            type: 'gallery', label: '教派图片', empty: '暂无上传图片',
+            items: own.map(function (src, i) {
+              return {
+                id: 'image|' + src, name: '图片 ' + (i + 1), img: src,
+                isMain: isMainSrc(src), onSetMain: true
+              };
+            })
+          },
+          {
             type: 'gallery', label: '关联寺庙',
             items: sectTemples.map(function (t) {
               return { id: t.id, name: t.name, img: UI.cardImage(t) };
@@ -167,9 +196,18 @@
           }
         ],
         actions: actionsFor(item),
+        /* 详情首图上的「设为主图」 */
+        heroMainOf: function (src) {
+          if (!src || own.indexOf(src) < 0) return null;
+          return { isMain: isMainSrc(src), onSet: function () { setMain(src); } };
+        },
         onThumb: function (id) {
+          if (id.indexOf('image|') === 0) return;
           var t = sectTemples.filter(function (x) { return x.id === id; })[0];
           if (t && window.Tabs.temple) window.Tabs.temple.openDetail(t, null);
+        },
+        onSetMain: function (ref) {
+          if (ref.indexOf('image|') === 0) setMain(ref.slice(6));
         }
       });
     });

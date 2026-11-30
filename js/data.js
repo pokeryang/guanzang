@@ -755,13 +755,6 @@
       store.mural.forEach(function (m) { if (m.templeId) seen[m.templeId] = 1; });
       return store.temple.filter(function (t) { return seen[t.id]; });
     },
-    /* 站点内新增的记录 id：各 tab 过滤时放行，避免新录入数据因暂无图片/坐标而直接消失 */
-    addedIds: function (entity) {
-      var ids = {};
-      (persist.adds[entity] || []).forEach(function (row) { if (row && row.id) ids[row.id] = 1; });
-      (pending.adds[entity] || []).forEach(function (row) { if (row && row.id) ids[row.id] = 1; });
-      return ids;
-    },
 
     stats: function () {
       return {

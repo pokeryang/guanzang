@@ -283,7 +283,8 @@
     labels: null,
     mediaLabel: '',
     data: null,
-    onClose: null
+    onClose: null,
+    heroMainOf: null
   };
 
   function mediaSrc() {
@@ -310,6 +311,16 @@
     $('#pagerCur').textContent = detail.images.length ? detail.index + 1 : 0;
     $('#pagerTotal').textContent = detail.images.length || 0;
     $('#detailPager').style.visibility = (detail.pager === false || !detail.images.length) ? 'hidden' : 'visible';
+    /* 首图上的设主图按钮：跟随当前页判断是否已在主图位 */
+    var mainBtn = $('#detailHeroMain');
+    if (mainBtn) {
+      var cfg = detail.heroMainOf && src ? detail.heroMainOf(src) : null;
+      mainBtn.hidden = !cfg;
+      if (cfg) {
+        mainBtn.disabled = !!cfg.isMain;
+        mainBtn.textContent = cfg.isMain ? '当前主图' : '设为主图';
+      }
+    }
   }
 
   function swapHero(dir) {
@@ -474,6 +485,18 @@
     });
   }
   bindHeroZoomTrigger();
+  /* 首图设主图：不触发放大/3D 拖动 */
+  var heroMainBtn = $('#detailHeroMain');
+  if (heroMainBtn) {
+    heroMainBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    heroMainBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var src = mediaSrc();
+      var cfg = detail.heroMainOf && src ? detail.heroMainOf(src) : null;
+      if (cfg && !cfg.isMain && cfg.onSet) cfg.onSet(src);
+    });
+  }
   window.addEventListener('resize', function () {
     if (heroZoom.open) fitHeroZoom();
   });
@@ -545,7 +568,11 @@
     }
     if (b.type === 'gallery') {
       var items = (b.items || []).filter(function (it) { return it && (it.name || it.img); });
-      if (!items.length) return '';
+      if (!items.length) {
+        if (!b.empty) return '';
+        return '<div class="d-block"><div class="d-label">' + esc(b.label) + '</div>' +
+          '<p class="d-text d-text--muted">' + esc(b.empty) + '</p></div>';
+      }
       var html = '<div class="d-block"><div class="d-label">' + esc(b.label) + '</div>';
       html += '<div class="d-gallery">' + items.map(function (it) {
         return '<div class="d-gallery__cell' + (it.isMain ? ' is-main' : '') + '">' +
@@ -639,6 +666,7 @@
     detail.source = opts.source || null;
     detail.data = opts.data || null;
     detail.onClose = opts.onClose || null;
+    detail.heroMainOf = opts.heroMainOf || null;
 
     node.dataset.variant = opts.variant || 'media';
     $('#detailMediaBar').style.display = 'flex';
@@ -731,6 +759,8 @@
     node.dataset.variant = 'media';
     detail.images = [];
     detail.source = null;
+    detail.heroMainOf = null;
+    $('#detailHeroMain').hidden = true;
   }
 
   /* pager */
@@ -809,6 +839,10 @@
     person: { label: '人物', enter: '录入人物' },
     mural:  { label: '壁画', enter: '录入壁画' }
   };
+
+  function normName(s) {
+    return String(s == null ? '' : s).toLowerCase().replace(/\s+/g, '');
+  }
 
   function fieldSet(entity) {
     switch (entity) {
@@ -1010,10 +1044,15 @@
     });
   }
 
-  function renderForm(entity, item) {
+  function renderForm(entity, item, muralImgSet) {
     modalState.entity = entity;
     modalState.item = item || null;
-    modalState.images = (item && item.images ? item.images.slice() : []);
+    /* 图片与关联壁画是两套数据：实体图库里不展示关联壁画带来的图片（旧版设主图曾写入 images） */
+    var formImages = (item && item.images ? item.images.slice() : []);
+    if (muralImgSet && entity !== 'mural') {
+      formImages = formImages.filter(function (src) { return !muralImgSet[src]; });
+    }
+    modalState.images = formImages;
     modalState.fieldOpts = {};
     var fields = fieldSet(entity);
     var body = $('#modalBody');
@@ -1148,11 +1187,18 @@
     document.body.classList.add('modal-open');
 
     var ensure = ['sect', 'person', 'event', 'temple'];
-    Promise.all(ensure.map(function (e) { return window.MuralAPI.list(e).then(function (r) { return [e, r.items || []]; }); }))
+    Promise.all(ensure.map(function (e) { return window.MuralAPI.list(e).then(function (r) { return [e, r.items || []]; }); })
+      .concat([window.MuralAPI.list('mural')]))
       .then(function (pairs) {
+        var murals = (pairs.pop() || {}).items || [];
+        var muralImgSet = {};
+        murals.forEach(function (m) {
+          (m.images || []).forEach(function (s) { if (s) muralImgSet[s] = 1; });
+          if (m.thumb) muralImgSet[m.thumb] = 1;
+        });
         modalState.selects = {};
         pairs.forEach(function (p) { modalState.selects[p[0]] = p[1]; });
-        renderForm(entity, item);
+        renderForm(entity, item, muralImgSet);
         raf(function () { $('#modal').classList.add('is-in'); });
         var first = $('#modalBody input[type="text"], #modalBody textarea, #modalBody .field__picker');
         if (first) setTimeout(function () { first.focus({ preventScroll: true }); }, 420);
@@ -1259,6 +1305,25 @@
       }
       return;
     }
+    /* 新增时重名校验：同名记录已存在则不允许新增 */
+    if (!modalState.item) {
+      var dupName = normName(data.name);
+      window.MuralAPI.list(entity).then(function (res) {
+        var dup = (res.items || []).filter(function (r) { return normName(r.name) === dupName; })[0];
+        if (!dup) { persistForm(entity, data); return; }
+        toast('已存在同名' + ENTITY_META[entity].label + '「' + dup.name + '」，不能重复新增');
+        var nameInput = $('[data-key="name"]');
+        if (nameInput) {
+          nameInput.closest('.form-row').classList.add('is-error');
+          nameInput.focus({ preventScroll: true });
+        }
+      }).catch(function () { persistForm(entity, data); });
+      return;
+    }
+    persistForm(entity, data);
+  }
+
+  function persistForm(entity, data) {
     // 归一化
     if (data.foundedYear) data.foundedYear = +data.foundedYear;
     if (data.builtYear) data.builtYear = +data.builtYear;
