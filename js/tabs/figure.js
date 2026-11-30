@@ -630,6 +630,14 @@
       var montage = UI.galleryImages(item, own, muralImgs, legacyMain);
       var images = montage.images.length ? montage.images : (fb ? fb.images : []);
       var mainSrc = montage.main || (images[0] || '');
+      /* 旧 personMural.isMain 主图：新主图 mainImage 缺失时，详情首图也要跟预览卡一致（都取该主图壁画） */
+      if (!item.mainImage && legacyMural) {
+        var legacyRep = (legacyMural.images || [])[0] || legacyMural.thumb || '';
+        if (legacyRep) {
+          images = [legacyRep].concat(images.filter(function (s) { return s !== legacyRep; }));
+          mainSrc = legacyRep;
+        }
+      }
       function isMainSrc(src) {
         return !!src && src === mainSrc;
       }
