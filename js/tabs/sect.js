@@ -149,6 +149,8 @@
         if (!src) return;
         API.update('sect', item.id, { mainImage: src }).then(function (fresh) {
           item.mainImage = src;
+          /* 深链进入时 item 是另取的副本，列表模型也要同步，重绘后才不会回到旧图 */
+          items.forEach(function (it) { if (it.id === item.id) it.mainImage = src; });
           if (root) {
             var cardImg = root.querySelector('.sect-card[data-id="' + item.id + '"] .sect-card__img');
             if (cardImg) cardImg.src = src;

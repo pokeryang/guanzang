@@ -355,6 +355,8 @@
         if (!url) return;
         API.update('event', item.id, { mainImage: url }).then(function (fresh) {
           item.mainImage = url;
+          /* 深链进入时 item 是另取的副本，列表模型也要同步，重绘后才不会回到旧图 */
+          items.forEach(function (it) { if (it.id === item.id) it.mainImage = url; });
           var rowImg = innerEl && innerEl.querySelector('.event-row[data-id="' + item.id + '"] .event-row__img');
           if (rowImg) rowImg.src = url;
           UI.toast('已设为主图');

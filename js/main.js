@@ -413,6 +413,9 @@
           if (key === current) { if (mod && mod.render) mod.render(); }
           else dirty[key] = true;
         });
+        /* 深链详情可能早于云端增量合入打开（还停在种子/上次缓存），合入后按同一路由补一次 */
+        var route = routeOfHash();
+        if (route && touched && touched[ROUTE_ENTITY[route.tab]] && UI.isDetailOpen()) openRoute(route);
       });
     }
     setTimeout(firstPaint, 1200);

@@ -698,10 +698,15 @@
     ];
   }
 
-  /* 设主图后同步更新卡片（同一人物有首尾两段副本） */
+  /* 设主图后同步更新卡片（同一人物有首尾两段副本）；data-src 是滚动补加载的源，必须一起改，
+     否则卡片离开视野被卸载后再回来会按旧图重载 */
   function refreshCardImg(id, src) {
+    persons.forEach(function (p) { if (p.id === id) p.mainImage = src; });
     if (!root) return;
-    UI.$$('.figure-card[data-id="' + id + '"] .figure-card__img', root).forEach(function (img) { img.src = src; });
+    UI.$$('.figure-card[data-id="' + id + '"] .figure-card__img', root).forEach(function (img) {
+      img.setAttribute('data-src', src);
+      img.src = src;
+    });
   }
 
   function openDetail(item, sourceEl) {
