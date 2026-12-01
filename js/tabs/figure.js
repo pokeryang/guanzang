@@ -333,7 +333,7 @@
   }
 
   /* ------------------------------ 渲染 ------------------------------ */
-  function render() {
+  function render(opts) {
     if (!root) return;
     API.list('person').then(function (res) {
       persons = res.items || [];
@@ -410,6 +410,17 @@
 
       var start = 0;
       rows.forEach(function (r, i) { if (r.id === 'IT01') start = i; /* 默认定位「佛」 */ });
+      /* 编辑保存后的重渲染：回到原身份行并保留横滑位置，不跳回「佛」 */
+      if (opts && opts.keepId) {
+        rows.forEach(function (r, i) {
+          if (r.id === opts.keepId && i < identityCount()) start = i;
+        });
+      }
+      if (opts && opts.offsets) {
+        rows.forEach(function (r) {
+          if (typeof opts.offsets[r.id] === 'number') r.offset = opts.offsets[r.id];
+        });
+      }
       setActive(start, false);
 
       bindGesture();
@@ -657,7 +668,11 @@
         onClick: function () {
           UI.openForm('person', item, {
             onSaved: function () {
-              render();
+              /* 保存后重渲染会重建整个 tab：记住当前身份行与横滑位置，保持原地 */
+              var keepId = activeRailId;
+              var offsets = {};
+              rows.forEach(function (r) { offsets[r.id] = r.offset; });
+              render({ keepId: keepId, offsets: offsets });
               API.get('person', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
             }
           });

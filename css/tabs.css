@@ -219,6 +219,9 @@
 
 /* ============================== 人物 tab ============================== */
 
+/* 纯黑底：卡片图多为黑底器物照，避免背景灰度让图片边缘显出色差 */
+#view-deity { background: #000; }
+
 .figure {
   position: absolute;
   inset: 0;
@@ -259,6 +262,8 @@
   gap: 16px;
   text-align: center;
   transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+  outline: none;
 }
 .figure-card__img {
   width: 300px;
@@ -266,7 +271,7 @@
   border-radius: var(--r-lg);
   object-fit: cover;
   object-position: 50% 50%;
-  background: #101010;
+  background: #000;
   -webkit-user-drag: none;
   transform: translateZ(0) scale(1);
   transition: transform .8s var(--ease-out), filter var(--dur-2);
