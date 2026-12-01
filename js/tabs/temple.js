@@ -568,6 +568,8 @@
           item.mainImage = url;
           records.forEach(function (rec) {
             if (rec.item.id !== item.id) return;
+            /* 同步模型，避免之后重绘/重进详情又回到旧图 */
+            rec.item.mainImage = url;
             var cardImg = rec.card && rec.card.querySelector('.temple-card__img');
             if (cardImg) cardImg.src = url;
           });

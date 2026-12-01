@@ -129,6 +129,9 @@
     var all = own.concat(muralImgs);
     /* mainImage / 旧主图多为缩略图 URL，按 M 编号匹配到列表里的代表图，避免“主图不在列表”被丢弃 */
     var main = item && item.mainImage ? keyIn(all, item.mainImage) : '';
+    /* 更早版本「设为主图」只写 thumb（部分寺庙/人物），卡片一直按 thumb 显示；
+       详情也认它，否则卡片与详情会各取一张不同的图 */
+    if (!main && item && item.thumb) main = keyIn(all, item.thumb);
     /* 旧数据把壁画图写进了实体 images：只在它确实是自有图时才当作主图，保证默认先展示自有图 */
     if (!main && legacyMain) main = keyIn(own, legacyMain);
     var out = [];
