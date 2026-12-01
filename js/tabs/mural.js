@@ -47,6 +47,22 @@
   /* 详情字段条宽度有限：去掉括号内的原文/别名，完整内容在下方简介中呈现 */
   function shortLabel(s) { return String(s || '').replace(/（[^）]*）/g, '').replace(/\([^)]*\)/g, '').trim(); }
 
+  /* 默认排序：保存程度高 → 新上传（自有图片） → 有人物/事件关联 → 其余。
+     保存程度「其他」按未填处理；自有图片=不带 M 编号的图，壁画原图均按 M 编号命名 */
+  var CONDITION_RANK = { C1: 0, C2: 1, C3: 2 };
+  function isUploadedSrc(src) {
+    return !!src && String(src).indexOf('placeholder') < 0 && !/\/M\d+\./.test(String(src));
+  }
+  function muralRank(m) {
+    if (CONDITION_RANK[m.conditionId] != null) return CONDITION_RANK[m.conditionId];
+    if ((m.images || []).some(isUploadedSrc) || isUploadedSrc(m.thumb)) return 3;
+    if ((m.personIds || []).length || (m.eventIds || []).length) return 4;
+    return 5;
+  }
+  function sortMurals(list) {
+    return list.slice().sort(function (a, b) { return muralRank(a) - muralRank(b); });
+  }
+
   /* ------------------------------ 卡片 ------------------------------ */
   /* 图片按进入视口再加载：1400+ 张卡若一次下发 src，会把连接队列占满，
      导致其他 tab 可见卡片的缩略图长时间空白（慢网络尤其明显） */
@@ -783,7 +799,7 @@
     Promise.all([
       API.list('mural'), API.list('person'), API.list('event'), API.list('temple')
     ]).then(function (res) {
-      murals = res[0].items || [];
+      murals = sortMurals(res[0].items || []);
       persons = res[1].items || [];
       events = res[2].items || [];
       temples = res[3].items || [];
