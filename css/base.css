@@ -580,7 +580,8 @@ body.is-booting .nav__glider { transition: none; }
   color: rgba(255, 240, 240, .92);
   opacity: 0;
   pointer-events: none;
-  z-index: 100;
+  /* 详情浮层 120 / 下拉确认 300–400 之上：提示条被盖住时看得到点不到 */
+  z-index: 500;
   transition: opacity var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-out);
 }
 /* 提示条只让自身按钮可点，整条胶囊不得吞掉页面点击（弹窗内的删除按钮等） */

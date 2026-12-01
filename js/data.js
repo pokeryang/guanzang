@@ -196,7 +196,19 @@
     bar.innerHTML = '<span class="sync-warning__text"></span>' +
       (showLocalLink ? '<a class="sync-warning__link" href="http://127.0.0.1:8777/" target="_blank" rel="noopener">打开 8777 端口版本</a>' : '') +
       '<button class="sync-warning__retry" type="button" hidden>重试同步</button>';
-    bar.querySelector('.sync-warning__retry').addEventListener('click', function () { savePersist(); });
+    bar.querySelector('.sync-warning__retry').addEventListener('click', function () {
+      var btn = this;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.textContent = '重试中…';
+      Promise.resolve(savePersist()).then(function () {
+        btn.disabled = false;
+        btn.textContent = '重试同步';
+      }, function () {
+        btn.disabled = false;
+        btn.textContent = '重试同步';
+      });
+    });
     document.body.appendChild(bar);
     return bar;
   }
