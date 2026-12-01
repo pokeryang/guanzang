@@ -102,8 +102,29 @@
     if (hasOwn) return 0;
     return personFallback[p.id] ? 1 : 2;
   }
+  /* 人工放置：只挪列出的卡片到锚点之前，其余卡片顺序不动。
+     用于甲方单独指定的位置，重导 Excel 也不会丢 */
+  var MANUAL_PLACEMENT = [
+    { id: 'P028', before: 'P192' }, /* 普贤王如来 → 燃灯佛与宝生佛之间 */
+    { id: 'P039', before: 'P027' }  /* 普贤菩萨 → 金刚萨埵与十一面观音之间 */
+  ];
+  function placeManual(list) {
+    var out = list.slice();
+    MANUAL_PLACEMENT.forEach(function (rule) {
+      var from = -1;
+      out.forEach(function (p, i) { if (p.id === rule.id) from = i; });
+      if (from < 0) return;
+      var item = out.splice(from, 1)[0];
+      var to = -1;
+      out.forEach(function (p, i) { if (p.id === rule.before) to = i; });
+      if (to < 0) { out.splice(from, 0, item); return; }
+      out.splice(to, 0, item);
+    });
+    return out;
+  }
   function orderPeople(list) {
-    return list.slice().sort(function (a, b) { return personRank(a) - personRank(b); });
+    var sorted = list.slice().sort(function (a, b) { return personRank(a) - personRank(b); });
+    return placeManual(sorted);
   }
 
   function measureRow(row) {
