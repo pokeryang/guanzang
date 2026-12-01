@@ -305,9 +305,10 @@
   var visibleItems = [];
   var rendered = 0;
 
-  /* 高度按筛选后的总数算，滚动条长度与一次性渲染时一致 */
-  function setPlaneSize(cols, total) {
-    var rows = Math.ceil(total / cols);
+  /* 高度只按已渲染的卡数算：画布随补批长高，滚动接近当前底部才触发下一批；
+     按总数撑满会让补批条件永远够不到，中间留下大片空画布 */
+  function setPlaneSize(cols, count) {
+    var rows = Math.ceil(count / cols);
     plane.style.width = (cols * PITCH_X - GAP_X) + 'px';
     plane.style.height = (TOP + rows * PITCH_Y + 152) + 'px';
   }
@@ -326,7 +327,7 @@
       place(rec, i, cols);
     }
     rendered = end;
-    setPlaneSize(cols, visibleItems.length);
+    setPlaneSize(cols, rendered);
   }
 
   function onScroll() {
@@ -383,7 +384,6 @@
     clearEmpty();
     if (!visibleItems.length) { showEmpty(); return; }
     if (resetScroll && scrollEl) scrollEl.scrollTop = 0;
-    setPlaneSize(colsFor(), visibleItems.length);
     appendBatch();
     syncFilterClip();
   }
@@ -404,7 +404,7 @@
     if (!visibleItems.length) { syncFilterClip(); return; }
     var cols = colsFor();
     cards.forEach(function (rec, i) { place(rec, i, cols); });
-    setPlaneSize(cols, visibleItems.length);
+    setPlaneSize(cols, rendered);
     syncFilterClip();
   }
 
