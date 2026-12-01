@@ -93,6 +93,19 @@
     return g;
   }
 
+  /* 卡片排序：有上传图 > 仅关联壁画 > 都没有；同档保持数据表原序。
+     壁画图片一律按 M 编号命名（assets/murals/M032.jpg），自有上传图不带该编号 */
+  function personRank(p) {
+    var hasOwn = (p.images || []).some(function (s) {
+      return s && String(s).indexOf('placeholder') < 0 && !/\/M\d+\./.test(String(s));
+    });
+    if (hasOwn) return 0;
+    return personFallback[p.id] ? 1 : 2;
+  }
+  function orderPeople(list) {
+    return list.slice().sort(function (a, b) { return personRank(a) - personRank(b); });
+  }
+
   function measureRow(row) {
     if (!row || !row.content) return;
     var viewW = (figureEl && figureEl.clientWidth) || 0;
@@ -386,7 +399,7 @@
       for (var pass = 0; pass < 2; pass++) {
         identities.forEach(function (e) {
           if (!ids[e.id]) return;
-          var list = persons.filter(function (p) { return p.identityId === e.id; });
+          var list = orderPeople(persons.filter(function (p) { return p.identityId === e.id; }));
           stack.appendChild(buildRow(e, list));
         });
       }
