@@ -169,12 +169,43 @@
   /* 只加载当前身份行的图片：loading=lazy 在 translate3d 轨道里不生效，全量 200+ 张会挤占连接、慢网络下可视卡片长时间空白 */
   function warmRow(row) {
     if (!row) return;
+    if (window.PERF && window.PERF.batch) { syncRowImgs(row); return; }
     UI.$$('.figure-card__img', row.el).forEach(function (img) {
       if (img.getAttribute('src')) return;
       var src = img.getAttribute('data-src');
       if (!src) return;
       img.loading = 'eager';
       img.setAttribute('src', src);
+    });
+  }
+
+  /* ---- 仅 ?perf=batch：按卡片离视口的远近决定加载/卸载 ----
+   * iPhone Safari 整页解码位图超限会直接杀进程；一行 42 张 810×1080 原图
+   * 同时解码就是几百 MB。视野外不加载，离屏远的摘掉 src 释放解码缓存。 */
+  var IMG_LOAD_MARGIN = 480;
+  var IMG_DROP_MARGIN = 1200;
+
+  function syncRowImgs(row) {
+    if (!row || !figureEl) return;
+    var viewW = figureEl.clientWidth;
+    UI.$$('.figure-card__img', row.el).forEach(function (img) {
+      var src = img.getAttribute('data-src');
+      if (!src) return;
+      var r = img.getBoundingClientRect();
+      if (r.right < -IMG_DROP_MARGIN || r.left > viewW + IMG_DROP_MARGIN) {
+        if (img.getAttribute('src')) img.removeAttribute('src');
+      } else if (!img.getAttribute('src') && r.right > -IMG_LOAD_MARGIN && r.left < viewW + IMG_LOAD_MARGIN) {
+        img.loading = 'eager';
+        img.setAttribute('src', src);
+      }
+    });
+    row._syncedAt = row.offset;
+  }
+
+  function coolRow(row) {
+    if (!row) return;
+    UI.$$('.figure-card__img', row.el).forEach(function (img) {
+      if (img.getAttribute('src')) img.removeAttribute('src');
     });
   }
 
@@ -206,6 +237,7 @@
         rows.forEach(function (r, i) {
           r.el.style.top = (i * rowH) + 'px';
           measureRow(r);
+          if (window.PERF && window.PERF.batch) syncRowImgs(r);
         });
         applyStack(0);
       }
@@ -245,12 +277,16 @@
     if (!n || activeIndex < n) return;
     jumpTo(activeIndex - n);
     var row = rows[activeIndex];
-    if (row) activeRail(row.id);
+    if (row) {
+      activeRail(row.id);
+      warmRow(row);
+    }
   }
 
   function setActive(i, animate) {
     var n = identityCount();
     if (!n) return;
+    var prevRow = rows[activeIndex] || null;
     /* 向前越过第一行（滚轮/点击）：先无感落到同内容的副本段，末行才会从上方露出 */
     if (i < 0) {
       jumpTo(activeIndex + n);
@@ -274,6 +310,8 @@
         stack.classList.remove('is-snap');
         stack.removeEventListener('transitionend', done);
         normalize();
+        /* batch 模式：切走后冷却旧行，只保留当前行的解码位图 */
+        if (window.PERF && window.PERF.batch && prevRow && prevRow !== rows[activeIndex]) coolRow(prevRow);
       };
       stack.addEventListener('transitionend', done);
       setTimeout(done, 700);
@@ -458,6 +496,7 @@
       row._lastDx = gesture.dx;
       clampRow(row, false);
       applyRow(row);
+      if (window.PERF && window.PERF.batch && Math.abs(row.offset - (row._syncedAt || 0)) > 320) syncRowImgs(row);
     } else if (gesture.axis === 'y') {
       var n = identityCount();
       /* 在第一行继续下拉：切到内容相同的副本段，向上露出末行，实现首尾衔接 */
@@ -584,6 +623,8 @@
 
     var row = activeRow();
     if (row && !gesture.active) {
+      /* batch 模式：横移超过一段距离后按新视口位置补加载/卸载 */
+      if (window.PERF && window.PERF.batch && Math.abs(row.offset - (row._syncedAt || 0)) > 320) syncRowImgs(row);
       var busy = UI.isDetailOpen() || document.body.classList.contains('detail-morphing');
       var momentum = Math.abs(row.vel) > 24;
       if (momentum) {
