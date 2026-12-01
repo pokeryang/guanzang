@@ -711,7 +711,7 @@
    * 静态托管常把未知路径回落到 index.html（200 text/html），必须校验 JSON 与数据结构，
    * 否则会误判「本地后端在线」，既不读云端、保存也写进空处。 */
   function probeBackend() {
-    if (FILE_MODE) return;
+    if (FILE_MODE) { window.MURAL_BACKEND = 'local'; return; }
     var ctrl = window.AbortController ? new AbortController() : null;
     var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 1200);
     fetch(API_BASE + '/overrides', { method: 'GET', signal: ctrl ? ctrl.signal : undefined })
@@ -726,12 +726,14 @@
           throw new Error('not overrides payload');
         }
         backend = 'local';
+        window.MURAL_BACKEND = 'local';
         if (hadLocalPending) savePersist();
         fireReady({});
       })
       .catch(function () {
         clearTimeout(timer);
         backend = 'supabase';
+        window.MURAL_BACKEND = 'supabase';
         supabaseFetch().then(function (remote) {
           var touched = {};
           var payload = remote.payload;

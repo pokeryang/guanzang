@@ -3,8 +3,8 @@
  * 会话存 localStorage 并自动刷新；口令/密钥不进前端，只走 Supabase Auth。
  *
  * 判定 canEdit()：
- *   - localhost / 127.0.0.1 / file:// 本机调试：可编辑（写本地后端或云端）
  *   - 已登录：可编辑
+ *   - 本机 localhost / 127.0.0.1 / file:// 且本地后端在线：可编辑（写本地 JSON）
  *   - URL 带 ?guest=1：强制只读，用于预览访客视角
  */
 (function () {
@@ -30,7 +30,11 @@
   }
 
   function canEdit() {
-    return !FORCE_GUEST && (isLocalDev() || hasSession());
+    if (FORCE_GUEST) return false;
+    if (hasSession()) return true;
+    /* 本机免登录只在本地后端（tools/server.py）在线时成立；若本机打开的是纯静态服务，
+     * 写入会落到 Supabase 且无 session，服务端必然拒绝——此时不给编辑假象。 */
+    return isLocalDev() && window.MURAL_BACKEND === 'local';
   }
 
   function hasSession() { return !!(session && session.access_token); }
