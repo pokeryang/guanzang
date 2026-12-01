@@ -306,6 +306,12 @@
 }
 .detail__hint[hidden] { display: none; }
 .detail__hint .ico { width: 16px; height: 16px; opacity: .5; animation: spin 7s linear infinite; }
+/* 360° 图标：用设计提供的位图做遮罩，颜色跟随 currentColor */
+.detail__hint .ico-360 {
+  background: currentColor;
+  -webkit-mask: url("../assets/design/icon-360.png") center / contain no-repeat;
+  mask: url("../assets/design/icon-360.png") center / contain no-repeat;
+}
 .detail__hint span { font-size: 12px; line-height: 26px; text-align: center; }
 .detail[data-variant="person"] .detail__hint { top: 652px; bottom: auto; }
 @keyframes spin { to { transform: rotate(360deg); } }
