@@ -339,7 +339,7 @@ body.is-booting .nav__glider { transition: none; }
 .btn-export:hover { background: rgba(255, 255, 255, .06); }
 .btn-export:active { background: rgba(255, 255, 255, .12); }
 .btn-export[disabled] { opacity: .45; pointer-events: none; }
-/* 账号：与下载同为 36 高描边胶囊，登录后加一点暖色描边区分 */
+/* 账号：与下载/录入同为 36 高 1px 20% 白描边胶囊，登录前后描边保持一致 */
 .btn-account {
   flex: none;
   pointer-events: auto;
@@ -355,7 +355,6 @@ body.is-booting .nav__glider { transition: none; }
 }
 .btn-account:hover { background: rgba(255, 255, 255, .06); }
 .btn-account:active { background: rgba(255, 255, 255, .12); }
-.btn-account.is-authed { box-shadow: inset 0 0 0 1px rgba(214, 179, 122, .55); }
 .btn-account .ico { width: 18px; height: 18px; }
 /* hidden 属性会被 .btn-glass 的 display 覆盖，这里明确兜底 */
 .btn-glass[hidden] { display: none !important; }
