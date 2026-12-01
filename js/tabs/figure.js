@@ -93,16 +93,17 @@
     return g;
   }
 
-  /* 卡片排序：有上传图 > 仅关联壁画 > 都没有；同档保持数据表原序。
+  /* 卡片排序：有 360° 视频 > 有上传图 > 仅关联壁画 > 都没有；同档保持数据表原序。
      壁画图片一律按 M 编号命名（assets/murals/M032.jpg），自有上传图不带该编号 */
   function personRank(p) {
+    if (p.model3dUrl) return 0;
     var hasOwn = (p.images || []).some(function (s) {
       return s && String(s).indexOf('placeholder') < 0 && !/\/M\d+\./.test(String(s));
     });
-    if (hasOwn) return 0;
-    return personFallback[p.id] ? 1 : 2;
+    if (hasOwn) return 1;
+    return personFallback[p.id] ? 2 : 3;
   }
-  /* 人工放置：只挪列出的卡片到锚点之前，其余卡片顺序不动。
+  /* 人工放置：只在同档内把卡片挪到锚点之前，不跨档破坏上面的排序规则。
      用于甲方单独指定的位置，重导 Excel 也不会丢 */
   var MANUAL_PLACEMENT = [
     { id: 'P028', before: 'P192' }, /* 普贤王如来 → 燃灯佛与宝生佛之间 */
@@ -117,7 +118,10 @@
       var item = out.splice(from, 1)[0];
       var to = -1;
       out.forEach(function (p, i) { if (p.id === rule.before) to = i; });
-      if (to < 0) { out.splice(from, 0, item); return; }
+      if (to < 0 || personRank(item) !== personRank(out[to])) {
+        out.splice(from, 0, item);
+        return;
+      }
       out.splice(to, 0, item);
     });
     return out;
