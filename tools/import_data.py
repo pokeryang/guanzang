@@ -67,7 +67,10 @@ SECT_COVERS = {
 # 人物 3D 转台视频（360° 环绕 mp4，站点内相对路径）：Excel 未填时按姓名兜底，
 # 资源随仓库一起发布；重导数据不会把已接好的演示视频冲掉。
 MODEL3D = {
+    '释迦牟尼佛': 'assets/3d/shakyamuni-360.mp4',
     '观世音菩萨': 'assets/3d/guanyin-360.mp4',
+    '文殊菩萨': 'assets/3d/wenshu-360.mp4',
+    '阿弥陀佛': 'assets/3d/amituo-360.mp4',
 }
 LARGE_MAX = 720
 LARGE_Q = 72

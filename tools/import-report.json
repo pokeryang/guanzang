@@ -4,8 +4,8 @@
     "temple": 170,
     "person": 296,
     "event": 125,
-    "mural": 1474,
-    "personMural": 941,
+    "mural": 1541,
+    "personMural": 991,
     "personEvent": 170
   },
   "enums": {
@@ -15,7 +15,7 @@
     "condition": 4
   },
   "regions": 97,
-  "sources": 195,
+  "sources": 198,
   "gaps": {
     "personsWithoutImage": 296,
     "templesWithoutImage": 170,
@@ -25,7 +25,7 @@
     "muralsWithoutCondition": 1406,
     "eventsWithoutYear": 9,
     "personsWithoutSect": 172,
-    "personsWithout3d": 296
+    "personsWithout3d": 292
   },
   "derived": {
     "eventPersons": "人物-事件关联表 ∪ 事件表「关联人物」列",
@@ -39,14 +39,14 @@
   "warnings": [],
   "missingFiles": [],
   "images": {
-    "total": 1474,
-    "done": 1474,
-    "cached": 1456,
-    "thumbMB": 35.9,
-    "detailMB": 180.5,
-    "largeMB": 164.0,
+    "total": 1541,
+    "done": 1541,
+    "cached": 1541,
+    "thumbMB": 37.2,
+    "detailMB": 186.0,
+    "largeMB": 169.0,
     "failures": []
   },
   "placeholderBytes": 23152,
-  "dataBytes": 2098280
+  "dataBytes": 2147052
 }
