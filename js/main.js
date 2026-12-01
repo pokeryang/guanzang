@@ -16,19 +16,21 @@
   /* 云端增量合入后才需要补渲染的 tab（首次渲染已等待就绪，通常为空） */
   var dirty = {};
 
-  /* 诊断开关，默认访问完全不变。?perf= 取 1/lazy/nowc/flat/nomap/noblur/nodrift/batch/safe */
+  /* 真机验证通过后转正：懒渲染+分批+按视口加载成为默认行为（防 iOS Safari 内存超限崩溃）。
+     ?perf=off 退回旧全量渲染；?perf= 取 1/lazy/nowc/flat/nomap/noblur/nodrift/batch/safe 仍可单独调 */
   var PERF = (function () {
     var m = /[?&]perf=([^&]*)/.exec(location.search);
     var v = m ? m[1] : '';
     var safe = v === 'safe';
+    var off = v === 'off' || v === '0';
     return {
-      lazy: safe || v === '1' || v === 'lazy',
+      lazy: !off,
       nowc: safe || v === '1' || v === 'nowc',
       flat: safe || v === 'flat',
       nomap: safe || v === 'nomap',
       noblur: safe || v === 'noblur',
       nodrift: safe || v === 'nodrift',
-      batch: safe || v === '1' || v === 'batch'
+      batch: !off
     };
   })();
   window.PERF = PERF;
