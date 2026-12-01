@@ -178,7 +178,6 @@
           '<div class="form-row"><label class="form-row__label">密码</label>' +
             '<span class="field"><input id="authPassword" type="password" autocomplete="current-password" placeholder="请输入密码"></span></div>' +
           '<p class="auth-error" id="authError" hidden></p>' +
-          '<p class="auth-hint">公开访问为只读。登录后可新增、编辑、删除与上传图片。</p>' +
         '</div>' +
         '<footer class="modal__foot">' +
           '<button class="btn-glass modal__submit" id="authSubmit" type="button">登录</button>' +
