@@ -25,7 +25,7 @@
     var off = v === 'off' || v === '0';
     return {
       lazy: !off,
-      nowc: safe || v === '1' || v === 'nowc',
+      nowc: !off,
       flat: safe || v === 'flat',
       nomap: safe || v === 'nomap',
       noblur: safe || v === 'noblur',
