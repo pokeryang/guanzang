@@ -1010,7 +1010,43 @@
     });
   }
 
+  /* 访客只读：详情不出现编辑动作/设主图，表单与批量弹窗一律拒绝打开 */
+  function canEdit() { return !(window.MuralAuth && !window.MuralAuth.canEdit()); }
+  function toastReadOnly() { toast('当前为只读浏览，登录后才能编辑'); }
+
+  function readOnlyDetailOpts(opts) {
+    var out = Object.assign({}, opts);
+    out.actions = null;
+    out.heroMainOf = null;
+    out.blocks = (opts.blocks || []).map(function (b) {
+      if (!b || b.type !== 'gallery' || !b.items) return b;
+      var items = b.items.map(function (it) {
+        if (!it || !it.onSetMain) return it;
+        var copy = Object.assign({}, it);
+        delete copy.onSetMain;
+        return copy;
+      });
+      return Object.assign({}, b, { items: items });
+    });
+    return out;
+  }
+
+  /* 详情开合广播给 main.js：由它维护 #/tab/id 深链历史（UI 层不直接操作 history） */
+  function emitDetail(action) {
+    try {
+      var detailData = { action: action, data: detail.data };
+      var ev;
+      try { ev = new window.CustomEvent('mural:detail', { detail: detailData }); }
+      catch (e) {
+        ev = document.createEvent('CustomEvent');
+        ev.initCustomEvent('mural:detail', false, false, detailData);
+      }
+      window.dispatchEvent(ev);
+    } catch (e) { /* 老浏览器忽略 */ }
+  }
+
   function openDetail(opts) {
+    if (!canEdit()) opts = readOnlyDetailOpts(opts);
     var node = $('#detail');
     closeHeroZoom();
     detail.images = (opts.images || []).filter(Boolean);
@@ -1089,6 +1125,7 @@
     node.setAttribute('aria-hidden', 'false');
     document.body.classList.add('detail-open');
     detail.open = true;
+    emitDetail('open');
 
     requestAnimationFrame(function () {
       node.classList.add('is-in');
@@ -1131,6 +1168,7 @@
     detail.source = null;
     detail.heroMainOf = null;
     $('#detailHeroMain').hidden = true;
+    emitDetail('close');
   }
 
   /* pager */
@@ -1547,6 +1585,7 @@
   }
 
   function openModal(entity, item, opts) {
+    if (!canEdit()) { toastReadOnly(); return; }
     modalState.batch = null;
     $('#modalSubmit').textContent = '保存';
     modalState.opts = opts || {};
@@ -1577,6 +1616,7 @@
 
   /* 批量修改弹窗：字段全部可选，空值 = 不修改，由调用方决定如何应用 */
   function openBatch(opts) {
+    if (!canEdit()) { toastReadOnly(); return; }
     modalState.batch = opts;
     modalState.entity = null;
     modalState.item = null;

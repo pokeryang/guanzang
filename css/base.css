@@ -339,6 +339,31 @@ body.is-booting .nav__glider { transition: none; }
 .btn-export:hover { background: rgba(255, 255, 255, .06); }
 .btn-export:active { background: rgba(255, 255, 255, .12); }
 .btn-export[disabled] { opacity: .45; pointer-events: none; }
+/* 账号：与下载同为 36 高描边胶囊，登录后加一点暖色描边区分 */
+.btn-account {
+  flex: none;
+  pointer-events: auto;
+  height: 36px;
+  padding: 8px 20px;
+  border-radius: var(--r-pill);
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  font-size: 14px;
+  line-height: 20px;
+}
+.btn-account:hover { background: rgba(255, 255, 255, .06); }
+.btn-account:active { background: rgba(255, 255, 255, .12); }
+.btn-account.is-authed { box-shadow: inset 0 0 0 1px rgba(214, 179, 122, .55); }
+.btn-account .ico { width: 14px; height: 14px; }
+/* hidden 属性会被 .btn-glass 的 display 覆盖，这里明确兜底 */
+.btn-glass[hidden] { display: none !important; }
+
+/* 登录弹窗（复用 .modal 结构，仅补表单与提示） */
+.auth-body { display: block; }
+.auth-hint { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--ink-50); }
+.auth-error { margin: 0 0 12px; font-size: 13px; line-height: 18px; color: #FF8080; }
 
 /* 窄窗：导航三块继续均布，收紧 tab / 按钮的横向留白，保证 tab 与右侧按钮同时可见 */
 @media (max-width: 1100px) {
@@ -372,10 +397,16 @@ body.is-booting .nav__glider { transition: none; }
   /* 手机宽度下「录入」收成图标按钮，把宽度让给 tab */
   .nav__actions .btn-enter { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
   .btn-enter #enterLabel { display: none; }
+  /* 账号也收成 36px 图标，访客只看到它，不挤占 tab 条 */
+  .nav__actions .btn-account { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
+  .btn-account #accountLabel { display: none; }
   .nav-search { display: none !important; }
   /* 手机宽度下优先保证 tab 与「录入」，导出走桌面端 */
   .btn-export { display: none; }
 }
+
+/* 访客只读：批量修改入口一律不出现 */
+body[data-role="guest"] .mural-batch { display: none; }
 
 .btn-icon {
   display: inline-flex;

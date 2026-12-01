@@ -39,6 +39,95 @@
   });
   var lazyDone = {};
 
+  /* ------------------------------- 登录态 -------------------------------
+   * 公开站默认只读：访客看不到录入/下载/批量修改与详情里的编辑动作。
+   * 登录（或 localhost 调试）后恢复全部入口。 */
+  function editable() { return !(window.MuralAuth && !window.MuralAuth.canEdit()); }
+
+  function applyAuthUI() {
+    var admin = editable();
+    var enter = $('#enterBtn');
+    if (enter) enter.hidden = !admin;
+    var exp = $('#exportBtn');
+    if (exp) exp.hidden = !admin;
+    document.body.dataset.role = admin ? 'admin' : 'guest';
+    if (window.MuralAuth) window.MuralAuth.syncButton();
+  }
+
+  window.addEventListener('mural:auth', function () {
+    applyAuthUI();
+    var meta = NAV[current];
+    var mod = meta && window.Tabs[meta.module];
+    if (mod && mod.render) mod.render();
+  });
+
+  /* ------------------------------- 深链 -------------------------------
+   * #/deity/P001 可直接打开对应详情；开合详情用 pushState/history.back 维护历史，
+   * 刷新与分享链接都停留在同一实体。history 只在这一层操作，UI/Tab 不发感知。 */
+  var ROUTE_ENTITY = { history: 'event', deity: 'person', sect: 'sect', temple: 'temple', mural: 'mural' };
+  var suppressRouteOpen = false;
+  var routeOpened = false;
+
+  function routeOfHash() {
+    var m = /^#\/([a-z]+)\/([^/?#]+)$/.exec(location.hash || '');
+    if (!m || !ROUTE_ENTITY[m[1]]) return null;
+    return { tab: m[1], id: decodeURIComponent(m[2]) };
+  }
+  function routeURL(tab, id) { return '#/' + tab + '/' + encodeURIComponent(id); }
+
+  function openRoute(route) {
+    if (!route) return;
+    setTab(route.tab);
+    var entity = ROUTE_ENTITY[route.tab];
+    window.MuralAPI.get(entity, route.id).then(function (item) {
+      if (!item) return;
+      var mod = window.Tabs[NAV[route.tab].module];
+      if (!mod || !mod.openDetail) return;
+      suppressRouteOpen = true;
+      mod.openDetail(item, null);
+      suppressRouteOpen = false;
+    });
+  }
+
+  function openInitialRoute() {
+    if (routeOpened) return;
+    routeOpened = true;
+    var route = routeOfHash();
+    if (route) openRoute(route);
+  }
+
+  window.addEventListener('mural:detail', function (e) {
+    var d = e.detail || {};
+    if (d.action === 'open') {
+      if (suppressRouteOpen) return;
+      var data = d.data;
+      if (!data || !data.id || !current) return;
+      var st = history.state;
+      if (st && st.muralRoute && st.muralRoute.tab === current && st.muralRoute.id === data.id) return;
+      /* 深链进入时详情层可能异步才 emit（模块先取关联数据），history.state 仍是空的，
+         但 hash 已经指向这条详情：不能再 push 一条相同 URL 的历史，否则关闭时
+         history.back() 回到同一条记录，详情永远关不掉 */
+      var cur = routeOfHash();
+      if (!st && cur && cur.tab === current && cur.id === data.id) return;
+      try { history.pushState({ muralRoute: { tab: current, id: data.id } }, '', routeURL(current, data.id)); } catch (err) {}
+      return;
+    }
+    if (d.action === 'close') {
+      var st2 = history.state;
+      if (st2 && st2.muralRoute) {
+        try { history.back(); } catch (err) {}
+      } else if (routeOfHash()) {
+        try { history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
+      }
+    }
+  });
+
+  window.addEventListener('popstate', function () {
+    var route = routeOfHash();
+    if (route) { openRoute(route); return; }
+    if (window.UI) window.UI.closeDetail();
+  });
+
   /* 导航搜索：壁画 / 寺庙 tab 共用一条输入框，各自记住关键词 */
   var SEARCH_TABS = { mural: '', temple: '' };
 
@@ -265,6 +354,7 @@
 
   /* ------------------------------ 启动 -------------------------------- */
   function boot() {
+    applyAuthUI();
     guardPinch();
     bindTapFallback();
     initSearch();
@@ -312,6 +402,7 @@
       painted = true;
       if (!PERF.lazy) renderAll();
       setTab('deity', true);
+      openInitialRoute();
     }
     if (window.MuralAPI && MuralAPI.onReady) {
       MuralAPI.onReady(function (touched) {

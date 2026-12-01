@@ -62,6 +62,8 @@
     mode: CONFIG.baseURL ? 'http' : 'local',
     loading: false
   };
+  /* 静态资源前缀：把数据里的 assets/... 改写到对象存储/CDN；留空则用仓库内文件 */
+  var ASSET_BASE = String(CONFIG.assetBase || '').replace(/\/+$/, '');
 
   function clone(list) { return (list || []).map(function (row) { return Object.assign({}, row); }); }
 
@@ -81,19 +83,62 @@
     var map = touched || {};
     readyListeners.slice().forEach(function (fn) { try { fn(map); } catch (e) { console.error(e); } });
     readyListeners.length = 0;
+    if (pendingRepair) {
+      pendingRepair = false;
+      setTimeout(function () {
+        if (!canEdit()) { if (window.UI && window.UI.toast) window.UI.toast('登录后再执行 ?repair=1 修复'); return; }
+        var n = repairRefs();
+        if (window.UI && window.UI.toast) window.UI.toast(n ? '已修复 ' + n + ' 处悬空引用' : '未发现悬空引用');
+        if (n) savePersist();
+      }, 0);
+    }
   }
 
   var PREFIX = { sect: 'S', temple: 'T', person: 'P', event: 'E', mural: 'M' };
 
+  /* 新 id 取「当前视图 + 待写入增量 + 待删除」里的最大号 +1，
+   * 避免删掉末尾记录后新建又复用同一个 id（待同步的删除会把新行一起带走）。
+   * 写入已收进单管理员登录后，跨设备并发新建基本不会再出现。 */
   function nextId(entity) {
     var prefix = PREFIX[entity] || 'X';
+    var used = {};
+    function scan(list) {
+      (list || []).forEach(function (row) { if (row && row.id) used[row.id] = 1; });
+    }
+    scan(store[entity]);
+    scan(pending.adds[entity]);
+    scan(persist.adds[entity]);
+    (pending.dels[entity] || []).forEach(function (id) { used[id] = 1; });
+    (persist.dels[entity] || []).forEach(function (id) { used[id] = 1; });
     var max = 0;
-    (store[entity] || []).forEach(function (row) {
-      var m = new RegExp('^' + prefix + '(\\d+)$').exec(String(row.id || ''));
+    Object.keys(used).forEach(function (id) {
+      var m = new RegExp('^' + prefix + '(\\d+)$').exec(String(id));
       if (m) max = Math.max(max, +m[1]);
     });
     var width = entity === 'sect' ? 2 : 3;
-    return prefix + String(max + 1).padStart(width, '0');
+    var n = max + 1;
+    var id = prefix + String(n).padStart(width, '0');
+    while (used[id]) { n++; id = prefix + String(n).padStart(width, '0'); }
+    return id;
+  }
+
+  /* 展示用图片路径统一加资源前缀（只改写相对 assets/ 路径，http/data 原样返回） */
+  function cd(url) {
+    if (!ASSET_BASE || typeof url !== 'string' || url.indexOf('assets/') !== 0) return url;
+    return ASSET_BASE + '/' + url.slice(7);
+  }
+  function rowAssetBase(row) {
+    if (!row) return row;
+    if (row.thumb) row.thumb = cd(row.thumb);
+    if (row.mainImage) row.mainImage = cd(row.mainImage);
+    if (row.model3dUrl) row.model3dUrl = cd(row.model3dUrl);
+    if (row.image) row.image = cd(row.image);
+    if (Array.isArray(row.images)) row.images = row.images.map(cd);
+    return row;
+  }
+  function applyAssetBase() {
+    if (!ASSET_BASE) return;
+    Object.keys(store).forEach(function (k) { (store[k] || []).forEach(rowAssetBase); });
   }
 
   function request(path, options) {
@@ -163,6 +208,88 @@
     }
   }
 
+  /* 删除实体后清理其他表里指向它的 id（关联字段一律存 id，不清理就会留下悬空键：
+   * 编辑下拉里露出裸 id、按人物筛选出现永远空结果的选项）。返回需要持久化的补丁。 */
+  function scrubRefs(entity, id) {
+    var changes = [];
+    function patchRow(e, row, payload) {
+      Object.assign(row, payload);
+      if (e === 'mural') syncMuralPersons(row);
+      if (e === 'event') syncEventPersons(row);
+      changes.push({ entity: e, id: row.id, payload: payload });
+    }
+    if (entity === 'person') {
+      store.mural.forEach(function (m) {
+        var ids = m.personIds || [];
+        if (ids.indexOf(id) < 0) return;
+        patchRow('mural', m, { personIds: ids.filter(function (x) { return x !== id; }) });
+      });
+      store.event.forEach(function (ev) {
+        var ids = ev.personIds || [];
+        if (ids.indexOf(id) < 0) return;
+        patchRow('event', ev, { personIds: ids.filter(function (x) { return x !== id; }) });
+      });
+      store.sect.forEach(function (s) { if (s.founder === id) patchRow('sect', s, { founder: '' }); });
+      store.temple.forEach(function (t) { if (t.builder === id) patchRow('temple', t, { builder: '' }); });
+    } else if (entity === 'temple') {
+      store.mural.forEach(function (m) { if (m.templeId === id) patchRow('mural', m, { templeId: '' }); });
+      store.sect.forEach(function (s) { if (s.motherTemple === id) patchRow('sect', s, { motherTemple: '' }); });
+    } else if (entity === 'sect') {
+      store.temple.forEach(function (t) { if (t.sectId === id) patchRow('temple', t, { sectId: '' }); });
+      store.person.forEach(function (p) { if (p.sectId === id) patchRow('person', p, { sectId: '' }); });
+    } else if (entity === 'event') {
+      store.mural.forEach(function (m) {
+        var ids = m.eventIds || [];
+        if (ids.indexOf(id) < 0) return;
+        patchRow('mural', m, { eventIds: ids.filter(function (x) { return x !== id; }) });
+      });
+    }
+    return changes;
+  }
+
+  /* ?repair=1：修历史数据里已悬空的引用（删除功能早期没做级联）。 */
+  function repairRefs() {
+    var has = { person: {}, event: {}, temple: {}, sect: {}, mural: {} };
+    Object.keys(has).forEach(function (e) { (store[e] || []).forEach(function (r) { has[e][r.id] = 1; }); });
+    var fixed = 0;
+    function patch(e, row, payload) {
+      Object.assign(row, payload);
+      if (e === 'mural') syncMuralPersons(row);
+      if (e === 'event') syncEventPersons(row);
+      var byId = persist.patches[e] = persist.patches[e] || {};
+      byId[row.id] = Object.assign({}, byId[row.id], payload, { id: row.id });
+      recordPatch(e, row.id, payload);
+      fixed++;
+    }
+    store.mural.forEach(function (m) {
+      var pids = (m.personIds || []).filter(function (x) { return has.person[x]; });
+      if (pids.length !== (m.personIds || []).length) patch('mural', m, { personIds: pids });
+      var eids = (m.eventIds || []).filter(function (x) { return has.event[x]; });
+      if (eids.length !== (m.eventIds || []).length) patch('mural', m, { eventIds: eids });
+      if (m.templeId && !has.temple[m.templeId]) patch('mural', m, { templeId: '' });
+    });
+    store.event.forEach(function (ev) {
+      var pids = (ev.personIds || []).filter(function (x) { return has.person[x]; });
+      if (pids.length !== (ev.personIds || []).length) patch('event', ev, { personIds: pids });
+    });
+    store.sect.forEach(function (s) {
+      var pay = {};
+      if (s.founder && !has.person[s.founder]) pay.founder = '';
+      if (s.motherTemple && !has.temple[s.motherTemple]) pay.motherTemple = '';
+      if (Object.keys(pay).length) patch('sect', s, pay);
+    });
+    store.temple.forEach(function (t) {
+      var pay = {};
+      if (t.builder && !has.person[t.builder]) pay.builder = '';
+      if (t.sectId && !has.sect[t.sectId]) pay.sectId = '';
+      if (Object.keys(pay).length) patch('temple', t, pay);
+    });
+    store.person.forEach(function (p) {
+      if (p.sectId && !has.sect[p.sectId]) patch('person', p, { sectId: '' });
+    });
+    return fixed;
+  }
+
   /* --------------------------- 修改持久化 ---------------------------
    * 新增 / 修改 / 删除作为增量存到后端（tools/server.py 写入 data/overrides.json，
    * 并同步 js/data.overrides.js 供启动时同步加载），所有浏览器共享；
@@ -175,11 +302,23 @@
   var API_BASE = '/api';
   var FILE_MODE = location.protocol === 'file:';
   /* GitHub Pages 上没有 Python 后端，改用 Supabase REST 保存增量（表 overrides 单行 jsonb） */
-  var SUPABASE_URL = 'https://nxyzfdrahwmtphngssmy.supabase.co';
-  var SUPABASE_KEY = 'sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q';
+  var SUPABASE_URL = String(CONFIG.supabaseUrl || 'https://nxyzfdrahwmtphngssmy.supabase.co').replace(/\/+$/, '');
+  var SUPABASE_KEY = CONFIG.supabaseKey || 'sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q';
   /* 图片只存这一份文件（公开桶），数据里存 URL：内联 base64 会让每次保存都吞吐几 MB */
-  var STORAGE_BUCKET = 'uploads';
+  var STORAGE_BUCKET = CONFIG.storageBucket || 'uploads';
   var backend = 'local';
+  /* 云端行的乐观锁版本；读不到 rev 列时说明硬化 SQL 还没执行，退回旧的整行 upsert */
+  var cloudRev = 0;
+  var hasRevColumn = false;
+  var pendingRepair = /[?&]repair=1(&|$)/.test(location.search);
+
+  function auth() { return window.MuralAuth || null; }
+  function canEdit() { var a = auth(); return a ? a.canEdit() : true; }
+  function authToken() { var a = auth(); return a && a.token ? a.token() : null; }
+  function blockedReadOnly() {
+    if (window.UI && window.UI.toast) window.UI.toast('当前为只读浏览，登录后才能编辑');
+    return Promise.reject(new Error('read-only'));
+  }
   /* persist = 页面读到的完整视图；pending = 本页尚未确认写入云端的增量。
    * 云端保存只提交 pending，并与云端行做合并，避免旧页面用整份快照冲掉别人的改动。 */
   var persist = { v: 1, adds: {}, patches: {}, dels: {} };
@@ -375,6 +514,8 @@
       return Promise.resolve(false);
     }
     /* 批量修改会连续触发几十上百次：合并成一轮，执行时再取当时最新的 pending */
+    /* 访客只读：本机暂存不推送（登录后调用重试即可补同步） */
+    if (!canEdit()) return Promise.resolve(false);
     if (saveQueued) return saveQueue;
     saveQueued = true;
     saveQueue = saveQueue.then(function () {
@@ -409,10 +550,12 @@
     });
   }
 
-  function supabaseHeaders(extra) {
+  function supabaseHeaders(extra, token) {
     return Object.assign({
       apikey: SUPABASE_KEY,
-      Authorization: 'Bearer ' + SUPABASE_KEY,
+      /* 写入用登录用户的 access token（hardening.sql 后 anon 只能读）；
+       * 读取未登录时退回 publishable key */
+      Authorization: 'Bearer ' + (token || authToken() || SUPABASE_KEY),
       'Content-Type': 'application/json'
     }, extra || {});
   }
@@ -428,7 +571,7 @@
       method: 'POST',
       headers: {
         apikey: SUPABASE_KEY,
-        Authorization: 'Bearer ' + SUPABASE_KEY,
+        Authorization: 'Bearer ' + (authToken() || SUPABASE_KEY),
         'Content-Type': type
       },
       body: blob
@@ -472,51 +615,95 @@
     return Promise.resolve(node);
   }
 
-  function supabaseFetch() {
-    return fetch(SUPABASE_URL + '/rest/v1/overrides?select=payload&id=eq.1', {
+  /* 读云端行：优先连 rev 一起读（乐观锁需要）；硬化 SQL 还没执行时退回只读 payload。 */
+  function readOverrides(cols) {
+    return fetch(SUPABASE_URL + '/rest/v1/overrides?select=' + cols + '&id=eq.1', {
       headers: supabaseHeaders()
     }).then(function (res) {
-      if (!res.ok) throw new Error('HTTP ' + res.status);
-      return res.json();
-    }).then(function (rows) {
-      return rows && rows[0] ? rows[0].payload : null;
+      if (!res.ok) return { error: res.status };
+      return res.json().then(function (rows) { return { rows: rows }; });
+    });
+  }
+  function supabaseFetch() {
+    return readOverrides('payload,rev').then(function (out) {
+      if (!out.error) {
+        hasRevColumn = true;
+        var row = out.rows && out.rows[0];
+        return { payload: row ? (row.payload || null) : null, rev: row && typeof row.rev === 'number' ? row.rev : 0 };
+      }
+      return readOverrides('payload').then(function (out2) {
+        if (out2.error) throw new Error('HTTP ' + out2.error);
+        hasRevColumn = false;
+        var row2 = out2.rows && out2.rows[0];
+        return { payload: row2 ? (row2.payload || null) : null, rev: 0 };
+      });
     });
   }
 
+  function applySaveOk(merged, snapshot) {
+    cacheCloud(merged);
+    subtractDelta(pending, snapshot);
+    try { window.localStorage.removeItem(PENDING_KEY); } catch (e) {}
+    saveFailToastShown = false;
+    hideSyncWarning();
+    return true;
+  }
+
   /* 先读云端行，把本页增量合并上去再写回：只改自己动过的字段，
-   * 不会把其他页面/设备刚保存的保存程度等改动覆盖掉。 */
+   * 不会把其他页面/设备刚保存的保存程度等改动覆盖掉。
+   * 带 rev 条件更新（CAS）：写前读到的 rev 变了就重读重试，避免两个页面互相覆盖。 */
   function supabaseSave(snapshot) {
-    var remoteReady = supabaseFetch().then(function (remote) {
-      var merged = remote && remote.v === 1 ? mergeDelta(emptyDelta(), remote) : emptyDelta();
-      mergeDelta(merged, snapshot);
-      return merged;
-    });
-    return remoteReady.then(function (merged) {
-      /* 云端本体已无内联图，这一步主要清理旧暂存/历史数据里残留的 data: 图片，
-       * 转存成 Storage 文件后再落库；任何一张失败都宁可整轮失败也不写回 base64 */
-      return externalizeImages(merged, {}).then(function () { return merged; });
-    }).then(function (merged) {
-      return fetch(SUPABASE_URL + '/rest/v1/overrides', {
-        method: 'POST',
-        headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
-        body: JSON.stringify([{ id: 1, payload: merged, updated_at: new Date().toISOString() }])
-      }).then(function (res) {
-        if (!res.ok) {
-          return res.text().then(function (t) { throw new Error(t || ('HTTP ' + res.status)); });
-        }
-        cacheCloud(merged);
-        subtractDelta(pending, snapshot);
-        try { window.localStorage.removeItem(PENDING_KEY); } catch (e) {}
-        saveFailToastShown = false;
-        hideSyncWarning();
-        return true;
-      });
+    var a = auth();
+    var ready = a && a.ensureFresh ? a.ensureFresh() : Promise.resolve(null);
+    return ready.then(function (token) {
+      return attemptSave(token, snapshot, 0);
     }).catch(function (err) {
       console.warn('Supabase 保存失败，改存本机浏览器', err);
       showSyncWarning('本次修改尚未同步到云端（已暂存本机浏览器，联网后自动重试）。', true);
       try { window.localStorage.setItem(PENDING_KEY, JSON.stringify(pending)); } catch (e) {}
       notifySaveFailed();
       return false;
+    });
+  }
+
+  function attemptSave(token, snapshot, attempt) {
+    var merged;
+    return supabaseFetch().then(function (remote) {
+      merged = remote.payload && remote.payload.v === 1 ? mergeDelta(emptyDelta(), remote.payload) : emptyDelta();
+      mergeDelta(merged, snapshot);
+      cloudRev = remote.rev;
+      /* 云端本体已无内联图，这一步主要清理旧暂存/历史数据里残留的 data: 图片，
+       * 转存成 Storage 文件后再落库；任何一张失败都宁可整轮失败也不写回 base64 */
+      return externalizeImages(merged, {});
+    }).then(function () {
+      if (!hasRevColumn) return legacyUpsert(merged, snapshot);
+      return fetch(SUPABASE_URL + '/rest/v1/overrides?id=eq.1&rev=eq.' + cloudRev, {
+        method: 'PATCH',
+        headers: supabaseHeaders({ Prefer: 'return=representation' }, token),
+        body: JSON.stringify({ payload: merged })
+      }).then(function (res) {
+        if (!res.ok) return res.text().then(function (t) { throw new Error(t || ('HTTP ' + res.status)); });
+        return res.json();
+      }).then(function (rows) {
+        if (rows && rows.length) {
+          cloudRev = typeof rows[0].rev === 'number' ? rows[0].rev : cloudRev + 1;
+          return applySaveOk(merged, snapshot);
+        }
+        if (attempt >= 2) throw new Error('保存冲突：云端已被更新，请重试');
+        return attemptSave(token, snapshot, attempt + 1);
+      });
+    });
+  }
+
+  /* 硬化 SQL 未执行时的旧写入口：整行 upsert（没有并发保护，仅作过渡） */
+  function legacyUpsert(merged, snapshot) {
+    return fetch(SUPABASE_URL + '/rest/v1/overrides', {
+      method: 'POST',
+      headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }, authToken()),
+      body: JSON.stringify([{ id: 1, payload: merged, updated_at: new Date().toISOString() }])
+    }).then(function (res) {
+      if (!res.ok) return res.text().then(function (t) { throw new Error(t || ('HTTP ' + res.status)); });
+      return applySaveOk(merged, snapshot);
     });
   }
 
@@ -547,13 +734,16 @@
         backend = 'supabase';
         supabaseFetch().then(function (remote) {
           var touched = {};
-          if (remote && remote.v === 1) {
+          var payload = remote.payload;
+          cloudRev = remote.rev || 0;
+          if (payload && payload.v === 1) {
             ['adds', 'patches', 'dels'].forEach(function (k) {
-              Object.keys(remote[k] || {}).forEach(function (e) { touched[e] = 1; });
+              Object.keys(payload[k] || {}).forEach(function (e) { touched[e] = 1; });
             });
-            mergeDelta(persist, remote);
-            cacheCloud(remote);
+            mergeDelta(persist, payload);
+            cacheCloud(payload);
             applyPersist();
+            applyAssetBase();
             emit();
           }
           if (hadLocalPending) savePersist();
@@ -600,6 +790,7 @@
 
   loadPersist();
   applyPersist();
+  applyAssetBase();
   /* 本机待同步增量由 probeBackend 在确认后端后补推，避免用旧视图抢写云端 */
 
   if (FILE_MODE) {
@@ -636,6 +827,8 @@
     isDemo: false,
     ready: true,
     uploadImage: uploadImage,
+    canEdit: canEdit,
+    assetBase: ASSET_BASE,
     meta: DATA.meta || {},
     enums: ENUMS,
     regions: REGIONS,
@@ -687,8 +880,9 @@
     },
     create: function (entity, payload) {
       if (FILE_MODE) return blockedInFileMode();
+      if (!canEdit()) return blockedReadOnly();
       if (state.mode === 'http') return request('/' + entity, { method: 'POST', body: JSON.stringify(payload) });
-      var row = Object.assign({}, payload, { id: nextId(entity) });
+      var row = rowAssetBase(Object.assign({}, payload, { id: nextId(entity) }));
       if (!row.thumb) row.thumb = (row.images || [])[0] || '';
       store[entity].unshift(row);
       if (entity === 'mural') syncMuralPersons(row);
@@ -701,6 +895,7 @@
     },
     update: function (entity, id, payload) {
       if (FILE_MODE) return blockedInFileMode();
+      if (!canEdit()) return blockedReadOnly();
       if (state.mode === 'http') return request('/' + entity + '/' + id, { method: 'PUT', body: JSON.stringify(payload) });
       var idx = store[entity].findIndex(function (r) { return r.id === id; });
       if (idx < 0) return Promise.resolve(null);
@@ -718,12 +913,21 @@
     },
     remove: function (entity, id) {
       if (FILE_MODE) return blockedInFileMode();
+      if (!canEdit()) return blockedReadOnly();
       if (state.mode === 'http') return request('/' + entity + '/' + id, { method: 'DELETE' });
+      /* 先清理其他表里指向它的引用，并把这些改动作为补丁一起同步，
+       * 否则删除只在本机生效、云端下次合并又把悬空 id 带回来 */
+      var changes = scrubRefs(entity, id);
       removeRow(entity, id);
       if (persist.patches[entity]) delete persist.patches[entity][id];
       if (persist.adds[entity]) persist.adds[entity] = persist.adds[entity].filter(function (r) { return r.id !== id; });
       (persist.dels[entity] = persist.dels[entity] || []).push(id);
       recordDel(entity, id);
+      changes.forEach(function (c) {
+        var byId = persist.patches[c.entity] = persist.patches[c.entity] || {};
+        byId[c.id] = Object.assign({}, byId[c.id], c.payload, { id: c.id });
+        recordPatch(c.entity, c.id, c.payload);
+      });
       savePersist();
       emit();
       return Promise.resolve(true);
@@ -733,6 +937,7 @@
      * 人物无自有图时，卡片/详情由 fallbackThumbs 凭该标记取主图壁画展示。 */
     setMainMural: function (personId, muralId) {
       if (FILE_MODE) return blockedInFileMode();
+      if (!canEdit()) return blockedReadOnly();
       if (state.mode === 'http') return request('/relations/person-murals', { method: 'PUT', body: JSON.stringify({ personId: personId, muralId: muralId, isMain: true }) });
       store.personMural.forEach(function (r) {
         if (r.personId !== personId) return;

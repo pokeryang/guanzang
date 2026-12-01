@@ -14,7 +14,8 @@
   var events = [];
   var temples = [];
 
-  var cards = [];      /* [{ item, el, c, r }] */
+  var cards = [];      /* 已挂载的卡片 [{ item, el, c, r }] */
+  var cardsById = {};  /* id -> rec，用于批量修改/选择回填 */
 
   var state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
   var emptyNode = null;
@@ -114,9 +115,18 @@
   var batchBar = null;
   var dragGuard = 0;
 
+  /* 窗口化后卡片可能未挂载：按 id 从可见集合取数据，元素只在挂载时存在 */
   function selectedList() {
     var out = [];
-    cards.forEach(function (rec) { if (selected[rec.item.id]) out.push(rec); });
+    Object.keys(selected).forEach(function (id) {
+      var item = itemIndex[id];
+      var el = cardsById[id] ? cardsById[id].el : null;
+      if (!item) {
+        var rec = cards.filter(function (r) { return r.item.id === id; })[0];
+        if (rec) { item = rec.item; el = rec.el; }
+      }
+      if (item) out.push({ id: id, item: item, el: el });
+    });
     return out;
   }
 
@@ -188,7 +198,8 @@
       return chain.then(function () {
         return API.update('mural', rec.item.id, patch).then(function (fresh) {
           rec.item = Object.assign({}, rec.item, fresh || {}, patch);
-          rec.el.innerHTML = cardInner(rec.item);
+          /* 窗口化后卡片可能已卸载，元素存在时才刷新内容 */
+          if (rec.el) rec.el.innerHTML = cardInner(rec.item);
           /* 分批模式按 murals 重建可见集合，源数组也要同步 */
           for (var i = 0; i < murals.length; i++) {
             if (murals[i].id === rec.item.id) { murals[i] = rec.item; break; }
@@ -299,40 +310,90 @@
     syncFilterClip();
   }
 
-  /* 分批渲染（仅 ?perf=batch）：一次只建一屏多的卡，滚动接近底部再补下一批，
-     避免 1400+ 张卡在首屏就全部生成 DOM 和合成层 */
-  var BATCH = 96;
-  var visibleItems = [];
-  var rendered = 0;
+  /* 窗口化虚拟滚动（仅 ?perf=batch）：只挂载视口上下各 2 行的卡，
+     画布高度按全部可见项撑满，滚动距离与滚动条位置仍是真实的；
+     切出窗口的行连同 IntersectionObserver 一起卸载，DOM 与合成层数量恒定在一屏多 */
+  var OVERSCAN_ROWS = 2;
+  var visibleItems = [];   /* 当前筛选下的全部可见项（不只是已挂载的） */
+  var itemIndex = {};      /* id -> item，卡片未挂载时也能回填数据 */
+  var mountedRows = {};    /* 行号 -> [rec]，窗口内已挂载的行 */
+  var viewCols = 0;
+  var scrollRaf = 0;
 
-  /* 高度只按已渲染的卡数算：画布随补批长高，滚动接近当前底部才触发下一批；
-     按总数撑满会让补批条件永远够不到，中间留下大片空画布 */
-  function setPlaneSize(cols, count) {
-    var rows = Math.ceil(count / cols);
+  function isBatch() { return !!(window.PERF && window.PERF.batch); }
+
+  function setPlaneSize() {
+    var cols = viewCols || colsFor();
+    var rows = Math.ceil(visibleItems.length / cols);
     plane.style.width = (cols * PITCH_X - GAP_X) + 'px';
     plane.style.height = (TOP + rows * PITCH_Y + 152) + 'px';
   }
 
-  function appendBatch() {
-    if (!plane || rendered >= visibleItems.length) return;
-    var cols = colsFor();
-    var end = Math.min(rendered + BATCH, visibleItems.length);
-    for (var i = rendered; i < end; i++) {
+  function mountRow(r, cols) {
+    if (mountedRows[r]) return;
+    var start = r * cols;
+    var end = Math.min(start + cols, visibleItems.length);
+    if (start >= end) return;
+    var list = [];
+    for (var i = start; i < end; i++) {
       var item = visibleItems[i];
       var el = card(item, i);
       plane.appendChild(el);
-      var rec = { item: item, el: el, c: 0, r: 0, vis: true };
+      var rec = { item: item, el: el, c: 0, r: r };
       el.__rec = rec;
-      cards.push(rec);
       place(rec, i, cols);
+      if (selected[item.id]) el.classList.add('is-selected');
+      cardsById[item.id] = rec;
+      list.push(rec);
+      cards.push(rec);
     }
-    rendered = end;
-    setPlaneSize(cols, rendered);
+    mountedRows[r] = list;
+  }
+
+  function unmountRow(r) {
+    var list = mountedRows[r];
+    if (!list) return;
+    delete mountedRows[r];
+    list.forEach(function (rec) {
+      if (thumbIO) thumbIO.unobserve(rec.el);
+      if (rec.el.parentNode) rec.el.parentNode.removeChild(rec.el);
+      if (cardsById[rec.item.id] === rec) delete cardsById[rec.item.id];
+    });
+    cards = cards.filter(function (rec) { return list.indexOf(rec) < 0; });
+  }
+
+  function unmountAll() {
+    Object.keys(mountedRows).forEach(function (r) { unmountRow(parseInt(r, 10)); });
+    cards = [];
+    cardsById = {};
+    mountedRows = {};
+  }
+
+  /* 按当前滚动位置重算窗口：先卸载窗口外的行，再补挂窗口内的行 */
+  function updateWindow(force) {
+    if (!plane || !visibleItems.length) return;
+    var cols = viewCols || colsFor();
+    var rows = Math.ceil(visibleItems.length / cols);
+    var scrollTop = scrollEl ? scrollEl.scrollTop : 0;
+    var viewH = scrollEl ? scrollEl.clientHeight : 0;
+    var first = Math.floor((scrollTop - TOP) / PITCH_Y) - OVERSCAN_ROWS;
+    var last = Math.floor((scrollTop + viewH - TOP) / PITCH_Y) + OVERSCAN_ROWS;
+    if (first < 0) first = 0;
+    if (last > rows - 1) last = rows - 1;
+    Object.keys(mountedRows).forEach(function (k) {
+      var r = parseInt(k, 10);
+      if (r < first || r > last) unmountRow(r);
+    });
+    for (var r = first; r <= last; r++) mountRow(r, cols);
+    if (force) syncFilterClip();
   }
 
   function onScroll() {
-    if (!plane || rendered >= visibleItems.length) return;
-    if (scrollEl.scrollTop + scrollEl.clientHeight > plane.offsetHeight - 900) appendBatch();
+    if (!plane || scrollRaf) return;
+    scrollRaf = requestAnimationFrame(function () {
+      scrollRaf = 0;
+      updateWindow(false);
+    });
   }
 
   function clearEmpty() {
@@ -375,20 +436,31 @@
     layoutAll(visible);
   }
 
-  /* 分批路径：筛选变化时重建可见集合，只先建第一批 */
+  /* 分批路径：筛选变化时重建可见集合与项目索引，只挂载首屏窗口 */
   function applyViewBatch(resetScroll) {
     visibleItems = murals.filter(matches);
-    rendered = 0;
+    itemIndex = {};
+    visibleItems.forEach(function (m) { itemIndex[m.id] = m; });
+    /* 已选但被筛掉的卡不再参与批量修改，避免计数与可见选择不一致 */
+    Object.keys(selected).forEach(function (id) {
+      if (!itemIndex[id]) delete selected[id];
+    });
+    unmountAll();
     plane.innerHTML = '';
-    cards = [];
     clearEmpty();
-    if (!visibleItems.length) { showEmpty(); return; }
+    viewCols = scrollEl && scrollEl.clientWidth > 0 ? colsFor() : (viewCols || colsFor());
+    if (!visibleItems.length) {
+      plane.style.width = '0px';
+      plane.style.height = '0px';
+      showEmpty();
+      return;
+    }
     if (resetScroll && scrollEl) scrollEl.scrollTop = 0;
-    appendBatch();
+    setPlaneSize();
+    updateWindow(true);
+    updateBatchBar();
     syncFilterClip();
   }
-
-  function isBatch() { return !!(window.PERF && window.PERF.batch); }
 
   /* 按当前筛选 + 搜索词重建可见集合 */
   function applyView(resetScroll) {
@@ -397,15 +469,19 @@
     applyViewAll();
   }
 
-  /* 窗口尺寸变化：只重排已创建的卡片，不重建 */
+  /* 窗口尺寸变化：列数变了就重挂窗口，否则只按新视口重算挂载范围 */
   function relayout() {
     if (!plane) { syncFilterClip(); return; }
     if (!isBatch()) { applyViewAll(); return; }
     if (!visibleItems.length) { syncFilterClip(); return; }
     var cols = colsFor();
-    cards.forEach(function (rec, i) { place(rec, i, cols); });
-    setPlaneSize(cols, rendered);
-    syncFilterClip();
+    if (cols !== viewCols) {
+      viewCols = cols;
+      unmountAll();
+      plane.innerHTML = '';
+      setPlaneSize();
+    }
+    updateWindow(true);
   }
 
   /* 三项均布：左 logo / 中间筛选 / 右侧按钮。可用宽度放不下四项筛选时，
@@ -715,12 +791,18 @@
       buildFilters();
       root.innerHTML = '';
       cards = [];
+      cardsById = {};
+      mountedRows = {};
+      itemIndex = {};
+      visibleItems = [];
+      viewCols = 0;
+      scrollRaf = 0;
       plane = null;
       emptyNode = null;
       selecting = false;
       selected = {};
       batchBar = null;
-      thumbIO = null;
+      if (thumbIO) { thumbIO.disconnect(); thumbIO = null; }
 
       scrollEl = UI.el('div', 'mural');
       plane = UI.el('div', 'mural__plane');
