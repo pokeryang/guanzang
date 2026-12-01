@@ -177,6 +177,8 @@
   /* GitHub Pages 上没有 Python 后端，改用 Supabase REST 保存增量（表 overrides 单行 jsonb） */
   var SUPABASE_URL = 'https://nxyzfdrahwmtphngssmy.supabase.co';
   var SUPABASE_KEY = 'sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q';
+  /* 图片只存这一份文件（公开桶），数据里存 URL：内联 base64 会让每次保存都吞吐几 MB */
+  var STORAGE_BUCKET = 'uploads';
   var backend = 'local';
   /* persist = 页面读到的完整视图；pending = 本页尚未确认写入云端的增量。
    * 云端保存只提交 pending，并与云端行做合并，避免旧页面用整份快照冲掉别人的改动。 */
@@ -415,6 +417,61 @@
     }, extra || {});
   }
 
+  /* --------------------------- 图片存储 ---------------------------
+   * 纯静态托管没有上传后端时，图片直接传进 Supabase Storage 公开桶，
+   * 返回可公开访问的 URL；数据里只保存 URL，永远不再内联 base64。 */
+  function uploadImage(blob) {
+    var type = blob.type || 'image/jpeg';
+    var ext = type.indexOf('png') >= 0 ? 'png' : (type.indexOf('webp') >= 0 ? 'webp' : 'jpg');
+    var name = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + '.' + ext;
+    return fetch(SUPABASE_URL + '/storage/v1/object/' + STORAGE_BUCKET + '/' + name, {
+      method: 'POST',
+      headers: {
+        apikey: SUPABASE_KEY,
+        Authorization: 'Bearer ' + SUPABASE_KEY,
+        'Content-Type': type
+      },
+      body: blob
+    }).then(function (res) {
+      if (!res.ok) {
+        return res.text().then(function (t) { throw new Error('上传失败 ' + (t || res.status)); });
+      }
+      return SUPABASE_URL + '/storage/v1/object/public/' + STORAGE_BUCKET + '/' + name;
+    });
+  }
+
+  function dataUrlToBlob(uri) {
+    var comma = uri.indexOf(',');
+    var mime = (uri.slice(0, comma).match(/data:([^;]+)/) || [])[1] || 'image/jpeg';
+    var bin = window.atob(uri.slice(comma + 1));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new Blob([bytes], { type: mime });
+  }
+
+  /* 旧版本/离线时暂存的改动里可能还夹着 data: 图片：写入云端前统一转成文件 URL。
+   * 同一串只传一次；任何一张上传失败就整体失败，pending 原样保留等下次再试。 */
+  function externalizeImages(node, memo) {
+    if (typeof node === 'string') {
+      if (node.indexOf('data:image') !== 0) return Promise.resolve(node);
+      if (memo[node]) return memo[node];
+      memo[node] = uploadImage(dataUrlToBlob(node)).then(null, function (err) {
+        delete memo[node];
+        throw err;
+      });
+      return memo[node];
+    }
+    if (node && typeof node === 'object') {
+      var keys = Object.keys(node);
+      return keys.reduce(function (chain, key) {
+        return chain.then(function () {
+          return externalizeImages(node[key], memo);
+        }).then(function (v) { node[key] = v; });
+      }, Promise.resolve()).then(function () { return node; });
+    }
+    return Promise.resolve(node);
+  }
+
   function supabaseFetch() {
     return fetch(SUPABASE_URL + '/rest/v1/overrides?select=payload&id=eq.1', {
       headers: supabaseHeaders()
@@ -435,6 +492,10 @@
       return merged;
     });
     return remoteReady.then(function (merged) {
+      /* 云端本体已无内联图，这一步主要清理旧暂存/历史数据里残留的 data: 图片，
+       * 转存成 Storage 文件后再落库；任何一张失败都宁可整轮失败也不写回 base64 */
+      return externalizeImages(merged, {}).then(function () { return merged; });
+    }).then(function (merged) {
       return fetch(SUPABASE_URL + '/rest/v1/overrides', {
         method: 'POST',
         headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
@@ -574,6 +635,7 @@
     mode: state.mode,
     isDemo: false,
     ready: true,
+    uploadImage: uploadImage,
     meta: DATA.meta || {},
     enums: ENUMS,
     regions: REGIONS,

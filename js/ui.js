@@ -1351,15 +1351,6 @@
     });
   }
 
-  function blobToDataURL(blob) {
-    return new Promise(function (resolve) {
-      var reader = new FileReader();
-      reader.onload = function () { resolve(reader.result); };
-      reader.onerror = function () { resolve(''); };
-      reader.readAsDataURL(blob);
-    });
-  }
-
   function storeImage(file) {
     return compressImage(file).then(function (blob) {
       if (!blob) return '';
@@ -1371,8 +1362,13 @@
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return res.json();
       }).then(function (data) {
-        return data && data.url ? data.url : blobToDataURL(blob);
-      }).catch(function () { return blobToDataURL(blob); });
+        if (!data || !data.url) throw new Error('no url');
+        return data.url;
+      }).catch(function () {
+        /* 静态托管没有 /api/upload：传 Supabase Storage 换成文件 URL，
+         * 绝不回退成内联 base64（否则每次保存都要连图片一起吞吐，慢网必失败） */
+        return window.MuralAPI.uploadImage(blob);
+      });
     });
   }
 
@@ -1527,6 +1523,8 @@
             if (!src || modalState.images.length >= max) return;
             modalState.images.push(src);
             refreshImages(body);
+          }, function () {
+            toast('图片上传失败，请检查网络后重试');
           });
         });
         input.value = '';
