@@ -66,7 +66,10 @@
     el.innerHTML =
       '<img class="figure-card__img" alt="" draggable="false" decoding="async" data-src="' + UI.esc(cardSrc(item)) + '"' +
         (alt ? ' data-alt-src="' + UI.esc(alt) + '"' : '') + '>' +
-      '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
+      '<span class="figure-card__title">' +
+        '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
+        (item.model3dUrl ? '<span class="figure-card__3d">360°旋转</span>' : '') +
+      '</span>' +
       '<span class="figure-card__intro">' + UI.esc(item.intro || '') + '</span>';
     if (alt) {
       var img = el.querySelector('.figure-card__img');
@@ -107,7 +110,8 @@
      用于甲方单独指定的位置，重导 Excel 也不会丢 */
   var MANUAL_PLACEMENT = [
     { id: 'P028', before: 'P192' }, /* 普贤王如来 → 燃灯佛与宝生佛之间 */
-    { id: 'P039', before: 'P027' }  /* 普贤菩萨 → 金刚萨埵与十一面观音之间 */
+    { id: 'P039', before: 'P027' }, /* 普贤菩萨 → 金刚萨埵与十一面观音之间 */
+    { id: 'P018', after: 'P270' }   /* 金刚亥母 → 大孔雀佛母之后 */
   ];
   function placeManual(list) {
     var out = list.slice();
@@ -117,12 +121,13 @@
       if (from < 0) return;
       var item = out.splice(from, 1)[0];
       var to = -1;
-      out.forEach(function (p, i) { if (p.id === rule.before) to = i; });
+      var anchorId = rule.before || rule.after;
+      out.forEach(function (p, i) { if (p.id === anchorId) to = i; });
       if (to < 0 || personRank(item) !== personRank(out[to])) {
         out.splice(from, 0, item);
         return;
       }
-      out.splice(to, 0, item);
+      out.splice(rule.after ? to + 1 : to, 0, item);
     });
     return out;
   }

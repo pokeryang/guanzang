@@ -282,15 +282,37 @@
   will-change: transform;
 }
 .figure-card:hover .figure-card__img { transform: scale(1.035); filter: brightness(1.06); }
+.figure-card__title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  max-width: 300px;
+}
 .figure-card__name {
   font-size: 28px;
   line-height: 39px;
   font-weight: 500;
   color: var(--ink);
   max-width: 300px;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+/* 有 360° 视频的卡片角标：设计稿 47:14346「360°旋转」金渐变胶囊 58×18 / r2 / 12px */
+.figure-card__3d {
+  flex: none;
+  width: 58px;
+  height: 18px;
+  border-radius: 2px;
+  background: linear-gradient(270deg, #B58A53 0%, #FFD586 99%);
+  color: #080808;
+  font-size: 12px;
+  line-height: 18px;
+  font-weight: 500;
+  text-align: center;
+  white-space: nowrap;
 }
 .figure-card__intro {
   font-size: 14px;

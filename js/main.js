@@ -352,10 +352,23 @@
     });
   }
 
+  /* 防保存：屏蔽图片/视频的右键菜单与拖拽；截图、录屏、开发者工具无法从网页侧阻止 */
+  function protectMedia() {
+    document.addEventListener('contextmenu', function (e) {
+      var t = e.target;
+      if (t && t.closest && t.closest('img, video')) e.preventDefault();
+    });
+    document.addEventListener('dragstart', function (e) {
+      var t = e.target;
+      if (t && /^(IMG|VIDEO)$/.test(t.tagName)) e.preventDefault();
+    });
+  }
+
   /* ------------------------------ 启动 -------------------------------- */
   function boot() {
     applyAuthUI();
     guardPinch();
+    protectMedia();
     bindTapFallback();
     initSearch();
     var mods = window.Tabs || {};

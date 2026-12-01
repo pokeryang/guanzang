@@ -641,3 +641,10 @@ body[data-role="guest"] .mural-batch { display: none; }
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
 }
+
+/* 图片/视频防保存（只能提高门槛：去掉 iOS 长按菜单与桌面拖拽，截图/录屏无法拦截） */
+img, video {
+  -webkit-touch-callout: none;
+  -webkit-user-drag: none;
+  user-select: none;
+}
