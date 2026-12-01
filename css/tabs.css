@@ -924,6 +924,8 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 
 /* 人物轨道：两组相同卡片无缝循环 */
 .figure__group { display: flex; gap: 100px; flex: none; }
+/* 每排最后一张卡右侧留 80px，滑到尽头时不贴视口右缘（measureRow 按 offsetWidth 计入） */
+.figure__group .figure-card:last-child { margin-right: 80px; }
 .figure__track { gap: 100px; }
 .figure.is-dragging { cursor: grabbing; }
 .figure.is-dragging * { pointer-events: none; user-select: none; }
