@@ -168,6 +168,8 @@
    * 并同步 js/data.overrides.js 供启动时同步加载），所有浏览器共享；
    * 后端不可用时退回 localStorage，只保存在本机浏览器。 */
   var PENDING_KEY = 'mural.pending.v1';
+  /* 云端增量在本机的缓存：刷新时先用它渲染最新值，后台再拉云端校准，避免先闪旧种子数据 */
+  var CLOUD_CACHE_KEY = 'mural.cloud.v1';
   /* 旧版把整份快照写进 localStorage；整份回写会覆盖其他页面/设备的改动，仅清理不再读取 */
   var STORE_KEY = 'mural.local.v1';
   var API_BASE = '/api';
@@ -328,10 +330,20 @@
 
   var hadLocalPending = false;
 
+  function cacheCloud(delta) {
+    if (!delta || delta.v !== 1) return;
+    try { window.localStorage.setItem(CLOUD_CACHE_KEY, JSON.stringify(delta)); } catch (e) {}
+  }
+
   function loadPersist() {
     if (window.MURAL_OVERRIDES && window.MURAL_OVERRIDES.v === 1) {
       persist = mergeDelta(emptyDelta(), window.MURAL_OVERRIDES);
     }
+    /* 上次拉到的云端增量先合入：刷新时首屏直接是最新值，不再先闪旧种子数据 */
+    try {
+      var cloudRaw = window.localStorage.getItem(CLOUD_CACHE_KEY);
+      if (cloudRaw) mergeDelta(persist, JSON.parse(cloudRaw));
+    } catch (e) { /* 缓存损坏时忽略，仍走云端拉取 */ }
     /* 上次没写进云端/后端的增量，叠加到视图并保留在 pending 里等联网后补推 */
     try {
       var raw = window.localStorage.getItem(PENDING_KEY);
@@ -427,16 +439,17 @@
         method: 'POST',
         headers: supabaseHeaders({ Prefer: 'resolution=merge-duplicates,return=minimal' }),
         body: JSON.stringify([{ id: 1, payload: merged, updated_at: new Date().toISOString() }])
+      }).then(function (res) {
+        if (!res.ok) {
+          return res.text().then(function (t) { throw new Error(t || ('HTTP ' + res.status)); });
+        }
+        cacheCloud(merged);
+        subtractDelta(pending, snapshot);
+        try { window.localStorage.removeItem(PENDING_KEY); } catch (e) {}
+        saveFailToastShown = false;
+        hideSyncWarning();
+        return true;
       });
-    }).then(function (res) {
-      if (!res.ok) {
-        return res.text().then(function (t) { throw new Error(t || ('HTTP ' + res.status)); });
-      }
-      subtractDelta(pending, snapshot);
-      try { window.localStorage.removeItem(PENDING_KEY); } catch (e) {}
-      saveFailToastShown = false;
-      hideSyncWarning();
-      return true;
     }).catch(function (err) {
       console.warn('Supabase 保存失败，改存本机浏览器', err);
       showSyncWarning('本次修改尚未同步到云端（已暂存本机浏览器，联网后自动重试）。', true);
@@ -478,6 +491,7 @@
               Object.keys(remote[k] || {}).forEach(function (e) { touched[e] = 1; });
             });
             mergeDelta(persist, remote);
+            cacheCloud(remote);
             applyPersist();
             emit();
           }
