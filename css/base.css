@@ -360,9 +360,12 @@ body.is-booting .nav__glider { transition: none; }
 /* hidden 属性会被 .btn-glass 的 display 覆盖，这里明确兜底 */
 .btn-glass[hidden] { display: none !important; }
 
-/* 登录弹窗（复用 .modal 结构，仅补表单与提示） */
+/* 登录弹窗（复用 .modal 结构，仅补表单与提示）
+   间距按设计稿 144:6191：标题与表单 32，表单行间 12，标签与输入垂直居中 */
 .auth-body { display: block; }
-.auth-hint { margin: 6px 0 0; font-size: 13px; line-height: 18px; color: var(--ink-50); }
+.modal__body.auth-body { margin-top: 32px; }
+.auth-body .form-row__label { padding-top: 0; }
+.auth-hint { margin: 0; font-size: 13px; line-height: 18px; color: var(--ink-50); }
 .auth-error { margin: 0 0 12px; font-size: 13px; line-height: 18px; color: #FF8080; }
 
 /* 窄窗：导航三块继续均布，收紧 tab / 按钮的横向留白，保证 tab 与右侧按钮同时可见 */
