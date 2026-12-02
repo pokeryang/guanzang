@@ -338,6 +338,87 @@ body.is-booting .nav__glider { transition: none; }
 /* hidden 属性会被 .btn-glass 的 display 覆盖，这里明确兜底 */
 .btn-glass[hidden] { display: none !important; }
 
+/* 加功德：搜索左侧的木鱼按钮，点击下压回弹，+1 从图标处上浮消散 */
+.merit {
+  position: relative;
+  flex: none;
+  pointer-events: auto;
+  height: 36px;
+  padding: 8px 14px;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 20px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+.merit:hover { background: rgba(255, 255, 255, .06); }
+.merit:active { background: rgba(255, 255, 255, .12); }
+.merit__ico {
+  width: 18px;
+  height: 18px;
+  color: #E3C07C;
+  transform-origin: 50% 82%;
+}
+.merit__label { white-space: nowrap; }
+.merit__count {
+  min-width: 1ch;
+  font-weight: 400;
+  color: #E3C07C;
+  font-variant-numeric: tabular-nums;
+}
+.merit__fx {
+  position: absolute;
+  left: 21px;
+  top: calc(100% + 10px);
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+.merit__plus {
+  position: absolute;
+  left: -8px;
+  bottom: 0;
+  font-size: 14px;
+  line-height: 16px;
+  font-weight: 600;
+  color: #F0CE8C;
+  white-space: nowrap;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, .75);
+  animation: meritPlus 1s var(--ease-out) forwards;
+  will-change: transform, opacity;
+}
+.merit__ring {
+  position: absolute;
+  left: -9px;
+  bottom: -9px;
+  width: 18px;
+  height: 18px;
+  border: 1px solid rgba(240, 206, 140, .85);
+  border-radius: 50%;
+  animation: meritRing .52s var(--ease-out) forwards;
+}
+@keyframes meritPlus {
+  0% { opacity: 0; transform: translate3d(0, 6px, 0) scale(.7); }
+  14% { opacity: 1; transform: translate3d(0, 0, 0) scale(1.06); }
+  68% { opacity: 1; }
+  100% { opacity: 0; transform: translate3d(0, -50px, 0) scale(1.12); }
+}
+@keyframes meritRing {
+  0% { transform: scale(.55); opacity: .85; }
+  100% { transform: scale(2); opacity: 0; }
+}
+.merit__ico.is-knock { animation: meritKnock .42s var(--ease-out); }
+@keyframes meritKnock {
+  0% { transform: rotate(0) scale(1); }
+  28% { transform: rotate(-8deg) scale(.84); }
+  58% { transform: rotate(3.5deg) scale(1.08); }
+  80% { transform: rotate(-1.5deg) scale(.98); }
+  100% { transform: rotate(0) scale(1); }
+}
+
 /* 登录弹窗（复用 .modal 结构，仅补表单）
    间距按设计稿 144:6191：标题与表单 32，表单行间 12，标签与输入垂直居中 */
 .auth-body { display: block; }
@@ -626,4 +707,20 @@ img, video {
   -webkit-touch-callout: none;
   -webkit-user-drag: none;
   user-select: none;
+  -webkit-user-select: none;
+}
+/* 图片本身不接收指针事件：长按/右键落在卡片或图片容器上，浏览器不再给出「存储图像」；
+   点击查看、横向拖拽、放大仍由父级容器处理 */
+img { pointer-events: none; }
+.d-thumb__img { pointer-events: none; }
+
+/* 加功德随导航收窄：<1100 收起文字，<480 连计数一起收起（点按后提示总数） */
+@media (max-width: 1099px) {
+  .merit__label { display: none; }
+  .nav__actions .merit { padding-left: 12px; padding-right: 12px; }
+}
+@media (max-width: 479px) {
+  .merit__count { display: none; }
+  .nav__actions .merit { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
+  .merit__fx { left: 50%; }
 }
