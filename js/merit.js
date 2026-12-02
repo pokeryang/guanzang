@@ -15,6 +15,7 @@
   var backoff = 400;
   var toastAt = 0;
   var fxSlot = 0;
+  var spinAnim = null;
   var btn, countEl, fxEl, icoEl;
 
   function readInt(key) {
@@ -48,11 +49,31 @@
     if (window.UI && UI.toast) UI.toast(msg);
   }
 
-  function knock() {
+  /* 从当前角度继续，连点时不会突然跳回 0°，每次点击都完整转一圈 */
+  function currentDeg(el) {
+    var t = window.getComputedStyle(el).transform;
+    if (!t || t === 'none') return 0;
+    var m = t.match(/matrix\(([^)]+)\)/);
+    if (!m) return 0;
+    var p = m[1].split(',');
+    var deg = Math.atan2(parseFloat(p[1]), parseFloat(p[0])) * 180 / Math.PI;
+    return (deg % 360 + 360) % 360;
+  }
+
+  function spin() {
     if (!icoEl) return;
-    icoEl.classList.remove('is-knock');
-    void icoEl.offsetWidth;
-    icoEl.classList.add('is-knock');
+    if (!icoEl.animate) {
+      icoEl.classList.remove('is-spin');
+      void icoEl.offsetWidth;
+      icoEl.classList.add('is-spin');
+      return;
+    }
+    var from = currentDeg(icoEl);
+    if (spinAnim) spinAnim.cancel();
+    spinAnim = icoEl.animate([
+      { transform: 'rotate(' + from + 'deg)' },
+      { transform: 'rotate(' + (from + 360) + 'deg)' }
+    ], { duration: 620, easing: 'cubic-bezier(.3, .72, .25, 1)' });
   }
 
   function dropLater(node, ms) {
@@ -125,7 +146,7 @@
     pending += 1;
     save();
     render();
-    knock();
+    spin();
     spawnFx();
     if (window.innerWidth < 480) toast('功德 +1 · 全站 ' + fmt(total()));
     schedule();
