@@ -696,6 +696,15 @@
 .field input:-webkit-autofill:focus {
   -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, .62) inset;
 }
+.field input:autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 1000px rgba(0, 0, 0, .5) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+.field input:autofill:focus {
+  box-shadow: 0 0 0 1000px rgba(0, 0, 0, .62) inset;
+}
 /* 统一选择器：触发器与输入框同盒模型，选中值白色、占位 30% */
 .field__picker {
   display: flex;
