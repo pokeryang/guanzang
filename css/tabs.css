@@ -221,6 +221,33 @@
   white-space: nowrap;
 }
 
+/* 桌面档位：400(设计稿) → 380 → 360 → 340，逐档收卡宽与内边距，
+   让 800–1439 之间也有过渡，不会从手机档位直接跳到 1440 设计稿 */
+@media (min-width: 800px) and (max-width: 1023px) {
+  .sect-card { flex-basis: 340px; width: 340px; }
+  .sect-card__body { left: 40px; right: 40px; bottom: 64px; gap: 14px; }
+  .sect-card__name { font-size: 26px; line-height: 36px; }
+  .sect-card__stats { gap: 24px; }
+  .sect-stat { width: auto !important; }
+  .sect-stat abbr, .sect-stat b { font-size: 14px; line-height: 20px; }
+}
+
+@media (min-width: 1024px) and (max-width: 1199px) {
+  .sect-card { flex-basis: 360px; width: 360px; }
+  .sect-card__body { left: 56px; right: 56px; bottom: 72px; gap: 14px; }
+  .sect-card__name { font-size: 27px; line-height: 38px; }
+  .sect-card__stats { gap: 30px; }
+  .sect-stat { width: auto !important; }
+  .sect-stat abbr, .sect-stat b { font-size: 15px; line-height: 21px; }
+}
+
+@media (min-width: 1200px) and (max-width: 1439px) {
+  .sect-card { flex-basis: 380px; width: 380px; }
+  .sect-card__body { left: 68px; right: 68px; bottom: 76px; }
+  .sect-card__stats { gap: 34px; }
+  .sect-stat { width: auto !important; }
+}
+
 /* 手机：教派卡按视口收窄（最多 400，窄屏 70vw），一屏能多露出一张；
    对应收小卡内边距、名称与字段，避免三列统计挤出卡片 */
 @media (max-width: 799px) {
