@@ -344,7 +344,8 @@ body.is-booting .nav__glider { transition: none; }
   flex: none;
   pointer-events: auto;
   height: 36px;
-  padding: 8px 20px;
+  padding: 8px 20px 8px 18px;
+  gap: 4px;
   border-radius: var(--r-pill);
   background: transparent;
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2);
