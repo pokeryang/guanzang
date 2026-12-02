@@ -357,8 +357,9 @@
     closeLogin();
     syncButton();
     var admin = isAdmin();
-    if (window.UI && UI.toast) UI.toast(admin ? '管理员已登录' : '已登录，可以收藏了');
-    if (!admin && window.MuralProfile && window.MuralProfile.open) {
+    var fromFav = !admin && window.MuralFav && window.MuralFav.hasPending && window.MuralFav.hasPending();
+    if (window.UI && UI.toast) UI.toast(admin ? '管理员已登录' : (fromFav ? '已登录，正在收藏' : '已登录，可以收藏了'));
+    if (!admin && !fromFav && window.MuralProfile && window.MuralProfile.open) {
       setTimeout(function () { window.MuralProfile.open(); }, 260);
     }
   }
