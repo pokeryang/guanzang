@@ -15,8 +15,14 @@
   var backoff = 400;
   var toastAt = 0;
   var fxSlot = 0;
-  var spinAnim = null;
+  var swingAnim = null;
+  var tubeAnim = null;
   var btn, countEl, fxEl, icoEl;
+  var SWING_EASE = 'cubic-bezier(.3,.5,.3,1)';
+  var TUBE_EASE = 'cubic-bezier(.15,.8,.25,1)';
+  var SWING_MS = 1220;
+  var TUBE_MS = 1050;
+  var TUBE_STEP = 10.8;
 
   function readInt(key) {
     try {
@@ -49,31 +55,47 @@
     if (window.UI && UI.toast) UI.toast(msg);
   }
 
-  /* 从当前角度继续，连点时不会突然跳回 0°，每次点击都完整转一圈 */
-  function currentDeg(el) {
+  /* 转经筒：筒心阻尼甩动 + 筒身竖纹扫过。
+     连点从当前角度/位移续接；竖纹每次恰好走 3 个间距，首尾图案同相，不会跳变 */
+  function matrixOf(el) {
     var t = window.getComputedStyle(el).transform;
-    if (!t || t === 'none') return 0;
+    if (!t || t === 'none') return null;
     var m = t.match(/matrix\(([^)]+)\)/);
-    if (!m) return 0;
+    if (!m) return null;
     var p = m[1].split(',');
-    var deg = Math.atan2(parseFloat(p[1]), parseFloat(p[0])) * 180 / Math.PI;
-    return (deg % 360 + 360) % 360;
+    return { a: parseFloat(p[0]), b: parseFloat(p[1]), tx: parseFloat(p[4]) };
   }
 
-  function spin() {
-    if (!icoEl) return;
-    if (!icoEl.animate) {
-      icoEl.classList.remove('is-spin');
-      void icoEl.offsetWidth;
-      icoEl.classList.add('is-spin');
-      return;
-    }
-    var from = currentDeg(icoEl);
-    if (spinAnim) spinAnim.cancel();
-    spinAnim = icoEl.animate([
-      { transform: 'rotate(' + from + 'deg)' },
-      { transform: 'rotate(' + (from + 360) + 'deg)' }
-    ], { duration: 620, easing: 'cubic-bezier(.3, .72, .25, 1)' });
+  function swing() {
+    if (!icoEl || !icoEl.animate) return;
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    var body = icoEl.querySelector('.pw-swing');
+    var tube = icoEl.querySelector('.pw-tube');
+    if (!body || !tube) return;
+
+    var m = matrixOf(body);
+    var from = m ? Math.atan2(m.b, m.a) * 180 / Math.PI : 0;
+    if (swingAnim) swingAnim.cancel();
+    swingAnim = body.animate([
+      { transform: 'rotate(' + from + 'deg)', offset: 0, easing: SWING_EASE },
+      { transform: 'rotate(-11deg)', offset: .08, easing: SWING_EASE },
+      { transform: 'rotate(9.5deg)', offset: .19, easing: SWING_EASE },
+      { transform: 'rotate(-8deg)', offset: .32, easing: SWING_EASE },
+      { transform: 'rotate(6.5deg)', offset: .45, easing: SWING_EASE },
+      { transform: 'rotate(-5deg)', offset: .58, easing: SWING_EASE },
+      { transform: 'rotate(3.5deg)', offset: .71, easing: SWING_EASE },
+      { transform: 'rotate(-2deg)', offset: .83, easing: SWING_EASE },
+      { transform: 'rotate(.7deg)', offset: .93, easing: SWING_EASE },
+      { transform: 'rotate(0deg)', offset: 1 }
+    ], { duration: SWING_MS, delay: 100, fill: 'both' });
+
+    var tm = matrixOf(tube);
+    var tx = tm ? tm.tx : 0;
+    if (tubeAnim) tubeAnim.cancel();
+    tubeAnim = tube.animate([
+      { transform: 'translateX(' + tx + 'px)', offset: 0, easing: TUBE_EASE },
+      { transform: 'translateX(' + (tx - TUBE_STEP) + 'px)', offset: 1 }
+    ], { duration: TUBE_MS, delay: 40, fill: 'both' });
   }
 
   function dropLater(node, ms) {
@@ -146,7 +168,7 @@
     pending += 1;
     save();
     render();
-    spin();
+    swing();
     spawnFx();
     if (window.innerWidth < 480) toast('功德 +1 · 全站 ' + fmt(total()));
     schedule();

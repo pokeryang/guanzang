@@ -982,26 +982,6 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 }
 .temple__zoom:hover { background: var(--glass-hover); }
 .temple__zoom:active { transform: scale(.92); }
-.temple__hint {
-  position: absolute;
-  left: 40px;
-  bottom: 40px;
-  z-index: 7;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 18px;
-  border-radius: var(--r-pill);
-  background: rgba(255, 255, 255, .06);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--ink-80);
-  pointer-events: none;
-}
-.temple__hint .ico { opacity: .55; }
 /* 搜索无结果提示：浮在地图中央，不拦截拖拽 */
 .temple__empty {
   position: absolute;

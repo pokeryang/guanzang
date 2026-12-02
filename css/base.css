@@ -356,11 +356,13 @@ body.is-booting .nav__glider { transition: none; }
 .merit:hover { background: rgba(255, 255, 255, .06); }
 .merit:active { background: rgba(255, 255, 255, .12); }
 .merit__ico {
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   color: #E3C07C;
-  transform-origin: 50% 50%;
+  overflow: visible;
 }
+.merit__ico .pw-swing,
+.merit__ico .pw-tube { will-change: transform; }
 .merit__label { white-space: nowrap; }
 .merit__count {
   min-width: 1ch;
@@ -409,11 +411,6 @@ body.is-booting .nav__glider { transition: none; }
 @keyframes meritRing {
   0% { transform: scale(.55); opacity: .85; }
   100% { transform: scale(2); opacity: 0; }
-}
-.merit__ico.is-spin { animation: meritSpin .62s cubic-bezier(.3, .72, .25, 1); }
-@keyframes meritSpin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
 }
 
 /* 登录 / 注册弹窗（设计稿 144:8949）

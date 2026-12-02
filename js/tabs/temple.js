@@ -449,10 +449,6 @@
 
     templeEl.appendChild(UI.el('span', 'temple__veil'));
     templeEl.appendChild(controls());
-
-    var hint = UI.el('div', 'temple__hint',
-      UI.icon('i-hand', 'ico') + '<span>拖动地图 · 滚轮缩放，查看全部寺庙</span>');
-    templeEl.appendChild(hint);
     templeEl.appendChild(UI.el('div', 'temple__credit', '© 高德地图'));
 
     emptyEl = UI.el('div', 'temple__empty', '没有找到寺庙');
