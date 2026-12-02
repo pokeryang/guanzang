@@ -984,6 +984,7 @@
     );
     UI.openDetail({
       title: item.name,
+      entity: 'mural',
       pinyin: item.pinyin,
       mediaLabel: item.name,
       images: UI.detailImages(item),

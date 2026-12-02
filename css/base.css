@@ -416,14 +416,104 @@ body.is-booting .nav__glider { transition: none; }
   to { transform: rotate(360deg); }
 }
 
-/* 登录弹窗（复用 .modal 结构，仅补表单）
-   间距按设计稿 144:6191：标题与表单 32，表单行间 12，标签与输入垂直居中 */
+/* 登录 / 注册弹窗（设计稿 144:8949）
+   580×334：32 内边距、标题与表单 32、行间 12、标签 56 + 输入 448、
+   输入 40 高、底部 100 圆角玻璃按钮 */
+.auth-modal .modal__panel { width: 580px; }
 .auth-body { display: block; }
-.modal__body.auth-body { margin-top: 32px; }
-.auth-body .form-row__label { padding-top: 0; }
-/* 错误提示 <p> 排在行后，:last-child 命中不到末行，这里按类型去掉末行底距 */
-.auth-body .form-row:last-of-type { margin-bottom: 0; }
-.auth-error { margin: 0 0 12px; font-size: 13px; line-height: 18px; color: #FF8080; }
+.modal__body.auth-body { margin-top: 32px; overflow: visible; }
+.auth-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.auth-row:last-of-type { margin-bottom: 0; }
+.auth-row[hidden] { display: none; }
+.auth-row__label {
+  width: 56px;
+  flex: none;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.auth-row__label i { font-style: normal; color: var(--req); }
+.auth-input { position: relative; display: block; flex: 1 1 auto; min-width: 0; }
+.auth-input input {
+  width: 100%;
+  height: 40px;
+  border: 1px solid transparent;
+  border-radius: var(--r-sm);
+  background: rgba(0, 0, 0, .5);
+  padding: 11px 12px;
+  font-size: 14px;
+  line-height: 18px;
+  color: var(--ink);
+  outline: none;
+  appearance: none;
+  -webkit-appearance: none;
+  transition: border-color var(--dur-1) var(--ease-out), background-color var(--dur-1);
+}
+.auth-input input::placeholder { color: var(--ink-30); }
+.auth-input input:focus { border-color: rgba(255, 255, 255, .34); background: rgba(0, 0, 0, .62); }
+.auth-input input:-webkit-autofill,
+.auth-input input:-webkit-autofill:hover {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, .5) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+.auth-input input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, .62) inset;
+}
+.auth-input input:autofill {
+  -webkit-text-fill-color: var(--ink);
+  box-shadow: 0 0 0 1000px rgba(0, 0, 0, .5) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+.auth-input input:autofill:focus {
+  box-shadow: 0 0 0 1000px rgba(0, 0, 0, .62) inset;
+}
+#authNick { padding-right: 52px; }
+.auth-count {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-style: normal;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-30);
+  pointer-events: none;
+}
+.auth-error { margin: 12px 0 0; font-size: 13px; line-height: 18px; color: #FF8080; }
+.auth-error[hidden] { display: none; }
+.auth-error.is-ok { color: #8FD18F; }
+.auth-foot .modal__submit {
+  height: 40px;
+  border-radius: 100px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.auth-switch-line {
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-30);
+  text-align: center;
+}
+.auth-switch {
+  padding: 0 4px;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-80);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.auth-switch:hover { color: var(--ink); }
 
 /* 窄窗：导航三块继续均布，收紧 tab / 按钮的横向留白，保证 tab 与右侧按钮同时可见 */
 @media (max-width: 1100px) {

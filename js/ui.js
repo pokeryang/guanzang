@@ -307,6 +307,7 @@
   var detail = {
     open: false,
     source: null,
+    entity: '',
     images: [],
     index: 0,
     pager: true,
@@ -317,6 +318,26 @@
     heroMainOf: null,
     turntable: ''
   };
+
+  /* 收藏按钮只对「人物 / 壁画」实体出现；记录当前详情实体供按钮读写 */
+  var favCtx = null;
+  function syncFavBtn() {
+    var btn = $('#detailFav');
+    if (!btn) return;
+    var on = !!(favCtx && window.MuralFav);
+    btn.hidden = !on;
+    if (!on) return;
+    var active = window.MuralFav.has(favCtx.entity, favCtx.id);
+    btn.classList.toggle('is-on', active);
+    btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    btn.querySelector('span').textContent = active ? '已收藏' : '收藏';
+  }
+  function updateFavCtx(src) {
+    favCtx = detail.entity && detail.data && detail.data.id
+      ? { entity: detail.entity, id: detail.data.id, name: detail.data.name || '', img: src || '' }
+      : null;
+    syncFavBtn();
+  }
 
   function mediaSrc() {
     /* 详情按原比例完整展示，直接用原比例大图（方裁细节图仅供卡片缩略） */
@@ -652,6 +673,7 @@
       $('#detailPager').style.visibility = detail.pager === false ? 'hidden' : 'visible';
       var ttBtn = $('#detailHeroMain');
       if (ttBtn) ttBtn.hidden = true;
+      updateFavCtx(src);
       return;
     }
     $('#detailMediaTitle').textContent = label;
@@ -677,6 +699,7 @@
         mainBtn.textContent = cfg.isMain ? '当前主图' : '设为主图';
       }
     }
+    updateFavCtx(src);
   }
 
   function swapHero(dir) {
@@ -855,6 +878,19 @@
       if (cfg && !cfg.isMain && cfg.onSet) cfg.onSet(src);
     });
   }
+  /* 首图收藏：不触发放大/3D 拖动；未登录时由 favorites.js 拉起登录 */
+  var favBtn = $('#detailFav');
+  if (favBtn) {
+    favBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    favBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!favCtx || !window.MuralFav) return;
+      window.MuralFav.toggle(favCtx);
+    });
+    window.addEventListener('mural:fav', syncFavBtn);
+  }
+
   window.addEventListener('resize', function () {
     if (heroZoom.open) fitHeroZoom();
   });
@@ -1053,6 +1089,7 @@
     if (!canEdit()) opts = readOnlyDetailOpts(opts);
     var node = $('#detail');
     closeHeroZoom();
+    detail.entity = opts.entity || '';
     detail.images = (opts.images || []).filter(Boolean);
     detail.index = 0;
     detail.pager = opts.pager !== false;
@@ -1168,10 +1205,13 @@
     $('#detailHint').hidden = true;
     $('#detailMediaBar').style.display = 'flex';
     node.dataset.variant = 'media';
+    detail.entity = '';
     detail.images = [];
     detail.source = null;
     detail.heroMainOf = null;
     $('#detailHeroMain').hidden = true;
+    favCtx = null;
+    syncFavBtn();
     emitDetail('close');
   }
 

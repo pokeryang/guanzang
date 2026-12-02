@@ -1,0 +1,372 @@
+/* 观·藏密壁画 — 个人主页（设计稿 144:6846）
+ * 左侧 432×576 预览 + 收藏胶囊 + 分页；右侧用户名/邮箱、收藏人物/壁画、
+ * 96×96 收藏网格、底部编辑（编辑资料 / 退出登录）。
+ * 收藏数据来自 MuralFav（Supabase public.favorites）。
+ */
+(function () {
+  'use strict';
+
+  var UI = window.UI;
+  var $ = UI.$;
+  var state = { kind: 'person', index: 0, open: false, built: false, edit: null };
+
+  function auth() { return window.MuralAuth; }
+  function fav() { return window.MuralFav; }
+
+  function node() { return document.getElementById('profile'); }
+
+  function esc(s) { return UI.esc(s == null ? '' : s); }
+
+  function build() {
+    if (state.built) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'profile';
+    wrap.id = 'profile';
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.setAttribute('aria-label', '个人主页');
+    wrap.innerHTML =
+      '<div class="profile__media">' +
+        '<div class="profile__stage">' +
+          '<div class="profile__hero-clip" id="profileHeroClip">' +
+            '<img class="profile__hero" id="profileHero" alt="">' +
+            '<div class="profile__empty" id="profileEmpty">' +
+              '<svg class="ico ico--40"><use href="#i-image"></use></svg>' +
+              '<span>还没有收藏</span>' +
+            '</div>' +
+            '<button class="detail__fav profile__fav is-on" id="profileFav" type="button" hidden>' +
+              '<svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>' +
+              '<span>已收藏</span>' +
+            '</button>' +
+          '</div>' +
+          '<div class="profile__bar">' +
+            '<h2 class="profile__title" id="profileTitle"></h2>' +
+            '<div class="profile__pager" id="profilePager">' +
+              '<button class="pager__btn" type="button" data-step="-1" aria-label="上一张"><svg class="ico ico--20"><use href="#i-chev-left"></use></svg></button>' +
+              '<span class="profile__num"><b id="profileCur">1</b><i>/</i><span id="profileTotal">0</span></span>' +
+              '<button class="pager__btn" type="button" data-step="1" aria-label="下一张"><svg class="ico ico--20"><use href="#i-chev-right"></use></svg></button>' +
+            '</div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+      '<aside class="profile__panel">' +
+        '<div class="profile__scroll">' +
+          '<header class="profile__head">' +
+            '<div class="profile__ident">' +
+              '<h1 class="profile__name" id="profileName">用户名</h1>' +
+              '<p class="profile__email" id="profileEmail">邮箱：</p>' +
+            '</div>' +
+            '<button class="btn-icon profile__close" id="profileClose" type="button" aria-label="关闭个人主页">' +
+              '<svg class="ico ico--24"><use href="#i-close"></use></svg>' +
+            '</button>' +
+          '</header>' +
+          '<div class="profile__main">' +
+            '<div class="profile__tabs" role="tablist">' +
+              '<button class="profile__tab is-active" type="button" data-kind="person" role="tab" aria-selected="true">收藏人物</button>' +
+              '<button class="profile__tab" type="button" data-kind="mural" role="tab" aria-selected="false">收藏壁画</button>' +
+            '</div>' +
+            '<div class="profile__grid" id="profileGrid"></div>' +
+            '<p class="profile__empty-grid" id="profileEmptyGrid" hidden>还没有收藏，去人物或壁画详情点「收藏」吧</p>' +
+          '</div>' +
+          '<div class="profile__foot">' +
+            '<button class="btn-glass profile__edit" id="profileEditBtn" type="button">编辑</button>' +
+          '</div>' +
+        '</div>' +
+      '</aside>';
+    document.body.appendChild(wrap);
+
+    wrap.querySelector('#profileClose').addEventListener('click', close);
+    wrap.addEventListener('click', function (e) {
+      if (e.target === wrap) close();
+    });
+    wrap.querySelector('#profileHeroClip').addEventListener('click', function () {
+      openEntity(current());
+    });
+    wrap.querySelector('#profileFav').addEventListener('click', function (e) {
+      e.stopPropagation();
+      var item = current();
+      if (!item) return;
+      fav().remove(item).then(render, function () {});
+    });
+    UI.$$('.profile__pager .pager__btn', wrap).forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var items = list();
+        if (items.length < 2) return;
+        state.index = (state.index + (+btn.dataset.step) + items.length) % items.length;
+        renderPreview();
+      });
+    });
+    UI.$$('.profile__tab', wrap).forEach(function (tab) {
+      tab.addEventListener('click', function () {
+        state.kind = tab.dataset.kind;
+        state.index = 0;
+        render();
+      });
+    });
+    wrap.querySelector('#profileEditBtn').addEventListener('click', openEdit);
+    state.built = true;
+  }
+
+  function list() {
+    return (fav() ? fav().list() : []).filter(function (x) { return x.entity === state.kind; });
+  }
+
+  function current() {
+    var items = list();
+    if (!items.length) return null;
+    if (state.index >= items.length) state.index = 0;
+    return items[state.index];
+  }
+
+  function renderHeader() {
+    var root = node();
+    if (!root) return;
+    root.querySelector('#profileName').textContent = auth().displayName() || '用户';
+    root.querySelector('#profileEmail').textContent = '邮箱：' + (auth().email() || '—');
+  }
+
+  function renderPreview() {
+    var root = node();
+    if (!root) return;
+    var item = current();
+    var img = root.querySelector('#profileHero');
+    var empty = root.querySelector('#profileEmpty');
+    var favBtn = root.querySelector('#profileFav');
+    var title = root.querySelector('#profileTitle');
+    var pager = root.querySelector('#profilePager');
+    var items = list();
+
+    if (!item) {
+      img.removeAttribute('src');
+      img.style.visibility = 'hidden';
+      empty.style.display = 'flex';
+      favBtn.hidden = true;
+      title.textContent = '';
+      pager.style.visibility = 'hidden';
+      return;
+    }
+    img.style.visibility = 'visible';
+    img.src = item.img || UI.placeholder;
+    empty.style.display = 'none';
+    favBtn.hidden = false;
+    title.textContent = item.name || '';
+    pager.style.visibility = 'visible';
+    root.querySelector('#profileCur').textContent = state.index + 1;
+    root.querySelector('#profileTotal').textContent = items.length;
+  }
+
+  function renderGrid() {
+    var root = node();
+    if (!root) return;
+    var items = list();
+    var grid = root.querySelector('#profileGrid');
+    var empty = root.querySelector('#profileEmptyGrid');
+    UI.$$('.profile__tab', root).forEach(function (tab) {
+      var on = tab.dataset.kind === state.kind;
+      tab.classList.toggle('is-active', on);
+      tab.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    if (!items.length) {
+      grid.innerHTML = '';
+      empty.hidden = false;
+      return;
+    }
+    empty.hidden = true;
+    grid.innerHTML = items.map(function (it, i) {
+      return '<button class="profile-card' + (i === state.index ? ' is-active' : '') + '" type="button" data-index="' + i + '" title="' + esc(it.name) + '">' +
+        '<span class="profile-card__img" style="background-image:url(' + esc(it.img || UI.placeholder) + ')"></span>' +
+        '<span class="profile-card__name">' + esc(it.name || '—') + '</span>' +
+      '</button>';
+    }).join('');
+    UI.$$('.profile-card', grid).forEach(function (card) {
+      card.addEventListener('click', function () {
+        state.index = +card.dataset.index;
+        render();
+      });
+      card.addEventListener('dblclick', function () {
+        state.index = +card.dataset.index;
+        openEntity(current());
+      });
+    });
+  }
+
+  function render() {
+    if (!state.open) return;
+    renderHeader();
+    renderGrid();
+    renderPreview();
+  }
+
+  function open() {
+    if (!auth() || !auth().hasSession()) {
+      auth().openLogin('login');
+      return;
+    }
+    build();
+    var root = node();
+    render();
+    root.classList.add('is-open');
+    root.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('profile-open');
+    state.open = true;
+    window.requestAnimationFrame(function () { root.classList.add('is-in'); });
+    fav().load(true).then(render, render);
+  }
+
+  function close() {
+    if (!state.open) return;
+    var root = node();
+    root.classList.remove('is-in');
+    root.classList.remove('is-open');
+    root.setAttribute('aria-hidden', 'true');
+    document.body.classList.remove('profile-open');
+    state.open = false;
+  }
+
+  function openEntity(item) {
+    if (!item) return;
+    close();
+    var tab = item.entity === 'person' ? 'deity' : 'mural';
+    var mod = window.Tabs && (item.entity === 'person' ? window.Tabs.figure : window.Tabs.mural);
+    var btn = document.querySelector('.nav__tab[data-tab="' + tab + '"]');
+    if (btn) btn.click();
+    window.MuralAPI.get(item.entity, item.id).then(function (fresh) {
+      if (fresh && mod && mod.openDetail) mod.openDetail(fresh, null);
+      else if (UI.toast) UI.toast('内容已不存在');
+    });
+  }
+
+  /* ------------------------------ 编辑资料 ------------------------------ */
+  function buildEdit() {
+    if (state.edit) return state.edit;
+    var wrap = document.createElement('div');
+    wrap.className = 'modal profile-edit';
+    wrap.id = 'profileEdit';
+    wrap.setAttribute('aria-hidden', 'true');
+    wrap.setAttribute('role', 'dialog');
+    wrap.setAttribute('aria-modal', 'true');
+    wrap.innerHTML =
+      '<div class="modal__panel">' +
+        '<header class="modal__head">' +
+          '<h2 class="modal__title">编辑资料</h2>' +
+          '<button class="btn-icon modal__close" type="button" id="profileEditClose" aria-label="关闭">' +
+            '<svg class="ico ico--28"><use href="#i-close"></use></svg>' +
+          '</button>' +
+        '</header>' +
+        '<div class="modal__body auth-body">' +
+          '<div class="auth-row">' +
+            '<label class="auth-row__label" for="profileNick">昵称<i>*</i></label>' +
+            '<span class="auth-input"><input id="profileNick" type="text" maxlength="50" autocomplete="nickname" placeholder="请输入"></span>' +
+          '</div>' +
+          '<div class="auth-row">' +
+            '<label class="auth-row__label" for="profilePwd">新密码</label>' +
+            '<span class="auth-input"><input id="profilePwd" type="password" autocomplete="new-password" placeholder="留空则不修改"></span>' +
+          '</div>' +
+          '<p class="auth-error" id="profileEditError" hidden></p>' +
+        '</div>' +
+        '<footer class="modal__foot">' +
+          '<button class="btn-glass modal__submit" id="profileEditSave" type="button">保存</button>' +
+          '<button class="btn-glass profile-logout" id="profileLogout" type="button">退出登录</button>' +
+        '</footer>' +
+      '</div>';
+    document.body.appendChild(wrap);
+    state.edit = wrap;
+    wrap.querySelector('#profileEditClose').addEventListener('click', closeEdit);
+    wrap.addEventListener('click', function (e) { if (e.target === wrap) closeEdit(); });
+    wrap.querySelector('#profileEditSave').addEventListener('click', saveEdit);
+    wrap.querySelector('#profileLogout').addEventListener('click', doLogout);
+    wrap.querySelector('#profilePwd').addEventListener('keydown', function (e) {
+      if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== 'Escape' || !wrap.classList.contains('is-open')) return;
+      e.stopPropagation();
+      closeEdit();
+    }, true);
+    return wrap;
+  }
+
+  function openEdit() {
+    var wrap = buildEdit();
+    var nick = wrap.querySelector('#profileNick');
+    var pwd = wrap.querySelector('#profilePwd');
+    var err = wrap.querySelector('#profileEditError');
+    nick.value = auth().nickname() || auth().displayName() || '';
+    pwd.value = '';
+    err.hidden = true;
+    err.textContent = '';
+    err.classList.remove('is-ok');
+    wrap.classList.add('is-open');
+    wrap.setAttribute('aria-hidden', 'false');
+    window.requestAnimationFrame(function () { wrap.classList.add('is-in'); });
+    window.setTimeout(function () { nick.focus({ preventScroll: true }); }, 120);
+  }
+
+  function closeEdit() {
+    if (!state.edit) return;
+    state.edit.classList.remove('is-in');
+    state.edit.classList.remove('is-open');
+    state.edit.setAttribute('aria-hidden', 'true');
+  }
+
+  function editError(msg, ok) {
+    var err = state.edit.querySelector('#profileEditError');
+    err.hidden = false;
+    err.textContent = msg;
+    err.classList.toggle('is-ok', !!ok);
+  }
+
+  function saveEdit() {
+    var wrap = state.edit;
+    var nick = wrap.querySelector('#profileNick').value.trim();
+    var pwd = wrap.querySelector('#profilePwd').value;
+    var btn = wrap.querySelector('#profileEditSave');
+    if (!nick) { editError('请填写昵称'); return; }
+    if (nick.length > 50) { editError('昵称最多 50 个字符'); return; }
+    if (pwd && pwd.length < 6) { editError('密码至少 6 位'); return; }
+    btn.disabled = true;
+    btn.textContent = '保存中…';
+    auth().updateProfile({ nickname: nick, password: pwd || '' }).then(function () {
+      btn.disabled = false;
+      btn.textContent = '保存';
+      closeEdit();
+      renderHeader();
+      if (UI.toast) UI.toast('资料已更新');
+    }, function (err) {
+      btn.disabled = false;
+      btn.textContent = '保存';
+      editError(err.message || '保存失败');
+    });
+  }
+
+  function doLogout() {
+    auth().logout().then(function () {
+      closeEdit();
+      close();
+      if (UI.toast) UI.toast('已退出登录');
+    });
+  }
+
+  window.addEventListener('mural:auth', function () {
+    if (!state.open) return;
+    if (!auth().hasSession()) { close(); return; }
+    render();
+  });
+  window.addEventListener('mural:fav', function () {
+    render();
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape' || !state.open) return;
+    if (state.edit && state.edit.classList.contains('is-open')) return;
+    var am = document.getElementById('authModal');
+    if (am && am.classList.contains('is-open')) return;
+    close();
+  }, true);
+
+  window.MuralProfile = {
+    open: open,
+    close: close,
+    isOpen: function () { return state.open; }
+  };
+})();

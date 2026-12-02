@@ -180,6 +180,37 @@
 .detail__hero-main:disabled { color: var(--ink-40); cursor: default; }
 .detail__hero-main:not(:disabled):hover { background: rgba(0, 0, 0, .72); }
 
+/* 首图收藏胶囊（设计稿 144:9506）：78×29、1px 白 30% 描边、100 圆角 */
+.detail__fav {
+  position: absolute;
+  right: 16px;
+  bottom: 16px;
+  z-index: 3;
+  height: 29px;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 6px 12px;
+  border: 1px solid rgba(255, 255, 255, .3);
+  border-radius: 100px;
+  background: rgba(0, 0, 0, .18);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 17px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--dur-1) var(--ease-out), border-color var(--dur-1) var(--ease-out);
+}
+.detail__fav[hidden] { display: none; }
+.detail__fav .ico { width: 16px; height: 16px; flex: none; }
+.detail__fav span { opacity: .5; transition: opacity var(--dur-1); }
+.detail__fav:hover { background: rgba(0, 0, 0, .42); border-color: rgba(255, 255, 255, .5); }
+.detail__fav:hover span { opacity: .9; }
+.detail__fav:active { transform: scale(.96); }
+.detail__fav.is-on .star-path { fill: currentColor; }
+
 /* 点击左侧图像进入全区域放大：滚轮缩放 / 拖动平移 / 点击空白退出 */
 .detail:not([data-variant="person"]) .detail__hero-clip { cursor: zoom-in; }
 .detail-zoom {
@@ -884,6 +915,264 @@
 .confirm__text { margin: 12px 0 0; font-size: 16px; line-height: 24px; color: var(--ink-60); }
 .confirm__actions { display: flex; gap: 12px; margin-top: 26px; }
 .confirm__actions .btn-glass { flex: 1; height: 44px; font-size: 16px; }
+/* ============================== 个人主页 ==============================
+   设计稿 144:6846：左 432×576 预览 + 收藏胶囊 + 分页；右 720 面板，
+   用户名 28、邮箱 12、收藏人物/壁画 tab、96×96 网格、底部编辑按钮。 */
+
+.profile {
+  position: absolute;
+  inset: 0;
+  z-index: 130;
+  display: flex;
+  justify-content: space-between;
+  background: rgba(0, 0, 0, .7);
+  backdrop-filter: blur(100px);
+  -webkit-backdrop-filter: blur(100px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-3) var(--ease-out), visibility 0s linear var(--dur-3);
+}
+.profile.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--dur-3) var(--ease-out), visibility 0s;
+}
+.profile__media {
+  position: relative;
+  width: 50%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 48px 0 48px 32px;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.profile__stage {
+  margin: auto 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.profile__hero-clip {
+  position: relative;
+  flex: 0 0 auto;
+  width: min(432px, calc(100% - 96px));
+  aspect-ratio: 3 / 4;
+  border-radius: 24px;
+  overflow: hidden;
+  background: #101010;
+  opacity: 0;
+  transform: scale(.985);
+  transition: opacity var(--dur-3) var(--ease-out) .08s, transform var(--dur-4) var(--ease-out) .08s;
+}
+.profile.is-in .profile__hero-clip { opacity: 1; transform: none; }
+.profile__hero {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 50%;
+}
+.profile__empty {
+  position: absolute;
+  inset: 0;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--ink-30);
+  background: rgba(255, 255, 255, .03);
+}
+.profile__bar {
+  flex: 0 0 auto;
+  width: min(400px, calc(100% - 32px));
+  margin-top: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+}
+.profile__title {
+  margin: 0;
+  min-height: 17px;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 17px;
+  font-weight: 400;
+  color: var(--ink-50);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+.profile__pager {
+  width: 100%;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transition: opacity var(--dur-2) var(--ease-out);
+}
+.profile__num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex: none;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-50);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.profile__num b { font-weight: 400; color: var(--ink-50); }
+.profile__num i { font-style: normal; opacity: .5; }
+
+.profile__panel {
+  position: relative;
+  width: 50%;
+  height: 100%;
+  background: linear-gradient(180deg, #1A1A1A 0%, #0D0D0D 100%);
+  transform: translateX(46px);
+  opacity: 0;
+  transition: transform var(--dur-4) var(--ease-out) .05s, opacity var(--dur-3) var(--ease-out) .05s;
+}
+.profile.is-in .profile__panel { transform: none; opacity: 1; }
+.profile__scroll {
+  height: 100%;
+  padding: 32px 48px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+}
+.profile__scroll::-webkit-scrollbar { display: none; }
+.profile__head {
+  flex: none;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+.profile__ident { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.profile__name {
+  margin: 0;
+  font-size: 28px;
+  line-height: 39px;
+  font-weight: 500;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile__email {
+  margin: 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-50);
+  text-transform: uppercase;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.profile__close {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  color: var(--ink);
+  opacity: .5;
+}
+.profile__close .ico { width: 24px; height: 24px; }
+.profile__close:hover { background: transparent; opacity: .9; }
+.profile__main {
+  flex: 1 0 auto;
+  min-height: 0;
+  margin-top: 32px;
+  display: flex;
+  flex-direction: column;
+}
+.profile__tabs { flex: none; display: flex; gap: 32px; }
+.profile__tab {
+  padding: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-50);
+  transition: color var(--dur-1) var(--ease-out);
+}
+.profile__tab.is-active { color: var(--ink); }
+.profile__tab:hover { color: var(--ink-80); }
+.profile__grid {
+  margin-top: 16px;
+  display: flex;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  gap: 8px 16px;
+}
+.profile-card {
+  width: 96px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.profile-card__img {
+  width: 96px;
+  height: 96px;
+  border-radius: 4px;
+  background: #101010 center / cover no-repeat;
+  transition: transform var(--dur-2) var(--ease-out), outline-color var(--dur-1);
+}
+.profile-card:hover .profile-card__img { transform: scale(1.02); }
+.profile-card.is-active .profile-card__img { outline: 1px solid rgba(255, 255, 255, .55); outline-offset: 2px; }
+.profile-card__name {
+  max-width: 96px;
+  font-size: 12px;
+  line-height: 20px;
+  color: var(--ink-50);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.profile__empty-grid {
+  margin: 16px 0 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--ink-30);
+}
+.profile__empty-grid[hidden] { display: none; }
+.profile__foot {
+  flex: none;
+  margin-top: 32px;
+  display: flex;
+}
+.profile__edit {
+  width: 100%;
+  height: 40px;
+  border-radius: 100px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+}
+.profile-edit .modal__panel { width: 580px; }
+.profile-logout {
+  flex: 1 1 0;
+  height: 40px;
+  border-radius: 100px;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--ink-80);
+  background: rgba(0, 0, 0, .45);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .12);
+}
+.profile-logout:hover { background: rgba(0, 0, 0, .62); }
+
 /* ==========================================================================
    手机（≤799px）：浮层改为占满视口的单列
    设计稿是 1440 桌面布局；窄屏下整站是 800px 画布可横向拖动，但浮层按画布
@@ -893,7 +1182,8 @@
 @media (max-width: 799px) {
   .detail,
   .modal,
-  .confirm {
+  .confirm,
+  .profile {
     position: fixed;
     inset: 0;
     width: 100vw;
@@ -963,4 +1253,49 @@
 
   .modal,
   .confirm { padding: 16px; }
+
+  /* 个人主页：左右双栏改成上预览、下信息单列，整屏一起滚动 */
+  .profile {
+    flex-direction: column;
+    justify-content: flex-start;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+  .profile__media {
+    width: 100%;
+    height: auto;
+    flex: 0 0 auto;
+    padding: 52px 0 0;
+    overflow: visible;
+  }
+  .profile__stage { margin: 0; }
+  .profile__hero-clip { width: min(240px, calc(100% - 96px)); border-radius: 16px; }
+  .profile__bar { width: min(320px, calc(100% - 48px)); margin-top: 12px; gap: 8px; }
+  .profile__pager { height: 40px; }
+  .profile__panel { width: 100%; height: auto; flex: 0 0 auto; transform: none; opacity: 1; }
+  .profile__scroll { height: auto; padding: 20px 24px 40px; overflow: visible; overscroll-behavior: auto; }
+  .profile__name { font-size: 22px; line-height: 30px; }
+  .profile__main { margin-top: 24px; }
+  .profile__tabs { gap: 24px; }
+  .profile__foot { margin-top: 24px; }
+  /* 关闭按钮常驻视口右上角 */
+  .profile__close {
+    position: fixed;
+    top: calc(12px + env(safe-area-inset-top));
+    right: 12px;
+    z-index: 150;
+    width: 40px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: rgba(0, 0, 0, .42);
+    -webkit-backdrop-filter: blur(12px);
+    backdrop-filter: blur(12px);
+    opacity: .9;
+  }
+  .profile-edit .modal__panel { width: 100%; }
 }

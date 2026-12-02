@@ -991,6 +991,7 @@
       });
       UI.openDetail({
         title: item.name,
+        entity: 'person',
         pinyin: item.pinyin,
         mediaLabel: mainMural ? mainMural.name : item.name,
         variant: 'person',
