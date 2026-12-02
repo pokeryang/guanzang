@@ -339,14 +339,15 @@
   scrollbar-width: none;
 }
 .mural::-webkit-scrollbar { display: none; }
-/* 手机：壁画按可见视口排版，body 不再撑到 800，一屏放得下，不用右滑 */
+/* 手机：壁画 / 历史按可见视口排版，body 不再撑到 800，一屏放得下，不用右滑 */
 @media (max-width: 799px) {
-  body[data-tab="mural"] { min-width: 0; }
+  body[data-tab="mural"],
+  body[data-tab="history"] { min-width: 0; }
 }
 .mural__plane {
   position: relative;
   /* 宽度由 JS 按「视口宽 − 安全边距×2」计算列数后设定：
-     大屏 120 / 800–1099 为 40 / 手机 56，图间距 24–48，窄屏折列不横滚 */
+     大屏 120 / 800–1099 为 40 / 手机目标 56（为放下两列可收到 20 多），图间距 16–48，窄屏折列不横滚 */
   margin: 0 auto;
   min-height: 100%;
 }
@@ -596,13 +597,15 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 .event {
   /* 左侧留白随屏宽收敛：1440 设计基准 303，窄屏下限 210 = 竖轨文字右缘约 130 + 安全边距 80 */
   --event-pad-l: clamp(210px, 21.04vw, 303px);
+  --event-img: 144px;
+  --event-gap: 40px;
   position: absolute;
   inset: 0;
   overflow: hidden;
 }
 .event__line {
   position: absolute;
-  left: calc(var(--event-pad-l) + 189px);
+  left: calc(var(--event-pad-l) + var(--event-img) + var(--event-gap) + 5px);
   top: 80px;
   width: 1px;
   height: 640px;
@@ -634,7 +637,7 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 .event-row {
   display: flex;
   align-items: center;
-  gap: 40px;
+  gap: var(--event-gap);
   width: 100%;
   height: auto;
   min-height: 144px;
@@ -650,8 +653,8 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 .event-row:last-child { margin-bottom: 0; }
 .event-row__img {
   flex: none;
-  width: 144px;
-  height: 144px;
+  width: var(--event-img);
+  height: var(--event-img);
   border-radius: 8px;
   object-fit: cover;
   background: #101010;
@@ -730,6 +733,35 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 @media (prefers-reduced-motion: reduce) {
   .event-row.is-enter { animation: none; }
   .event-row__img, .event-row__dot { transition: none; }
+}
+
+/* 手机：历史列表按可见视口排版，压缩左轨与行距，文字在右侧自动折行 */
+@media (max-width: 799px) {
+  .event {
+    --event-pad-l: 88px;
+    --event-img: 88px;
+    --event-gap: 16px;
+  }
+  .event__list { padding: 104px 24px 160px var(--event-pad-l); }
+  .event__inner { width: auto; max-width: none; }
+  .event-row { min-height: 88px; margin-bottom: 40px; }
+  /* 窄屏文本列只有 150～190 宽，长简介不截断会把每行撑到 400px；列表里保留 3 行，全文进详情看 */
+  .event-row__intro {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
+    overflow: hidden;
+  }
+  .event-row__meta { flex-direction: column; gap: 4px; height: auto; }
+  .event-meta { height: auto; }
+  .event-meta__v { max-width: none; white-space: normal; }
+
+  /* 左轨收窄到 96：去掉 200 宽渐变面板，文字/线/圆点一起左移，给列表腾出宽度 */
+  body[data-tab="history"] .rail { width: 96px; }
+  body[data-tab="history"] .rail::before { display: none; }
+  body[data-tab="history"] .rail__list { left: 36px; }
+  body[data-tab="history"] .rail__line { left: 22px; }
+  body[data-tab="history"] .rail__dot { left: 17px; }
 }
 
 /* ============================== 寺庙 tab ============================== */

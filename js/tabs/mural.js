@@ -26,12 +26,13 @@
   var PITCH_X = CARD_W + GAP_X;   /* 192，大/中屏按固定间距算列数 */
   var PITCH_Y = 272;
   /* 左右安全边距：大屏 120 起（居中后余量自然更大）；800–1099 画布即视口宽、
-     按 48 间距铺满；手机（<800）画布收成视口宽，安全边距取 56，一行放不下就折列，
-     不再靠 body 800 画布横向滑动 */
+     按 48 间距铺满；手机（<800）画布收成视口宽，安全边距目标 56，
+     一行放不下时先压列间距、再把边距收到 20 多放一列，不再横向滑动 */
   var SIDE_LG = 120;
   var SIDE_MD = 40;
   var SIDE_SM = 56;
-  var MIN_GAP_SM = 24;   /* 手机列间距下限：为多放一列可以把 48 压到 24 */
+  var MIN_GAP_SM = 16;   /* 手机列间距下限：为多放一列可以把 48 压到 16 */
+  var MIN_SIDE_SM = 20;  /* 手机边距下限：为在 390/375 宽放下两列，边距最多收到这里 */
   var SIDE_BREAK = 1100;
   var PHONE_BREAK = 800;
   function isPhone() { return window.innerWidth < PHONE_BREAK; }
@@ -303,18 +304,26 @@
     root.appendChild(batchBar);
   }
 
-  /* 当前列数 / 列间距 / 画布宽。手机端列间距可在 24–48 之间收缩，
-     边距固定 56，一行放不下就折列，避免横向滚动 */
+  /* 当前列数 / 列间距 / 画布宽。手机端优先保两列（一屏看全），
+     边距从 56 往下让、列间距从 48 往下压到 16；实在放不下才单列居中 */
   var gridGap = GAP_X;
 
   function metrics() {
     var viewW = (scrollEl && scrollEl.clientWidth) || 1440;
-    var avail = Math.max(CARD_W, viewW - sideMargin() * 2);
     var cols, gap;
     if (isPhone()) {
-      cols = Math.max(1, Math.floor((avail + MIN_GAP_SM) / (CARD_W + MIN_GAP_SM)));
-      gap = cols > 1 ? Math.min(GAP_X, Math.floor((avail - cols * CARD_W) / (cols - 1))) : GAP_X;
+      cols = Math.max(1, Math.floor((viewW - MIN_SIDE_SM * 2 + MIN_GAP_SM) / (CARD_W + MIN_GAP_SM)));
+      if (cols < 2) {
+        gridGap = GAP_X;
+        return { cols: 1, gap: GAP_X, width: CARD_W };
+      }
+      var spare = viewW - cols * CARD_W;
+      var side = Math.min(SIDE_SM, Math.floor((spare - MIN_GAP_SM * (cols - 1)) / 2));
+      if (side < MIN_SIDE_SM) side = MIN_SIDE_SM;
+      gap = Math.min(GAP_X, Math.floor((spare - side * 2) / (cols - 1)));
+      if (gap < MIN_GAP_SM) gap = MIN_GAP_SM;
     } else {
+      var avail = Math.max(CARD_W, viewW - sideMargin() * 2);
       cols = Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
       gap = GAP_X;
     }
