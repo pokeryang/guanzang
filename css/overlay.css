@@ -1194,15 +1194,12 @@
 .profile__merit-fx {
   position: absolute;
   left: 50%;
-  top: 0;
+  top: 50%;
   width: 0;
   height: 0;
   pointer-events: none;
   z-index: 2;
 }
-/* 计数飘字从图标上方浮出；bottom 由脚本按连点错层写入，这里以 top 为准 */
-.profile__merit .merit__plus { bottom: auto !important; top: -16px; }
-.profile__merit .merit__ring { bottom: auto; top: -1px; }
 .profile__logout {
   color: var(--ink-80);
   background: rgba(0, 0, 0, .45);

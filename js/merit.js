@@ -188,17 +188,18 @@
     var m = matrixOf(body);
     var from = m ? Math.atan2(m.b, m.a) * 180 / Math.PI : 0;
     if (this.swingAnim) this.swingAnim.cancel();
+    /* 摇晃同时轻微胀大（峰值 1.08），回正时缩回原尺寸 */
     this.swingAnim = body.animate([
-      { transform: 'rotate(' + from + 'deg)', offset: 0, easing: SWING_EASE },
-      { transform: 'rotate(-11deg)', offset: .08, easing: SWING_EASE },
-      { transform: 'rotate(9.5deg)', offset: .19, easing: SWING_EASE },
-      { transform: 'rotate(-8deg)', offset: .32, easing: SWING_EASE },
-      { transform: 'rotate(6.5deg)', offset: .45, easing: SWING_EASE },
-      { transform: 'rotate(-5deg)', offset: .58, easing: SWING_EASE },
-      { transform: 'rotate(3.5deg)', offset: .71, easing: SWING_EASE },
-      { transform: 'rotate(-2deg)', offset: .83, easing: SWING_EASE },
-      { transform: 'rotate(.7deg)', offset: .93, easing: SWING_EASE },
-      { transform: 'rotate(0deg)', offset: 1 }
+      { transform: 'rotate(' + from + 'deg) scale(1)', offset: 0, easing: SWING_EASE },
+      { transform: 'rotate(-11deg) scale(1.08)', offset: .08, easing: SWING_EASE },
+      { transform: 'rotate(9.5deg) scale(1.03)', offset: .19, easing: SWING_EASE },
+      { transform: 'rotate(-8deg) scale(1.06)', offset: .32, easing: SWING_EASE },
+      { transform: 'rotate(6.5deg) scale(1.03)', offset: .45, easing: SWING_EASE },
+      { transform: 'rotate(-5deg) scale(1.04)', offset: .58, easing: SWING_EASE },
+      { transform: 'rotate(3.5deg) scale(1.02)', offset: .71, easing: SWING_EASE },
+      { transform: 'rotate(-2deg) scale(1.01)', offset: .83, easing: SWING_EASE },
+      { transform: 'rotate(.7deg) scale(1)', offset: .93, easing: SWING_EASE },
+      { transform: 'rotate(0deg) scale(1)', offset: 1 }
     ], { duration: SWING_MS, delay: 100, fill: 'both' });
 
     var tm = matrixOf(tube);
@@ -234,7 +235,7 @@
     plus.className = 'merit__plus';
     plus.textContent = '+1';
     plus.style.marginLeft = (xs[slot] + Math.random() * 4 - 2).toFixed(1) + 'px';
-    plus.style.bottom = (-slot * 5) + 'px';
+    plus.style.top = (slot * 4) + 'px';
     plus.addEventListener('animationend', function () {
       if (plus.parentNode) plus.parentNode.removeChild(plus);
     });
