@@ -685,6 +685,17 @@
 .field textarea::placeholder { color: var(--ink-30); }
 .field input:focus,
 .field textarea:focus { border-color: rgba(255, 255, 255, .34); background: rgba(0, 0, 0, .62); }
+/* 浏览器自动填充（保存的账号密码）会把输入框刷成浅色，用内阴影盖回弹窗的玻璃黑底 */
+.field input:-webkit-autofill,
+.field input:-webkit-autofill:hover {
+  -webkit-text-fill-color: var(--ink);
+  -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, .5) inset;
+  caret-color: var(--ink);
+  transition: background-color 9999s ease-in-out 0s;
+}
+.field input:-webkit-autofill:focus {
+  -webkit-box-shadow: 0 0 0 1000px rgba(0, 0, 0, .62) inset;
+}
 /* 统一选择器：触发器与输入框同盒模型，选中值白色、占位 30% */
 .field__picker {
   display: flex;
