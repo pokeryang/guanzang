@@ -395,6 +395,35 @@
   text-overflow: ellipsis;
 }
 
+/* 人物详情「积功德」：与个人主页同一个个人计数；圆环/飘字复用 .merit__ring / .merit__plus */
+.d-merit { margin-top: 16px; animation: blockIn .5s var(--ease-out) both; }
+.detail-merit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, .06);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 18px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background-color var(--dur-1) var(--ease-out);
+}
+.detail-merit:hover { background: rgba(255, 255, 255, .1); }
+.detail-merit:active { transform: scale(.97); }
+.detail-merit__ico-wrap { position: relative; display: inline-flex; flex: none; }
+.detail-merit__ico { width: 18px; height: 18px; color: #E3C07C; overflow: visible; }
+.detail-merit__ico .pw-swing,
+.detail-merit__ico .pw-tube { will-change: transform; }
+.detail-merit__label { color: var(--ink-60); }
+.detail-merit__count { font-weight: 400; color: #E3C07C; font-variant-numeric: tabular-nums; }
+.detail-merit__fx { position: absolute; left: 50%; top: 50%; width: 0; height: 0; pointer-events: none; z-index: 2; }
+
 .d-block { margin-top: 32px; animation: blockIn .5s var(--ease-out) both; }
 .d-block:nth-child(3) { animation-delay: .05s; }
 .d-block:nth-child(4) { animation-delay: .1s; }
@@ -1061,7 +1090,7 @@
 }
 .profile__ident { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* 用户名 + 紧贴其后的编辑铅笔（与「批量修改」用同一 #i-edit） */
-.profile__name-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.profile__name-row { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .profile__edit-ico {
   flex: none;
   width: 24px;

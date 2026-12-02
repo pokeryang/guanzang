@@ -49,6 +49,7 @@
     this.label = opt.label || '功德';
     this.scope = opt.scope || '';
     this.toastOn = !!opt.toast;
+    this.guestPrompt = !!opt.guestPrompt;
     this.remote = 0;
     this.pending = 0;
     this.sending = false;
@@ -59,10 +60,8 @@
     this.fxSlot = 0;
     this.swingAnim = null;
     this.tubeAnim = null;
-    this.btn = null;
-    this.countEl = null;
-    this.fxEl = null;
-    this.icoEl = null;
+    /* 同一个计数器可同时挂在多个入口（个人主页 / 人物详情），计数与飘字各自独立渲染 */
+    this.targets = [];
   }
 
   Counter.prototype.total = function () { return this.remote + this.pending; };
@@ -75,8 +74,11 @@
 
   Counter.prototype.render = function () {
     var n = fmt(this.total());
-    if (this.countEl) this.countEl.textContent = n;
-    if (this.btn) this.btn.title = this.label + (this.scope ? ' · ' + this.scope + ' ' + n : ' · ' + n);
+    for (var i = 0; i < this.targets.length; i++) {
+      var t = this.targets[i];
+      if (t.countEl) t.countEl.textContent = n;
+      if (t.btn) t.btn.title = this.label + (this.scope ? ' · ' + this.scope + ' ' + n : ' · ' + n);
+    }
   };
 
   Counter.prototype.toast = function (msg) {
@@ -87,19 +89,26 @@
     if (window.UI && UI.toast) UI.toast(msg);
   };
 
-  Counter.prototype.bind = function (btn, countEl, fxEl, icoEl) {
+  Counter.prototype.attach = function (btn, countEl, fxEl, icoEl) {
     var self = this;
-    this.btn = btn;
-    this.countEl = countEl;
-    this.fxEl = fxEl;
-    this.icoEl = icoEl;
+    var target = { btn: btn, countEl: countEl, fxEl: fxEl, icoEl: icoEl };
+    /* 详情面板/个人主页每次重建：先剔除已脱离文档的旧入口，避免数组无限增长 */
+    this.targets = this.targets.filter(function (t) {
+      return t.btn && document.body.contains(t.btn);
+    });
+    this.targets.push(target);
     if (btn) {
       btn.addEventListener('click', function (e) {
         e.preventDefault();
-        self.hit();
+        self.hit(target);
       });
     }
     this.render();
+    return target;
+  };
+
+  Counter.prototype.bind = function (btn, countEl, fxEl, icoEl) {
+    return this.attach(btn, countEl, fxEl, icoEl);
   };
 
   /* 切换计数目标（换账号）：放弃进行中的请求，按新的本地缓存重建 */
@@ -177,8 +186,7 @@
       });
   };
 
-  Counter.prototype.swing = function () {
-    var icoEl = this.icoEl;
+  Counter.prototype.swing = function (icoEl) {
     if (!icoEl || !icoEl.animate) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var body = icoEl.querySelector('.pw-swing');
@@ -211,8 +219,7 @@
     ], { duration: TUBE_MS, delay: 40, fill: 'both' });
   };
 
-  Counter.prototype.spawnFx = function () {
-    var fxEl = this.fxEl;
+  Counter.prototype.spawnFx = function (fxEl) {
     if (!fxEl) return;
     var olds = fxEl.querySelectorAll('.merit__ring');
     for (var i = 0; i < olds.length; i++) {
@@ -243,13 +250,23 @@
     fxEl.appendChild(plus);
   };
 
-  Counter.prototype.hit = function () {
-    if (!this.key) return;
+  Counter.prototype.hit = function (target) {
+    if (!this.key) {
+      /* 个人计数按账号存：未登录先走登录弹窗（与收藏一致） */
+      if (this.guestPrompt && window.MuralAuth && !MuralAuth.hasSession()) {
+        MuralAuth.openLogin('login');
+        if (window.UI) UI.toast('登录后即可积功德');
+      }
+      return;
+    }
+    target = target || this.targets[0];
     this.pending += 1;
     this.save();
     this.render();
-    this.swing();
-    this.spawnFx();
+    if (target) {
+      this.swing(target.icoEl);
+      this.spawnFx(target.fxEl);
+    }
     if (this.toastOn && window.innerWidth < 480) this.toast('功德 +1 · 全站 ' + fmt(this.total()));
     this.schedule();
   };
@@ -276,8 +293,8 @@
   }
 
   /* ------------------------------ 个人（个人主页） ------------------------------ */
-  var personal = new Counter({ label: '积功德', scope: '个人' });
-  var profileBound = false;
+  var personal = new Counter({ label: '积功德', scope: '个人', guestPrompt: true });
+  var personalBound = false;
 
   function uid() {
     return (window.MuralAuth && window.MuralAuth.uid) ? (window.MuralAuth.uid() || '') : '';
@@ -293,24 +310,39 @@
     if (u) personal.load();
   }
 
+  /* 个人主页与人物详情共用同一个个人计数：任一处 +1，两处显示同步 */
   function bindProfile(root) {
     if (!root) return;
     var btn = root.querySelector('#profileMeritBtn');
     if (!btn) return;
-    personal.bind(
+    personal.attach(
       btn,
       root.querySelector('#profileMeritCount'),
       root.querySelector('#profileMeritFx'),
       btn.querySelector('.profile__merit-ico')
     );
-    profileBound = true;
+    personalBound = true;
     syncPersonal();
   }
 
-  window.Merit = { bindProfile: bindProfile };
+  function bindDetail(root) {
+    if (!root) return;
+    var btn = root.querySelector('#detailMeritBtn');
+    if (!btn) return;
+    personal.attach(
+      btn,
+      root.querySelector('#detailMeritCount'),
+      root.querySelector('#detailMeritFx'),
+      btn.querySelector('.detail-merit__ico')
+    );
+    personalBound = true;
+    syncPersonal();
+  }
+
+  window.Merit = { bindProfile: bindProfile, bindDetail: bindDetail };
 
   window.addEventListener('mural:auth', function () {
-    if (profileBound) syncPersonal();
+    if (personalBound) syncPersonal();
   });
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGlobal);
