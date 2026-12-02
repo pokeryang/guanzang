@@ -341,7 +341,7 @@
 .mural::-webkit-scrollbar { display: none; }
 .mural__plane {
   position: relative;
-  /* 宽度由 JS 按「视口宽 − 安全边距×2」计算列数后设定（大屏 120 / 小屏 80） */
+  /* 宽度由 JS 按「视口宽 − 安全边距×2」计算列数后设定（大屏 120 / 小屏 40，图间距恒为 48） */
   margin: 0 auto;
   min-height: 100%;
 }

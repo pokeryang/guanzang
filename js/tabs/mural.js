@@ -25,9 +25,12 @@
   var GAP_X = 48;
   var PITCH_X = CARD_W + GAP_X;   /* 192 */
   var PITCH_Y = 272;
-  /* 左右安全边距：大屏 120，小屏（手机网页）80；断点取 1100 与导航窄屏规则一致 */
+  /* 左右安全边距：大屏 120 起（居中后余量自然更大）；小屏按 48 图间距铺满一行，
+     列数与图间距不能同时凑出固定边距——800 宽画布 3 列会剩 136，4 列只余 40。
+     取 40 让手机竖屏一屏能看到两张完整卡，图间距保持设计稿 48。
+     断点取 1100 与导航窄屏规则一致 */
   var SIDE_LG = 120;
-  var SIDE_SM = 80;
+  var SIDE_SM = 40;
   var SIDE_BREAK = 1100;
   function sideMargin() {
     return window.innerWidth >= SIDE_BREAK ? SIDE_LG : SIDE_SM;
