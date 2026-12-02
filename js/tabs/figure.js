@@ -191,7 +191,9 @@
 
     var row = {
       id: identity.id, label: identity.label, el: el, track: track,
-      offset: 0, vel: 0, dir: -1, maxShift: 0, content: g1
+      offset: 0, vel: 0, dir: -1, maxShift: 0, content: g1,
+      videoUrls: list.filter(function (p) { return p.model3dUrl; })
+        .map(function (p) { return p.model3dUrl; })
     };
     rows.push(row);
 
@@ -209,17 +211,44 @@
     });
   }
 
-  /* 只加载当前身份行的图片：loading=lazy 在 translate3d 轨道里不生效，全量 200+ 张会挤占连接、慢网络下可视卡片长时间空白 */
+  /* 加载顺序：当前视野前 5 张图 → 当前行 360° 视频 → 其余图片。
+     同域并发连接有限，视频插在 5 张之后才能先于剩余图片占到连接。
+     只加载当前身份行的图片：loading=lazy 在 translate3d 轨道里不生效，
+     全量 200+ 张会挤占连接、慢网络下可视卡片长时间空白 */
+  var WARM_IMG_FIRST = 5;
+
+  function loadImg(img) {
+    if (!img || img.getAttribute('src')) return;
+    var src = img.getAttribute('data-src');
+    if (!src) return;
+    img.loading = 'eager';
+    img.setAttribute('src', src);
+  }
+
+  function queueRowLoad(row, imgs) {
+    var first = imgs.slice(0, WARM_IMG_FIRST);
+    var rest = imgs.slice(WARM_IMG_FIRST);
+    first.forEach(loadImg);
+    if (!row._videoWarmed && row.videoUrls && row.videoUrls.length) {
+      row._videoWarmed = true;
+      if (videoWarmAllowed()) {
+        /* 等视频请求真正发出（loadstart）再排其余图片，否则它们会先占满连接，
+           视频又排到后面去 */
+        warmVideos(row.videoUrls, function () { rest.forEach(loadImg); });
+        return;
+      }
+    }
+    rest.forEach(loadImg);
+  }
+
   function warmRow(row) {
     if (!row) return;
     if (window.PERF && window.PERF.batch) { syncRowImgs(row); return; }
-    UI.$$('.figure-card__img', row.el).forEach(function (img) {
-      if (img.getAttribute('src')) return;
-      var src = img.getAttribute('data-src');
-      if (!src) return;
-      img.loading = 'eager';
-      img.setAttribute('src', src);
+    var imgs = UI.$$('.figure-card__img', row.el).filter(function (img) {
+      return !img.getAttribute('src') && img.getAttribute('data-src');
     });
+    queueRowLoad(row, imgs);
+    pumpVideoQueue();
   }
 
   /* ---- 仅 ?perf=batch：按卡片离视口的远近决定加载/卸载 ----
@@ -231,18 +260,150 @@
   function syncRowImgs(row) {
     if (!row || !figureEl) return;
     var viewW = figureEl.clientWidth;
+    var pending = [];
     UI.$$('.figure-card__img', row.el).forEach(function (img) {
       var src = img.getAttribute('data-src');
       if (!src) return;
       var r = img.getBoundingClientRect();
       if (r.right < -IMG_DROP_MARGIN || r.left > viewW + IMG_DROP_MARGIN) {
         if (img.getAttribute('src')) img.removeAttribute('src');
-      } else if (!img.getAttribute('src') && r.right > -IMG_LOAD_MARGIN && r.left < viewW + IMG_LOAD_MARGIN) {
-        img.loading = 'eager';
-        img.setAttribute('src', src);
+        return;
+      }
+      if (!img.getAttribute('src') && r.right > -IMG_LOAD_MARGIN && r.left < viewW + IMG_LOAD_MARGIN) {
+        pending.push(img);
       }
     });
+    queueRowLoad(row, pending);
+    pumpVideoQueue();
     row._syncedAt = row.offset;
+  }
+
+  /* ---- 360° 视频预热 ----
+   * 媒体元素请求视频走 no-cors，不需要 OSS 配 CORS；压缩数据进 HTTP 缓存后，
+   * 进详情时 #detailHero3d 用同一 URL 可直接命中，省掉首次加载等待。
+   * 只顺序预热当前身份行的视频；省流量/低速网络跳过；打开详情时暂停，
+   * 避免和真正的播放器抢带宽。 */
+  var warmVideoEl = null;
+  var warmQueue = [];
+  var warmBusy = false;
+  var warmTimer = 0;
+  var warmPoll = 0;
+  var warmDone = null;
+  var warmCheck = null;
+  var warmFireStart = null;
+  var warmStartCb = null;
+  var warmCurrent = '';
+  var warmedVideos = {};
+  var WARM_VIDEO_TIMEOUT = 20000;
+
+  function videoWarmAllowed() {
+    if (window.PERF && window.PERF.warm3d === false) return false;
+    var c = navigator.connection;
+    if (!c) return true;
+    if (c.saveData) return false;
+    return c.effectiveType !== 'slow-2g' && c.effectiveType !== '2g';
+  }
+
+  function warmVideos(urls, onStart) {
+    (urls || []).forEach(function (url) {
+      if (!url || warmedVideos[url]) return;
+      warmedVideos[url] = 1;
+      warmQueue.push(url);
+    });
+    pumpVideoQueue(onStart);
+  }
+
+  function pumpVideoQueue(onStart) {
+    if (warmBusy || !warmQueue.length || UI.isDetailOpen()) {
+      if (onStart) onStart();
+      return;
+    }
+    if (!warmVideoEl) {
+      var v = document.createElement('video');
+      v.preload = 'auto';
+      v.muted = true;
+      v.setAttribute('muted', '');
+      v.setAttribute('playsinline', '');
+      v.setAttribute('aria-hidden', 'true');
+      /* 不能 display:none：部分浏览器不给不可见媒体分配缓冲 */
+      v.style.cssText = 'position:fixed;left:-2px;top:-2px;width:2px;height:2px;opacity:0;pointer-events:none;';
+      document.body.appendChild(v);
+      warmVideoEl = v;
+    }
+    var el = warmVideoEl;
+    var url = warmQueue.shift();
+    warmBusy = true;
+    warmCurrent = url;
+    warmStartCb = onStart || null;
+    warmFireStart = function () {
+      el.removeEventListener('loadstart', warmFireStart);
+      if (!warmStartCb) return;
+      var fn = warmStartCb;
+      warmStartCb = null;
+      fn();
+    };
+    el.addEventListener('loadstart', warmFireStart);
+    var settle = function () {
+      if (warmDone !== settle) return;
+      el.removeEventListener('progress', check);
+      el.removeEventListener('loadedmetadata', check);
+      el.removeEventListener('error', settle);
+      el.removeEventListener('loadstart', warmFireStart);
+      if (warmStartCb) { var fn = warmStartCb; warmStartCb = null; fn(); }
+      clearInterval(warmPoll);
+      clearTimeout(warmTimer);
+      warmDone = null;
+      warmCheck = null;
+      warmBusy = false;
+      if (warmCurrent === url) warmCurrent = '';
+      pumpVideoQueue();
+    };
+    /* 不能缓冲到一半就换下一支：换 src 会中止未完成的请求，
+       这一支等于没预热到。等整段基本缓冲完（或超时）再放行。 */
+    var check = function () {
+      if (!isFinite(el.duration) || el.duration <= 0) return;
+      var end = el.buffered.length ? el.buffered.end(el.buffered.length - 1) : 0;
+      if (end >= el.duration - 0.5) settle();
+    };
+    warmDone = settle;
+    warmCheck = check;
+    el.addEventListener('progress', check);
+    el.addEventListener('loadedmetadata', check);
+    el.addEventListener('error', settle);
+    warmPoll = setInterval(check, 500);
+    /* 低电量模式/慢网可能一直缓冲不满，到点放行下一支 */
+    warmTimer = setTimeout(settle, WARM_VIDEO_TIMEOUT);
+    el.src = url;
+    try { el.load(); } catch (e) {}
+    /* loadstart 正常几毫秒就到；兜底保证其余图片不会被永久扣住 */
+    setTimeout(warmFireStart, 120);
+  }
+
+  function pauseWarmVideo(resume) {
+    if (!warmVideoEl) return;
+    if (warmDone) {
+      warmVideoEl.removeEventListener('error', warmDone);
+      warmDone = null;
+    }
+    if (warmCheck) {
+      warmVideoEl.removeEventListener('progress', warmCheck);
+      warmVideoEl.removeEventListener('loadedmetadata', warmCheck);
+      warmCheck = null;
+    }
+    if (warmFireStart) {
+      warmVideoEl.removeEventListener('loadstart', warmFireStart);
+      warmFireStart = null;
+    }
+    /* 不管视频有没有开始，排队中的其余图片都要放行 */
+    if (warmStartCb) { var fn = warmStartCb; warmStartCb = null; fn(); }
+    clearInterval(warmPoll);
+    clearTimeout(warmTimer);
+    warmBusy = false;
+    /* 切到别的 tab 时保留未加载完的这一支，回到人物 tab 再接着预热 */
+    if (resume && warmCurrent) warmQueue.unshift(warmCurrent);
+    warmCurrent = '';
+    warmVideoEl.removeAttribute('src');
+    try { warmVideoEl.load(); } catch (e) {}
   }
 
   function coolRow(row) {
@@ -754,6 +915,8 @@
 
   function openDetail(item, sourceEl) {
     if (!item) return;
+    /* 预热让位给真正的播放器：同一 URL 已进 HTTP 缓存，播放器接着取即可 */
+    if (item.model3dUrl) pauseWarmVideo();
     Promise.all([API.muralsOfPerson(item.id), API.list('temple'), API.fallbackThumbs('person')]).then(function (res) {
       var murals = res[0].items || [];
       var temples = res[1].items || [];
@@ -895,11 +1058,13 @@
     render: render,
     enter: function () {
       if (!running && stack) { running = true; last = 0; driftRaf = requestAnimationFrame(tick); }
+      pumpVideoQueue();
     },
     leave: function () {
       running = false;
       if (driftRaf) cancelAnimationFrame(driftRaf);
       driftRaf = null;
+      pauseWarmVideo(true);
     },
     create: create,
     openDetail: openDetail

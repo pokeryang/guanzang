@@ -17,7 +17,8 @@
   var dirty = {};
 
   /* 真机验证通过后转正：懒渲染+分批+按视口加载成为默认行为（防 iOS Safari 内存超限崩溃）。
-     ?perf=off 退回旧全量渲染；?perf= 取 1/lazy/nowc/flat/nomap/noblur/nodrift/batch/safe 仍可单独调 */
+     ?perf=off 退回旧全量渲染；?perf= 取 1/lazy/nowc/flat/nomap/noblur/nodrift/batch/safe 仍可单独调，
+     nowarm3d 关掉人物行 360° 视频预热 */
   var PERF = (function () {
     var m = /[?&]perf=([^&]*)/.exec(location.search);
     var v = m ? m[1] : '';
@@ -30,7 +31,8 @@
       nomap: safe || v === 'nomap',
       noblur: safe || v === 'noblur',
       nodrift: safe || v === 'nodrift',
-      batch: !off
+      batch: !off,
+      warm3d: !off && v !== 'nowarm3d'
     };
   })();
   window.PERF = PERF;
