@@ -26,6 +26,20 @@
       <stop offset="0" stop-color="#FFD586"/>
       <stop offset="1" stop-color="#B58A53"/>
     </linearGradient>
+    <!-- 转经筒（导航栏与个人主页共用）：金色筒身 + 左右明暗 + 竖纹裁切 -->
+    <linearGradient id="meritPwGold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F5D486"/>
+      <stop offset=".24" stop-color="#E3B653"/>
+      <stop offset=".6" stop-color="#BC8526"/>
+      <stop offset="1" stop-color="#7E5010"/>
+    </linearGradient>
+    <linearGradient id="meritPwShade" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
+      <stop offset=".15" stop-color="#fff" stop-opacity="0"/>
+      <stop offset=".78" stop-color="#000" stop-opacity="0"/>
+      <stop offset="1" stop-color="#000" stop-opacity=".3"/>
+    </linearGradient>
+    <clipPath id="meritPwBody"><rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1"/></clipPath>
   </defs>
   <!-- 设计稿 icon/Add：DSL 中该实例矢量 path 为空、无 svgShortKey，按 16×16 外框 + 14.6 跨度做最小近似 -->
   <symbol id="i-add" viewBox="0 0 16 16"><path d="M8 .7v14.6M.7 8h14.6" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></symbol>
@@ -67,21 +81,6 @@
   <div class="nav__actions" id="navActions">
     <button class="btn-glass merit" id="meritBtn" type="button" title="加功德" aria-label="加功德">
       <svg class="ico merit__ico" viewBox="0 0 32 32" aria-hidden="true">
-        <defs>
-          <linearGradient id="meritPwGold" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#F5D486"/>
-            <stop offset=".24" stop-color="#E3B653"/>
-            <stop offset=".6" stop-color="#BC8526"/>
-            <stop offset="1" stop-color="#7E5010"/>
-          </linearGradient>
-          <linearGradient id="meritPwShade" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0" stop-color="#fff" stop-opacity=".28"/>
-            <stop offset=".15" stop-color="#fff" stop-opacity="0"/>
-            <stop offset=".78" stop-color="#000" stop-opacity="0"/>
-            <stop offset="1" stop-color="#000" stop-opacity=".3"/>
-          </linearGradient>
-          <clipPath id="meritPwBody"><rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1"/></clipPath>
-        </defs>
         <g transform="translate(16 15)">
           <g class="pw-swing">
             <g transform="translate(-16 -15)">

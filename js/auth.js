@@ -440,6 +440,7 @@
     hasSession: hasSession,
     isAdmin: isAdmin,
     token: token,
+    uid: function () { return session ? (session.uid || '') : ''; },
     email: email,
     nickname: nickname,
     displayName: displayName,

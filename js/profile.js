@@ -1,6 +1,6 @@
 /* 观·藏密壁画 — 个人主页（设计稿 144:6846）
- * 左侧 432×576 预览 + 收藏胶囊 + 分页；右侧用户名/邮箱、收藏人物/壁画、
- * 96×96 收藏网格、底部编辑（编辑资料 / 退出登录）。
+ * 左侧 432×576 预览 + 收藏胶囊 + 分页；右侧用户名（后跟编辑铅笔）/邮箱、
+ * 收藏人物/壁画、96×96 收藏网格、底部「积功德 + 个人计数」与「退出」。
  * 收藏数据来自 MuralFav（Supabase public.favorites）。
  */
 (function () {
@@ -54,7 +54,12 @@
         '<div class="profile__scroll">' +
           '<header class="profile__head">' +
             '<div class="profile__ident">' +
-              '<h1 class="profile__name" id="profileName">用户名</h1>' +
+              '<div class="profile__name-row">' +
+                '<h1 class="profile__name" id="profileName">用户名</h1>' +
+                '<button class="profile__edit-ico" id="profileEditBtn" type="button" aria-label="编辑资料" title="编辑资料">' +
+                  '<svg class="ico ico--20" aria-hidden="true"><use href="#i-edit"></use></svg>' +
+                '</button>' +
+              '</div>' +
               '<p class="profile__email" id="profileEmail">邮箱：</p>' +
             '</div>' +
             '<button class="btn-icon profile__close" id="profileClose" type="button" aria-label="关闭个人主页">' +
@@ -70,7 +75,42 @@
             '<p class="profile__empty-grid" id="profileEmptyGrid" hidden>还没有收藏，去人物或壁画详情点「收藏」吧</p>' +
           '</div>' +
           '<div class="profile__foot">' +
-            '<button class="btn-glass profile__edit" id="profileEditBtn" type="button">编辑</button>' +
+            '<button class="btn-glass profile__merit" id="profileMeritBtn" type="button" aria-label="积功德" title="积功德">' +
+              '<span class="profile__merit-ico-wrap">' +
+                '<svg class="ico profile__merit-ico" viewBox="0 0 32 32" aria-hidden="true">' +
+                  '<g transform="translate(16 15)">' +
+                    '<g class="pw-swing">' +
+                      '<g transform="translate(-16 -15)">' +
+                        '<circle cx="16" cy="4.9" r="1.6" fill="#E3B653"/>' +
+                        '<rect x="15.4" y="6.3" width="1.2" height="1.5" fill="#96631A"/>' +
+                        '<rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1" fill="url(#meritPwGold)"/>' +
+                        '<g clip-path="url(#meritPwBody)">' +
+                          '<g class="pw-tube">' +
+                            '<rect x="6" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="9.6" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="13.2" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="16.8" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="20.4" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="24" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="27.6" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="31.2" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                            '<rect x="34.8" y="9.1" width="2" height="11.3" fill="#7E5410" opacity=".4"/>' +
+                          '</g>' +
+                        '</g>' +
+                        '<rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1" fill="url(#meritPwShade)"/>' +
+                        '<rect x="7.6" y="7.5" width="16.8" height="1.8" rx=".9" fill="#96631A"/>' +
+                        '<rect x="7.6" y="20.2" width="16.8" height="1.8" rx=".9" fill="#96631A"/>' +
+                        '<rect x="14.5" y="21.9" width="3" height="6.1" rx="1.2" fill="#7E5A1E"/>' +
+                      '</g>' +
+                    '</g>' +
+                  '</g>' +
+                '</svg>' +
+                '<span class="profile__merit-fx" id="profileMeritFx" aria-hidden="true"></span>' +
+              '</span>' +
+              '<span class="profile__merit-label">积功德</span>' +
+              '<b class="profile__merit-count" id="profileMeritCount">0</b>' +
+            '</button>' +
+            '<button class="btn-glass profile__logout" id="profileLogoutBtn" type="button">退出</button>' +
           '</div>' +
         '</div>' +
       '</aside>';
@@ -111,6 +151,8 @@
       });
     });
     wrap.querySelector('#profileEditBtn').addEventListener('click', openEdit);
+    wrap.querySelector('#profileLogoutBtn').addEventListener('click', doLogout);
+    if (window.Merit && window.Merit.bindProfile) window.Merit.bindProfile(wrap);
     state.built = true;
   }
 
@@ -273,7 +315,6 @@
         '</div>' +
         '<footer class="modal__foot">' +
           '<button class="btn-glass modal__submit" id="profileEditSave" type="button">保存</button>' +
-          '<button class="btn-glass profile-logout" id="profileLogout" type="button">退出登录</button>' +
         '</footer>' +
       '</div>';
     document.body.appendChild(wrap);
@@ -281,7 +322,6 @@
     wrap.querySelector('#profileEditClose').addEventListener('click', closeEdit);
     wrap.addEventListener('click', function (e) { if (e.target === wrap) closeEdit(); });
     wrap.querySelector('#profileEditSave').addEventListener('click', saveEdit);
-    wrap.querySelector('#profileLogout').addEventListener('click', doLogout);
     wrap.querySelector('#profilePwd').addEventListener('keydown', function (e) {
       if (e.key === 'Enter') { e.preventDefault(); saveEdit(); }
     });

@@ -1,23 +1,11 @@
-/* 加功德：全站累计敲击数。
+/* 加功德：导航栏全站累计 + 个人主页个人累计。
  * 静态站没有可写的自有后端，用公开计数服务保存；失败时点击先留在本机，
  * 联网后自动补传，页面上始终显示「云端已确认 + 本机待上传」。 */
 (function () {
+  'use strict';
+
   var BASE = 'https://abacus.jasoncameron.dev';
   var NS = 'guan-cangmi';
-  var KEY = 'merit';
-  var REMOTE_KEY = 'merit.remote.v1';
-  var PENDING_KEY = 'merit.pending.v1';
-
-  var remote = 0;
-  var pending = 0;
-  var sending = false;
-  var timer = 0;
-  var backoff = 400;
-  var toastAt = 0;
-  var fxSlot = 0;
-  var swingAnim = null;
-  var tubeAnim = null;
-  var btn, countEl, fxEl, icoEl;
   var SWING_EASE = 'cubic-bezier(.3,.5,.3,1)';
   var TUBE_EASE = 'cubic-bezier(.15,.8,.25,1)';
   var SWING_MS = 1220;
@@ -33,26 +21,8 @@
   function writeInt(key, n) {
     try { localStorage.setItem(key, String(n)); } catch (e) { /* 隐私模式忽略 */ }
   }
-  function save() {
-    writeInt(REMOTE_KEY, remote);
-    writeInt(PENDING_KEY, pending);
-  }
   function fmt(n) {
     return String(Math.max(0, n | 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-  }
-  function total() { return remote + pending; }
-
-  function render() {
-    var n = fmt(total());
-    if (countEl) countEl.textContent = n;
-    if (btn) btn.title = '加功德 · 全站 ' + n;
-  }
-
-  function toast(msg) {
-    var now = Date.now();
-    if (now - toastAt < 1200) return;
-    toastAt = now;
-    if (window.UI && UI.toast) UI.toast(msg);
   }
 
   /* 转经筒：筒心阻尼甩动 + 筒身竖纹扫过。
@@ -66,7 +36,149 @@
     return { a: parseFloat(p[0]), b: parseFloat(p[1]), tx: parseFloat(p[4]) };
   }
 
-  function swing() {
+  function dropLater(node, ms) {
+    setTimeout(function () {
+      if (node.parentNode) node.parentNode.removeChild(node);
+    }, ms);
+  }
+
+  function Counter(opt) {
+    this.key = opt.key || '';
+    this.remoteKey = opt.remoteKey || '';
+    this.pendingKey = opt.pendingKey || '';
+    this.label = opt.label || '功德';
+    this.scope = opt.scope || '';
+    this.toastOn = !!opt.toast;
+    this.remote = 0;
+    this.pending = 0;
+    this.sending = false;
+    this.timer = 0;
+    this.backoff = 400;
+    this.gen = 0;
+    this.toastAt = 0;
+    this.fxSlot = 0;
+    this.swingAnim = null;
+    this.tubeAnim = null;
+    this.btn = null;
+    this.countEl = null;
+    this.fxEl = null;
+    this.icoEl = null;
+  }
+
+  Counter.prototype.total = function () { return this.remote + this.pending; };
+
+  Counter.prototype.save = function () {
+    if (!this.remoteKey) return;
+    writeInt(this.remoteKey, this.remote);
+    writeInt(this.pendingKey, this.pending);
+  };
+
+  Counter.prototype.render = function () {
+    var n = fmt(this.total());
+    if (this.countEl) this.countEl.textContent = n;
+    if (this.btn) this.btn.title = this.label + (this.scope ? ' · ' + this.scope + ' ' + n : ' · ' + n);
+  };
+
+  Counter.prototype.toast = function (msg) {
+    if (!this.toastOn) return;
+    var now = Date.now();
+    if (now - this.toastAt < 1200) return;
+    this.toastAt = now;
+    if (window.UI && UI.toast) UI.toast(msg);
+  };
+
+  Counter.prototype.bind = function (btn, countEl, fxEl, icoEl) {
+    var self = this;
+    this.btn = btn;
+    this.countEl = countEl;
+    this.fxEl = fxEl;
+    this.icoEl = icoEl;
+    if (btn) {
+      btn.addEventListener('click', function (e) {
+        e.preventDefault();
+        self.hit();
+      });
+    }
+    this.render();
+  };
+
+  /* 切换计数目标（换账号）：放弃进行中的请求，按新的本地缓存重建 */
+  Counter.prototype.reset = function (key, remoteKey, pendingKey) {
+    if (this.timer) { clearTimeout(this.timer); this.timer = 0; }
+    this.gen += 1;
+    this.key = key || '';
+    this.remoteKey = remoteKey || '';
+    this.pendingKey = pendingKey || '';
+    this.remote = this.remoteKey ? readInt(this.remoteKey) : 0;
+    this.pending = this.pendingKey ? readInt(this.pendingKey) : 0;
+    this.sending = false;
+    this.backoff = 400;
+    this.render();
+  };
+
+  Counter.prototype.load = function () {
+    var self = this;
+    var gen = this.gen;
+    var key = this.key;
+    if (!key) return;
+    fetch(BASE + '/get/' + encodeURIComponent(NS) + '/' + encodeURIComponent(key), { cache: 'no-store' })
+      .then(function (res) { return res.ok ? res.json() : null; })
+      .then(function (data) {
+        if (gen !== self.gen) return;
+        if (data && typeof data.value === 'number') {
+          self.remote = Math.max(self.remote, data.value);
+          self.save();
+          self.render();
+        }
+      })
+      .catch(function () { /* 离线：先用本机缓存 */ })
+      .then(function () { if (gen === self.gen && self.pending > 0) self.schedule(300); });
+  };
+
+  Counter.prototype.schedule = function (ms) {
+    if (this.timer || this.sending) return;
+    var self = this;
+    this.timer = setTimeout(function () { self.flush(); }, ms || this.backoff);
+  };
+
+  Counter.prototype.flush = function () {
+    this.timer = 0;
+    if (this.sending || this.pending <= 0 || !this.key) return;
+    var self = this;
+    var gen = this.gen;
+    var key = this.key;
+    var remoteKey = this.remoteKey;
+    var pendingKey = this.pendingKey;
+    this.sending = true;
+    fetch(BASE + '/hit/' + encodeURIComponent(NS) + '/' + encodeURIComponent(key), { cache: 'no-store' })
+      .then(function (res) { return res.json(); })
+      .then(function (data) {
+        if (!data || typeof data.value !== 'number') throw new Error('bad response');
+        if (gen !== self.gen) {
+          /* 请求期间换了账号：按旧 key 结算，避免下次登录重复补传 */
+          var left = readInt(pendingKey);
+          if (left > 0) writeInt(pendingKey, left - 1);
+          return;
+        }
+        self.remote = Math.max(self.remote, data.value);
+        self.pending = Math.max(0, self.pending - 1);
+        self.backoff = 400;
+        self.save();
+        self.render();
+      })
+      .catch(function () {
+        /* 计数服务不可达：保留待传数，指数退避重试 */
+        if (gen === self.gen) self.backoff = Math.min(self.backoff * 2, 15000);
+      })
+      .then(function () {
+        if (gen !== self.gen) return;
+        self.sending = false;
+        if (self.pending > 0) self.schedule(self.backoff);
+      });
+  };
+
+  Counter.prototype.swing = function () {
+    var icoEl = this.icoEl;
     if (!icoEl || !icoEl.animate) return;
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     var body = icoEl.querySelector('.pw-swing');
@@ -75,8 +187,8 @@
 
     var m = matrixOf(body);
     var from = m ? Math.atan2(m.b, m.a) * 180 / Math.PI : 0;
-    if (swingAnim) swingAnim.cancel();
-    swingAnim = body.animate([
+    if (this.swingAnim) this.swingAnim.cancel();
+    this.swingAnim = body.animate([
       { transform: 'rotate(' + from + 'deg)', offset: 0, easing: SWING_EASE },
       { transform: 'rotate(-11deg)', offset: .08, easing: SWING_EASE },
       { transform: 'rotate(9.5deg)', offset: .19, easing: SWING_EASE },
@@ -91,20 +203,15 @@
 
     var tm = matrixOf(tube);
     var tx = tm ? tm.tx : 0;
-    if (tubeAnim) tubeAnim.cancel();
-    tubeAnim = tube.animate([
+    if (this.tubeAnim) this.tubeAnim.cancel();
+    this.tubeAnim = tube.animate([
       { transform: 'translateX(' + tx + 'px)', offset: 0, easing: TUBE_EASE },
       { transform: 'translateX(' + (tx - TUBE_STEP) + 'px)', offset: 1 }
     ], { duration: TUBE_MS, delay: 40, fill: 'both' });
-  }
+  };
 
-  function dropLater(node, ms) {
-    setTimeout(function () {
-      if (node.parentNode) node.parentNode.removeChild(node);
-    }, ms);
-  }
-
-  function spawnFx() {
+  Counter.prototype.spawnFx = function () {
+    var fxEl = this.fxEl;
     if (!fxEl) return;
     var olds = fxEl.querySelectorAll('.merit__ring');
     for (var i = 0; i < olds.length; i++) {
@@ -121,8 +228,8 @@
     /* 连点时沿图标横向错开、纵向错层，避免多个 +1 叠成一团 */
     var wide = window.innerWidth >= 480;
     var xs = wide ? [-30, -15, 0, 15, 30] : [-12, -6, 0, 6, 12];
-    var slot = fxSlot;
-    fxSlot = (fxSlot + 1) % xs.length;
+    var slot = this.fxSlot;
+    this.fxSlot = (this.fxSlot + 1) % xs.length;
     var plus = document.createElement('span');
     plus.className = 'merit__plus';
     plus.textContent = '+1';
@@ -133,76 +240,78 @@
     });
     dropLater(plus, 1200);
     fxEl.appendChild(plus);
-  }
+  };
 
-  function schedule(ms) {
-    if (timer || sending) return;
-    timer = setTimeout(flush, ms || backoff);
-  }
+  Counter.prototype.hit = function () {
+    if (!this.key) return;
+    this.pending += 1;
+    this.save();
+    this.render();
+    this.swing();
+    this.spawnFx();
+    if (this.toastOn && window.innerWidth < 480) this.toast('功德 +1 · 全站 ' + fmt(this.total()));
+    this.schedule();
+  };
 
-  function flush() {
-    timer = 0;
-    if (sending || pending <= 0) return;
-    sending = true;
-    fetch(BASE + '/hit/' + encodeURIComponent(NS) + '/' + encodeURIComponent(KEY), { cache: 'no-store' })
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        if (!data || typeof data.value !== 'number') throw new Error('bad response');
-        remote = Math.max(remote, data.value);
-        pending = Math.max(0, pending - 1);
-        backoff = 400;
-        save();
-        render();
-      })
-      .catch(function () {
-        /* 计数服务不可达：保留待传数，指数退避重试 */
-        backoff = Math.min(backoff * 2, 15000);
-      })
-      .then(function () {
-        sending = false;
-        if (pending > 0) schedule(backoff);
-      });
-  }
+  /* ------------------------------ 全站（导航栏） ------------------------------ */
+  var globalCounter = new Counter({
+    key: 'merit',
+    remoteKey: 'merit.remote.v1',
+    pendingKey: 'merit.pending.v1',
+    label: '加功德',
+    scope: '全站',
+    toast: true
+  });
 
-  function hit() {
-    pending += 1;
-    save();
-    render();
-    swing();
-    spawnFx();
-    if (window.innerWidth < 480) toast('功德 +1 · 全站 ' + fmt(total()));
-    schedule();
-  }
-
-  function init() {
-    btn = document.getElementById('meritBtn');
+  function initGlobal() {
+    var btn = document.getElementById('meritBtn');
     if (!btn) return;
-    countEl = document.getElementById('meritCount');
-    fxEl = document.getElementById('meritFx');
-    icoEl = btn.querySelector('.merit__ico');
-
-    remote = readInt(REMOTE_KEY);
-    pending = readInt(PENDING_KEY);
-    render();
-    btn.addEventListener('click', function (e) {
-      e.preventDefault();
-      hit();
+    globalCounter.bind(btn, document.getElementById('meritCount'), document.getElementById('meritFx'), btn.querySelector('.merit__ico'));
+    globalCounter.load();
+    window.addEventListener('online', function () {
+      globalCounter.backoff = 400;
+      globalCounter.schedule(200);
     });
-    window.addEventListener('online', function () { backoff = 400; schedule(200); });
-
-    fetch(BASE + '/get/' + encodeURIComponent(NS) + '/' + encodeURIComponent(KEY), { cache: 'no-store' })
-      .then(function (res) { return res.ok ? res.json() : null; })
-      .then(function (data) {
-        if (data && typeof data.value === 'number') {
-          remote = Math.max(remote, data.value);
-          save();
-          render();
-        }
-      })
-      .catch(function () { /* 离线：先用本机缓存 */ })
-      .then(function () { if (pending > 0) schedule(300); });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  /* ------------------------------ 个人（个人主页） ------------------------------ */
+  var personal = new Counter({ label: '积功德', scope: '个人' });
+  var profileBound = false;
+
+  function uid() {
+    return (window.MuralAuth && window.MuralAuth.uid) ? (window.MuralAuth.uid() || '') : '';
+  }
+
+  function syncPersonal() {
+    var u = uid();
+    personal.reset(
+      u ? 'merit-user-' + u : '',
+      u ? 'merit.p.remote.v1.' + u : '',
+      u ? 'merit.p.pending.v1.' + u : ''
+    );
+    if (u) personal.load();
+  }
+
+  function bindProfile(root) {
+    if (!root) return;
+    var btn = root.querySelector('#profileMeritBtn');
+    if (!btn) return;
+    personal.bind(
+      btn,
+      root.querySelector('#profileMeritCount'),
+      root.querySelector('#profileMeritFx'),
+      btn.querySelector('.profile__merit-ico')
+    );
+    profileBound = true;
+    syncPersonal();
+  }
+
+  window.Merit = { bindProfile: bindProfile };
+
+  window.addEventListener('mural:auth', function () {
+    if (profileBound) syncPersonal();
+  });
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGlobal);
+  else initGlobal();
 })();
