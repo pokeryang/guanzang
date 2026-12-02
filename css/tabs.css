@@ -1077,3 +1077,25 @@ html.perf-nodrift * { animation: none !important; }
   font-size: 14px;
   letter-spacing: .1em;
 }
+
+/* 手机：神明取消整页 800 画布，竖轨 200→64、轨道起点 240→72、卡间距 100→24；
+   卡宽最多 300，更窄的屏按 100vw-88 等比收（左右安全边距约 72/16），高度随宽度保持 3:4 */
+@media (max-width: 799px) {
+  body[data-tab="deity"] { min-width: 0; }
+  .figure { --fig-w: min(300px, calc(100vw - 88px)); }
+  .figure-card { width: var(--fig-w); }
+  .figure-card__img { width: var(--fig-w); height: auto; aspect-ratio: 3 / 4; }
+  .figure-card__title, .figure-card__name, .figure-card__intro { max-width: var(--fig-w); }
+  .figure__track {
+    left: 72px;
+    gap: 24px;
+    top: calc(50% - (var(--fig-w) * 4 / 3 + 111px) / 2);
+  }
+  .figure__group { gap: 24px; }
+  .figure__group .figure-card:last-child { margin-right: 24px; }
+  body[data-tab="deity"] .rail { width: 64px; }
+  body[data-tab="deity"] .rail::before { display: none; }
+  body[data-tab="deity"] .rail__list { left: 20px; }
+  body[data-tab="deity"] .rail__line { left: 8px; }
+  body[data-tab="deity"] .rail__dot { left: 3px; }
+}

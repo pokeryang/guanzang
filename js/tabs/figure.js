@@ -19,6 +19,8 @@
   var DRIFT = 18;         /* 自动漂移速度 px/s */
   var MAX_VEL = 2000;
   var ROW_LEFT = 240;     /* 轨道起点，避开左侧身份竖轨 */
+  /* 手机竖轨收窄到 64，轨道起点同步左移（与 css/tabs.css 的 ≤799 规则对应） */
+  function rowLeft() { return window.innerWidth < 800 ? 72 : ROW_LEFT; }
 
   /* PRD 神明 tab 只展示这六类身份（对应 IT01–IT06）；「上师」排在最底部 */
   var DEITY_IDENTITIES = ['佛', '菩萨', '本尊', '女尊', '护法', '上师'];
@@ -151,7 +153,7 @@
   function measureRow(row) {
     if (!row || !row.content) return;
     var viewW = (figureEl && figureEl.clientWidth) || 0;
-    row.maxShift = Math.max(0, row.content.offsetWidth + ROW_LEFT - viewW);
+    row.maxShift = Math.max(0, row.content.offsetWidth + rowLeft() - viewW);
     if (row.offset < -row.maxShift) row.offset = -row.maxShift;
     if (row.offset > 0) row.offset = 0;
     applyRow(row);
