@@ -58,26 +58,38 @@
     return cardFallbackSrc(item);
   }
 
+  /* 无 src / 加载失败的 <img>，浏览器会画一圈 1px 浅灰描边（Safari 同样）。
+     垫一张透明 GIF 让元素始终是「已加载」的合法图片，黑色占位才没有白边 */
+  var BLANK_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+
+  function hasRealSrc(img) {
+    var s = img && img.getAttribute('src');
+    return !!s && s !== BLANK_SRC;
+  }
+
   function card(item) {
     var el = UI.el('button', 'figure-card');
     el.type = 'button';
     el.dataset.id = item.id;
     var alt = item.model3dUrl ? cardFallbackSrc(item) : '';
     el.innerHTML =
-      '<img class="figure-card__img" alt="" draggable="false" decoding="async" data-src="' + UI.esc(cardSrc(item)) + '"' +
+      '<img class="figure-card__img" alt="" draggable="false" decoding="async" src="' + BLANK_SRC + '" data-src="' + UI.esc(cardSrc(item)) + '"' +
         (alt ? ' data-alt-src="' + UI.esc(alt) + '"' : '') + '>' +
       '<span class="figure-card__title">' +
         '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
         (item.model3dUrl ? '<span class="figure-card__3d">360°旋转</span>' : '') +
       '</span>' +
       '<span class="figure-card__intro">' + UI.esc(item.intro || '') + '</span>';
-    if (alt) {
-      var img = el.querySelector('.figure-card__img');
-      img.addEventListener('error', function onErr() {
-        img.removeEventListener('error', onErr);
+    var img = el.querySelector('.figure-card__img');
+    /* 加载失败也退回透明像素：浏览器给破图画的白边同样要去掉。
+       退回后 src=BLANK，下次 syncRowImgs/warmRow 会当未加载重新补一次 */
+    img.addEventListener('error', function onErr() {
+      if (alt && img.getAttribute('src') !== alt) {
         img.setAttribute('src', alt);
-      });
-    }
+        return;
+      }
+      img.setAttribute('src', BLANK_SRC);
+    });
     el.addEventListener('click', function () {
       openDetail(item, el.querySelector('.figure-card__img'));
     });
@@ -218,7 +230,7 @@
   var WARM_IMG_FIRST = 5;
 
   function loadImg(img) {
-    if (!img || img.getAttribute('src')) return;
+    if (!img || hasRealSrc(img)) return;
     var src = img.getAttribute('data-src');
     if (!src) return;
     img.loading = 'eager';
@@ -245,7 +257,7 @@
     if (!row) return;
     if (window.PERF && window.PERF.batch) { syncRowImgs(row); return; }
     var imgs = UI.$$('.figure-card__img', row.el).filter(function (img) {
-      return !img.getAttribute('src') && img.getAttribute('data-src');
+      return !hasRealSrc(img) && img.getAttribute('data-src');
     });
     queueRowLoad(row, imgs);
     pumpVideoQueue();
@@ -266,10 +278,10 @@
       if (!src) return;
       var r = img.getBoundingClientRect();
       if (r.right < -IMG_DROP_MARGIN || r.left > viewW + IMG_DROP_MARGIN) {
-        if (img.getAttribute('src')) img.removeAttribute('src');
+        if (hasRealSrc(img)) img.setAttribute('src', BLANK_SRC);
         return;
       }
-      if (!img.getAttribute('src') && r.right > -IMG_LOAD_MARGIN && r.left < viewW + IMG_LOAD_MARGIN) {
+      if (!hasRealSrc(img) && r.right > -IMG_LOAD_MARGIN && r.left < viewW + IMG_LOAD_MARGIN) {
         pending.push(img);
       }
     });
@@ -409,7 +421,7 @@
   function coolRow(row) {
     if (!row) return;
     UI.$$('.figure-card__img', row.el).forEach(function (img) {
-      if (img.getAttribute('src')) img.removeAttribute('src');
+      if (hasRealSrc(img)) img.setAttribute('src', BLANK_SRC);
     });
   }
 
@@ -985,7 +997,7 @@
         turntable: hasModel ? item.model3dUrl : '',
         images: images,
         imageLabels: imageLabels,
-        source: sourceEl || null,
+        source: sourceEl && hasRealSrc(sourceEl) ? sourceEl : null,
         data: item,
         blocks: [
           {
