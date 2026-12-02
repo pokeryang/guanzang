@@ -341,7 +341,7 @@
 .mural::-webkit-scrollbar { display: none; }
 .mural__plane {
   position: relative;
-  /* 宽度由 JS 按「视口宽 − 72×2 安全边距」计算列数后设定 */
+  /* 宽度由 JS 按「视口宽 − 安全边距×2」计算列数后设定（大屏 120 / 小屏 80） */
   margin: 0 auto;
   min-height: 100%;
 }
@@ -589,7 +589,8 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 
 /* 设计稿：内容区原点 (303,120)，纵向时间轴 x=492，行 144 高 + 64 间距 */
 .event {
-  --event-pad-l: 303px;
+  /* 左侧留白随屏宽收敛：1440 设计基准 303，窄屏下限 210 = 竖轨文字右缘约 130 + 安全边距 80 */
+  --event-pad-l: clamp(210px, 21.04vw, 303px);
   position: absolute;
   inset: 0;
   overflow: hidden;

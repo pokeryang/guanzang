@@ -25,7 +25,13 @@
   var GAP_X = 48;
   var PITCH_X = CARD_W + GAP_X;   /* 192 */
   var PITCH_Y = 272;
-  var SIDE = 72;                  /* 左右安全边距 */
+  /* 左右安全边距：大屏 120，小屏（手机网页）80；断点取 1100 与导航窄屏规则一致 */
+  var SIDE_LG = 120;
+  var SIDE_SM = 80;
+  var SIDE_BREAK = 1100;
+  function sideMargin() {
+    return window.innerWidth >= SIDE_BREAK ? SIDE_LG : SIDE_SM;
+  }
 
   /* ------------------------------ 数据映射 ------------------------------ */
   function nameOf(list, id) {
@@ -292,7 +298,7 @@
 
   function colsFor() {
     var viewW = scrollEl ? scrollEl.clientWidth : 1440;
-    var avail = Math.max(CARD_W, viewW - SIDE * 2);
+    var avail = Math.max(CARD_W, viewW - sideMargin() * 2);
     return Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
   }
 

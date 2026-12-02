@@ -337,7 +337,10 @@
       zoomSnap: 0.5,
       zoomDelta: 0.75,
       wheelPxPerZoomLevel: 80,
-      worldCopyJump: true
+      worldCopyJump: true,
+      /* 触摸捏合到最小/最大级就停住，不再回弹：回弹会触发一轮原地 zoom 动画，
+         手机上表现为地图与标注卡闪一下 */
+      bounceAtZoomLimits: false
     });
     window.L.tileLayer(TILE_URL, {
       subdomains: '1234',
@@ -348,8 +351,13 @@
 
     bindZoomGestures();
 
+    var zoomBase = null;
+
     map.on('move', function () {
       panning = true;
+      /* 只有 zoom 真的变化才淡出卡片。已在最小级继续向外捏合时，触摸端仍会走
+         一次原地 zoomstart/zoomend，按旧逻辑卡片会跟着闪一下 */
+      if (zoomBase !== null && map.getZoom() > zoomBase) templeEl.classList.add('is-zooming');
       queuePaint();
     });
     /* 平移结束后若视口内卡片集合有变化，再落一次位（小幅平移不会变，无跳动） */
@@ -357,8 +365,13 @@
       panning = false;
       queuePaint();
     });
-    map.on('zoomstart', function () { templeEl.classList.add('is-zooming'); });
+    map.on('zoomstart', function () {
+      zoomBase = map.getZoom();
+      /* 已经在最小级：先不藏卡片，等 move 里确认是放大再藏 */
+      if (zoomBase > map.getMinZoom()) templeEl.classList.add('is-zooming');
+    });
     map.on('zoomend', function () {
+      zoomBase = null;
       templeEl.classList.remove('is-zooming');
       queuePaint();
     });
