@@ -316,7 +316,8 @@
     data: null,
     onClose: null,
     heroMainOf: null,
-    turntable: ''
+    turntable: '',
+    favImg: ''
   };
 
   /* 收藏按钮只对「人物 / 壁画」实体出现；记录当前详情实体供按钮读写 */
@@ -331,6 +332,8 @@
     btn.classList.toggle('is-on', active);
     btn.setAttribute('aria-pressed', active ? 'true' : 'false');
     btn.querySelector('span').textContent = active ? '已收藏' : '收藏';
+    var use = btn.querySelector('use');
+    if (use) use.setAttribute('href', active ? '#i-star-fill' : '#i-star');
   }
   function updateFavCtx(src) {
     favCtx = detail.entity && detail.data && detail.data.id
@@ -673,7 +676,7 @@
       $('#detailPager').style.visibility = detail.pager === false ? 'hidden' : 'visible';
       var ttBtn = $('#detailHeroMain');
       if (ttBtn) ttBtn.hidden = true;
-      updateFavCtx(src);
+      updateFavCtx(detail.favImg || src);
       return;
     }
     $('#detailMediaTitle').textContent = label;
@@ -699,7 +702,7 @@
         mainBtn.textContent = cfg.isMain ? '当前主图' : '设为主图';
       }
     }
-    updateFavCtx(src);
+    updateFavCtx(detail.favImg || src);
   }
 
   function swapHero(dir) {
@@ -1100,6 +1103,7 @@
     detail.onClose = opts.onClose || null;
     detail.heroMainOf = opts.heroMainOf || null;
     detail.turntable = opts.turntable || '';
+    detail.favImg = opts.favImg || '';
 
     node.dataset.variant = opts.variant || 'media';
     node.classList.toggle('is-turntable', !!detail.turntable);
@@ -1209,6 +1213,7 @@
     detail.images = [];
     detail.source = null;
     detail.heroMainOf = null;
+    detail.favImg = '';
     $('#detailHeroMain').hidden = true;
     favCtx = null;
     syncFavBtn();

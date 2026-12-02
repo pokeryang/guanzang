@@ -982,6 +982,20 @@
         });
       }
       var hasModel = !!item.model3dUrl;
+      /* 收藏缩略图优先级：3D 正面帧 > 人物图片 > 关联壁画（主图）> 关联壁画（非主图） */
+      var favImg = '';
+      if (hasModel) favImg = modelPoster(item.model3dUrl);
+      if (!favImg && own.length) favImg = (mainSrc && own.indexOf(mainSrc) >= 0) ? mainSrc : own[0];
+      if (!favImg && mainMural) {
+        favImg = (mainSrc && isMainMural(mainMural) ? mainSrc : '') ||
+          (mainMural.images || [])[0] || mainMural.thumb || UI.cardImage(mainMural);
+      }
+      if (!favImg) {
+        murals.forEach(function (m) {
+          if (favImg || m === mainMural) return;
+          favImg = (m.images || [])[0] || m.thumb || UI.cardImage(m);
+        });
+      }
       /* 每张图取各自名称：来自壁画的图显示壁画名，人物自有图显示人物名 */
       var imageLabels = images.map(function (src) {
         var hit = murals.filter(function (m) {
@@ -998,6 +1012,7 @@
         hint: hasModel ? '拖动 360° 旋转，双指缩放，双击复位' : '',
         /* 录入的是 360° 环绕视频时，左图区换成可拖动的视频转台 */
         turntable: hasModel ? item.model3dUrl : '',
+        favImg: favImg,
         images: images,
         imageLabels: imageLabels,
         source: sourceEl && hasRealSrc(sourceEl) ? sourceEl : null,

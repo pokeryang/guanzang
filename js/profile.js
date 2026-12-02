@@ -36,7 +36,7 @@
               '<span>还没有收藏</span>' +
             '</div>' +
             '<button class="detail__fav profile__fav is-on" id="profileFav" type="button" hidden>' +
-              '<svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>' +
+              '<svg class="ico" aria-hidden="true"><use href="#i-star-fill"></use></svg>' +
               '<span>已收藏</span>' +
             '</button>' +
           '</div>' +
@@ -82,6 +82,12 @@
     });
     wrap.querySelector('#profileHeroClip').addEventListener('click', function () {
       openEntity(current());
+    });
+    /* 左侧点击非图片区域（图片以外、分页器以外）关闭浮层，与其它详情一致 */
+    wrap.querySelector('.profile__media').addEventListener('click', function (e) {
+      var t = e.target;
+      if (t.closest && (t.closest('#profileHeroClip') || t.closest('.profile__pager'))) return;
+      close();
     });
     wrap.querySelector('#profileFav').addEventListener('click', function (e) {
       e.stopPropagation();
