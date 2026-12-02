@@ -23,17 +23,21 @@
   var TOP = 120;
   var CARD_W = 144;
   var GAP_X = 48;
-  var PITCH_X = CARD_W + GAP_X;   /* 192 */
+  var PITCH_X = CARD_W + GAP_X;   /* 192，大/中屏按固定间距算列数 */
   var PITCH_Y = 272;
-  /* 左右安全边距：大屏 120 起（居中后余量自然更大）；小屏按 48 图间距铺满一行，
-     列数与图间距不能同时凑出固定边距——800 宽画布 3 列会剩 136，4 列只余 40。
-     取 40 让手机竖屏一屏能看到两张完整卡，图间距保持设计稿 48。
-     断点取 1100 与导航窄屏规则一致 */
+  /* 左右安全边距：大屏 120 起（居中后余量自然更大）；800–1099 画布即视口宽、
+     按 48 间距铺满；手机（<800）画布收成视口宽，安全边距取 56，一行放不下就折列，
+     不再靠 body 800 画布横向滑动 */
   var SIDE_LG = 120;
-  var SIDE_SM = 40;
+  var SIDE_MD = 40;
+  var SIDE_SM = 56;
+  var MIN_GAP_SM = 24;   /* 手机列间距下限：为多放一列可以把 48 压到 24 */
   var SIDE_BREAK = 1100;
+  var PHONE_BREAK = 800;
+  function isPhone() { return window.innerWidth < PHONE_BREAK; }
   function sideMargin() {
-    return window.innerWidth >= SIDE_BREAK ? SIDE_LG : SIDE_SM;
+    if (window.innerWidth >= SIDE_BREAK) return SIDE_LG;
+    return isPhone() ? SIDE_SM : SIDE_MD;
   }
 
   /* ------------------------------ 数据映射 ------------------------------ */
@@ -299,16 +303,30 @@
     root.appendChild(batchBar);
   }
 
-  function colsFor() {
-    var viewW = scrollEl ? scrollEl.clientWidth : 1440;
+  /* 当前列数 / 列间距 / 画布宽。手机端列间距可在 24–48 之间收缩，
+     边距固定 56，一行放不下就折列，避免横向滚动 */
+  var gridGap = GAP_X;
+
+  function metrics() {
+    var viewW = (scrollEl && scrollEl.clientWidth) || 1440;
     var avail = Math.max(CARD_W, viewW - sideMargin() * 2);
-    return Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
+    var cols, gap;
+    if (isPhone()) {
+      cols = Math.max(1, Math.floor((avail + MIN_GAP_SM) / (CARD_W + MIN_GAP_SM)));
+      gap = cols > 1 ? Math.min(GAP_X, Math.floor((avail - cols * CARD_W) / (cols - 1))) : GAP_X;
+    } else {
+      cols = Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
+      gap = GAP_X;
+    }
+    gridGap = gap;
+    return { cols: cols, gap: gap, width: cols * CARD_W + (cols - 1) * gap };
   }
+  function colsFor() { return metrics().cols; }
 
   function place(rec, index, cols) {
     var c = index % cols;
     var r = Math.floor(index / cols);
-    var x = c * PITCH_X;
+    var x = c * (CARD_W + gridGap);
     var y = TOP + r * PITCH_Y;
     if (window.PERF && window.PERF.flat) {
       rec.el.style.transform = '';
@@ -324,13 +342,14 @@
   /* 一次性布局：默认路径用，与线上行为一致 */
   function layoutAll(list) {
     if (!list.length) return;
-    var cols = colsFor();
+    var m = metrics();
+    var cols = m.cols;
     var maxY = 0;
     list.forEach(function (rec, i) {
       place(rec, i, cols);
       maxY = Math.max(maxY, TOP + rec.r * PITCH_Y + 224);
     });
-    plane.style.width = (cols * PITCH_X - GAP_X) + 'px';
+    plane.style.width = m.width + 'px';
     plane.style.height = (maxY + 200) + 'px';
     syncFilterClip();
   }
@@ -343,14 +362,17 @@
   var itemIndex = {};      /* id -> item，卡片未挂载时也能回填数据 */
   var mountedRows = {};    /* 行号 -> [rec]，窗口内已挂载的行 */
   var viewCols = 0;
+  var viewGap = 0;         /* 当前已挂载卡片用的列间距，resize 后用它判断要不要重挂 */
   var scrollRaf = 0;
 
   function isBatch() { return !!(window.PERF && window.PERF.batch); }
 
   function setPlaneSize() {
-    var cols = viewCols || colsFor();
-    var rows = Math.ceil(visibleItems.length / cols);
-    plane.style.width = (cols * PITCH_X - GAP_X) + 'px';
+    var m = metrics();
+    viewCols = m.cols;
+    viewGap = m.gap;
+    var rows = Math.ceil(visibleItems.length / m.cols);
+    plane.style.width = m.width + 'px';
     plane.style.height = (TOP + rows * PITCH_Y + 152) + 'px';
   }
 
@@ -473,7 +495,6 @@
     unmountAll();
     plane.innerHTML = '';
     clearEmpty();
-    viewCols = scrollEl && scrollEl.clientWidth > 0 ? colsFor() : (viewCols || colsFor());
     if (!visibleItems.length) {
       plane.style.width = '0px';
       plane.style.height = '0px';
@@ -494,14 +515,13 @@
     applyViewAll();
   }
 
-  /* 窗口尺寸变化：列数变了就重挂窗口，否则只按新视口重算挂载范围 */
+  /* 窗口尺寸变化：列数或列间距变了就重挂窗口，否则只按新视口重算挂载范围 */
   function relayout() {
     if (!plane) { syncFilterClip(); return; }
     if (!isBatch()) { applyViewAll(); return; }
     if (!visibleItems.length) { syncFilterClip(); return; }
-    var cols = colsFor();
-    if (cols !== viewCols) {
-      viewCols = cols;
+    var m = metrics();
+    if (m.cols !== viewCols || m.gap !== viewGap) {
       unmountAll();
       plane.innerHTML = '';
       setPlaneSize();
@@ -821,6 +841,7 @@
       itemIndex = {};
       visibleItems = [];
       viewCols = 0;
+      viewGap = 0;
       scrollRaf = 0;
       plane = null;
       emptyNode = null;
