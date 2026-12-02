@@ -956,7 +956,8 @@
               return '<button class="d-kvrow__link" type="button" data-link-entity="' + esc(l.entity) + '" data-link-id="' + esc(l.id) + '">' + esc(l.text) + '</button>';
             }).join('<span class="d-kvrow__sep">、</span>')
           : dash(c.value);
-        return '<div class="d-kvrow__cell" style="' + (b.nowrap ? 'min-width:' : 'width:') + w + 'px">' +
+        /* 单元按内容自然撑开（label/值都不早折行），整行到右安全边距不够时才换行 */
+        return '<div class="d-kvrow__cell" style="min-width:' + w + 'px">' +
           '<span class="d-kvrow__k">' + esc(c.label) + '</span>' +
           '<span class="d-kvrow__v">' + val + '</span></div>';
       }).join('') + '</div></div>';

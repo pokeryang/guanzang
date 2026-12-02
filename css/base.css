@@ -180,33 +180,11 @@ input, textarea, select { font: inherit; color: inherit; }
 body[data-tab="mural"] .nav-search,
 body[data-tab="temple"] .nav-search { display: flex; }
 .nav-search__ico {
-  position: relative;
   flex: none;
+  display: block;
   width: 16px;
   height: 16px;
   opacity: .5;
-}
-.nav-search__ico::before {
-  content: "";
-  position: absolute;
-  left: 2px;
-  top: 2px;
-  width: 8.4px;
-  height: 8.4px;
-  border: 1.2px solid #fff;
-  border-radius: 50%;
-}
-.nav-search__ico::after {
-  content: "";
-  position: absolute;
-  left: 9.6px;
-  top: 9px;
-  width: 5px;
-  height: 1.2px;
-  border-radius: 1px;
-  background: #fff;
-  transform: rotate(45deg);
-  transform-origin: left center;
 }
 .nav-search__input {
   flex: 1;
