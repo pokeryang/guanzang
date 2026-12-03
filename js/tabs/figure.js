@@ -896,10 +896,13 @@
         onClick: function () {
           UI.openForm('person', item, {
             onSaved: function () {
-              /* 保存后重渲染会重建整个 tab：记住当前身份行与横滑位置，保持原地 */
+              /* 保存后重渲染会重建整个 tab：记住当前身份行与横滑位置，保持原地。
+                 每行有本体/副本两份，副本的 offset 字段不参与手势只跟视觉同步，只取本体。 */
               var keepId = activeRailId;
               var offsets = {};
-              rows.forEach(function (r) { offsets[r.id] = r.offset; });
+              rows.forEach(function (r) {
+                if (typeof offsets[r.id] !== 'number') offsets[r.id] = r.offset;
+              });
               render({ keepId: keepId, offsets: offsets });
               API.get('person', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
             }
