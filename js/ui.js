@@ -1672,10 +1672,10 @@
             modalState.uploading -= 1;
             if (src && modalState.images.length < max) modalState.images.push(src);
             refreshImages(body);
-          }, function () {
+          }, function (err) {
             modalState.uploading -= 1;
             refreshImages(body);
-            toast('图片上传失败，请检查网络后重试');
+            toast(uploadErrorText(err));
           });
         });
         input.value = '';
@@ -1684,6 +1684,17 @@
     $$('[data-del]', box).forEach(function (btn) {
       btn.addEventListener('click', function () { deleteImageAt(+btn.dataset.del, body); });
     });
+  }
+
+  /* 上传失败对管理员是有用信息：格式/大小/登录态分开说，原始错误留在控制台 */
+  function uploadErrorText(err) {
+    var why = (err && err.message) || '';
+    if (window.console && console.warn) console.warn('[upload]', err);
+    if (/jpeg\/png\/webp|格式/i.test(why)) return '图片上传失败：该格式不支持，请用 JPG 或 PNG';
+    if (/8MB|太大/i.test(why)) return '图片上传失败：图片超过 8MB';
+    if (/未登录|登录已失效|没有上传权限/i.test(why)) return '图片上传失败：登录已失效，请重新登录';
+    if (/network|fetch|load failed|timeout|超时/i.test(why)) return '图片上传失败：网络异常，请重试';
+    return '图片上传失败，请检查网络后重试';
   }
 
   function refreshImages(body) {
