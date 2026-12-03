@@ -609,39 +609,9 @@
     closeFilterMenu();
   }, true);
 
-  /* 折叠阈值：比较四项筛选的固有宽度与导航剩余空间（左右内边距 48×2，块间留白 24×2） */
-  function measureFilters() {
-    var collapsed = navFilters.classList.contains('is-collapsed');
-    if (collapsed) navFilters.classList.remove('is-collapsed');
-    var w = navFilters.scrollWidth;
-    if (collapsed) navFilters.classList.add('is-collapsed');
-    return w;
-  }
-
+  /* 筛选折叠与导航让位统一交给 NavFit（main.js）：按导航实测宽度和显示优先级收起 */
   function syncFilterClip() {
-    if (!navFilters) return;
-    var nav = document.getElementById('nav');
-    var left = nav && nav.querySelector('.nav__left');
-    var enter = document.getElementById('enterBtn');
-    if (!nav || !left || !enter) return;
-    var need = parseFloat(navFilters.dataset.need) || 0;
-    /* 首次进入壁画 tab 时筛选组才显示，此处补量一次展开态宽度 */
-    if (getComputedStyle(navFilters).display !== 'none') {
-      var measured = measureFilters();
-      if (measured) { need = measured; navFilters.dataset.need = measured; }
-    }
-    if (!need) return;
-    /* 导航三块：左 logo+tab / 筛选 / 右侧操作组（搜索+下载+录入） */
-    var navStyle = getComputedStyle(nav);
-    var pad = parseFloat(navStyle.paddingLeft) || 0;
-    var actions = document.getElementById('navActions');
-    var actionsW = actions ? actions.offsetWidth : (enter ? enter.offsetWidth : 0);
-    var gaps = 2 * (parseFloat(navStyle.columnGap) || 0);
-    var avail = nav.clientWidth - pad * 2 - left.offsetWidth - actionsW - gaps;
-    var collapsed = need > avail;
-    if (collapsed === navFilters.classList.contains('is-collapsed')) return;
-    navFilters.classList.toggle('is-collapsed', collapsed);
-    if (collapsed) closeFilterMenu();
+    if (window.NavFit && window.NavFit.sync) window.NavFit.sync();
   }
 
   var resizeTimer = null;

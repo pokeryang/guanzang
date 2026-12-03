@@ -54,7 +54,78 @@
     if (exp) exp.hidden = !admin;
     document.body.dataset.role = admin ? 'admin' : 'guest';
     if (window.MuralAuth) window.MuralAuth.syncButton();
+    syncNavFit(true);
   }
+
+  /* ---------------------- 导航按显示优先级让位 ----------------------
+   * 显示优先级（高→低）：logo ＞ 账号 ＞ tab ＞ 筛选 ＞ 搜索 ＞ 站名 ＞ 加功德 ＞ 录入 ＞ 下载
+   * 宽度不足时按相反顺序收起；「文字收成图标」「筛选收成胶囊」等既有适配保留。
+   * 每收一项重新量一次，直到 tab 条不再被挤压为止。 */
+  var NAV_DROP = ['export', 'enter', 'merit', 'name', 'search', 'filters'];
+  var navFitSig = '';
+
+  function navSqueezed() {
+    var nav = document.getElementById('nav');
+    if (!nav) return false;
+    /* 按自然宽度量：取消 flex 伸缩后累加三块的实际宽度；
+       不用 scrollWidth 是因为溢出的部分若落进 padding 区，浏览器不会计入 scrollWidth。
+       玻璃指示器是绝对定位，也不会被算进来。 */
+    nav.classList.add('is-measuring');
+    var cs = getComputedStyle(nav);
+    var need = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    var gap = parseFloat(cs.columnGap) || 0;
+    var count = 0;
+    for (var i = 0; i < nav.children.length; i++) {
+      var el = nav.children[i];
+      if (getComputedStyle(el).display === 'none') continue;
+      need += el.getBoundingClientRect().width;
+      count++;
+    }
+    if (count > 1) need += gap * (count - 1);
+    nav.classList.remove('is-measuring');
+    return need > nav.clientWidth + 1;
+  }
+
+  function syncNavFit(force) {
+    var nav = document.getElementById('nav');
+    var filters = document.getElementById('navFilters');
+    if (!nav || !nav.clientWidth) return;
+    var filtersNeed = filters ? (parseFloat(filters.dataset.need) || 0) : 0;
+    var sig = [nav.clientWidth, document.body.dataset.tab || '',
+      document.body.dataset.role || '', filtersNeed].join('|');
+    if (!force && sig === navFitSig) return;
+    navFitSig = sig;
+
+    NAV_DROP.forEach(function (key) { nav.classList.remove('is-drop-' + key); });
+    var filtersShown = false;
+    if (filters) {
+      var fcs = getComputedStyle(filters);
+      /* 手机端筛选在非壁画 tab 以 visibility:hidden 占位，不算真正显示 */
+      filtersShown = fcs.display !== 'none' && fcs.visibility !== 'hidden';
+    }
+    if (filters) filters.classList.remove('is-collapsed');
+    /* 展开态筛选组宽度即折叠阈值，首次显示时补量一次 */
+    if (filtersShown) {
+      var need = Math.ceil(filters.scrollWidth);
+      if (need) filters.dataset.need = need;
+    }
+    if (navSqueezed()) {
+      /* 先收成胶囊（筛选仍在），仍放不下再按优先级整项隐藏 */
+      if (filtersShown) filters.classList.add('is-collapsed');
+      if (navSqueezed()) {
+        for (var i = 0; i < NAV_DROP.length; i++) {
+          /* 占位中的筛选胶囊不能收，否则其他 tab 的 tab 条会变宽抖动 */
+          if (NAV_DROP[i] === 'filters' && !filtersShown) continue;
+          nav.classList.add('is-drop-' + NAV_DROP[i]);
+          if (!navSqueezed()) break;
+        }
+      }
+    }
+    /* 让位会改变 tab 条的宽度和位置，指示器需要跟着重新对齐 */
+    moveGlider(false);
+  }
+
+  window.NavFit = { sync: syncNavFit };
 
   window.addEventListener('mural:auth', function () {
     applyAuthUI();
@@ -273,7 +344,8 @@
       delete dirty[key];
       mod.render();
     } else if (dirty[key] && mod && mod.render) { delete dirty[key]; mod.render(); }
-    /* 渲染会改变导航可用控件宽度，必须在渲染之后再量 tab 位置 */
+    /* 渲染会改变导航可用控件宽度：先按优先级定下让位项，再量 tab 位置 */
+    syncNavFit();
     moveGlider(instant);
     if (!instant) pulseGlider();
     if (mod && mod.enter) mod.enter();
@@ -434,10 +506,19 @@
       });
     }
     setTimeout(firstPaint, 1200);
-    window.addEventListener('resize', function () { moveGlider(true); });
+    window.addEventListener('resize', function () { syncNavFit(true); moveGlider(true); });
+
+    /* 加功德计数、账号文案等异步变化会挤动 tab 条，尺寸一变就重新对齐指示器 */
+    if (window.ResizeObserver) {
+      var navRO = new ResizeObserver(function () { moveGlider(false); });
+      ['.nav__left', '#navTabs', '#navActions'].forEach(function (sel) {
+        var el = document.querySelector(sel);
+        if (el) navRO.observe(el);
+      });
+    }
 
     if (document.fonts && document.fonts.ready) {
-      document.fonts.ready.then(function () { moveGlider(true); });
+      document.fonts.ready.then(function () { syncNavFit(true); moveGlider(true); });
     }
   }
 

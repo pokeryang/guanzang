@@ -513,6 +513,23 @@ body.is-booting .nav__glider { transition: none; }
 }
 .auth-switch:hover { color: var(--ink); }
 
+/* 宽度不足时的让位顺序（与显示优先级相反）：下载 → 录入 → 加功德 → 站名 → 搜索 → 筛选。
+   由 js/main.js 的 NavFit 按实测宽度逐步加类；logo / 账号 / tab 永不隐藏，
+   「文字收成图标」「筛选收成胶囊」等既有适配照旧由媒体查询负责。 */
+.nav.is-drop-export .btn-export,
+.nav.is-drop-enter .btn-enter,
+.nav.is-drop-merit .merit,
+.nav.is-drop-name .brand__name,
+.nav.is-drop-search .nav-search,
+.nav.is-drop-filters .nav__filters { display: none !important; }
+/* NavFit 量宽：临时取消伸缩、按自然宽度铺开，量完立即移除（不产生可见帧） */
+.nav.is-measuring .nav__left,
+.nav.is-measuring .nav__tabs,
+.nav.is-measuring .nav__filters,
+.nav.is-measuring .nav__actions { flex: none; }
+.nav.is-measuring .nav__tabs { overflow: visible; }
+.nav.is-measuring .nav__tab { flex: none; }
+
 /* 中等宽度：右侧操作组（加功德/搜索/下载/录入/账号）间距略收，给 tab 条留余量 */
 @media (max-width: 1200px) {
   .nav__actions { gap: 12px; }
@@ -528,11 +545,10 @@ body.is-booting .nav__glider { transition: none; }
 @media (max-width: 799px) {
   .nav { position: fixed; }
 }
-/* 手机视口：导航两侧 48px 安全边距 + 品牌文字会把 tab 条压成 0 宽，
-   收紧边距、只留 logo、tab 条占剩余空间并可横滑 */
+/* 手机视口：收紧导航边距，tab 条占剩余空间并可横滑；
+   站名 / 搜索 / 下载 是否保留不在这里一刀切，交给 NavFit 按优先级让位 */
 @media (max-width: 799px) {
   .nav { padding: 0 12px; column-gap: 8px; }
-  .brand__name { display: none; }
   .nav__left { flex: 1 1 auto; gap: 8px; }
   /* 5 个 tab 平分剩余宽度：等分后「寺庙 / 壁画」不会被挤出可视区，
      也不会被右侧「录入」按钮压住导致点错 */
@@ -540,21 +556,20 @@ body.is-booting .nav__glider { transition: none; }
   .nav__tab { flex: 1 1 0; padding-left: 0; padding-right: 0; }
   .nav__actions { gap: 8px; }
   .nav__actions .btn-glass { padding-left: 14px; padding-right: 14px; }
-  /* 手机宽度下「筛选」固定收成一枚胶囊，并在所有 tab 上占位（壁画 tab 才可见），
-     这样切到壁画时 tab 条不会突然缩短、把按钮挪到手指下面 */
+  /* 手机宽度下「筛选」固定收成一枚胶囊（点开仍是同一组筛选），
+     并在所有 tab 上占位（壁画 tab 才可见），避免切到壁画时 tab 条突然缩短 */
   .nav .nav__filters { display: flex; visibility: hidden; }
   .nav__filters .filter { display: none !important; }
   .nav__filters .nav__filter-toggle { display: flex; }
   body[data-tab="mural"] .nav__filters { visibility: visible; }
+  /* 手机宽度下搜索框沿用旧适配直接隐藏，宽度让给 tab；800px 以上才按优先级让位 */
+  .nav-search { display: none !important; }
   /* 手机宽度下「录入」收成图标按钮，把宽度让给 tab */
   .nav__actions .btn-enter { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
   .btn-enter #enterLabel { display: none; }
   /* 账号也收成 36px 图标，访客只看到它，不挤占 tab 条 */
   .nav__actions .btn-account { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
   .btn-account #accountLabel { display: none; }
-  .nav-search { display: none !important; }
-  /* 手机宽度下优先保证 tab 与「录入」，导出走桌面端 */
-  .btn-export { display: none; }
 }
 
 /* 访客只读：批量修改入口一律不出现 */
