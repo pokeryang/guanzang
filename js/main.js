@@ -195,6 +195,8 @@
     if (d.action === 'close') {
       /* 关闭只清掉地址里的深链，不退回历史：历史栈上一条可能是别的 tab 的详情路由 */
       try { history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
+      /* 详情链内跳关联实体（壁画→绘制人物）会切 tab，关闭后回到进入详情前的 tab */
+      if (d.originTab && d.originTab !== current) setTab(d.originTab);
     }
   });
 

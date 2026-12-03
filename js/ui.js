@@ -1078,7 +1078,7 @@
   /* 详情开合广播给 main.js：由它维护 #/tab/id 深链历史（UI 层不直接操作 history） */
   function emitDetail(action) {
     try {
-      var detailData = { action: action, data: detail.data };
+      var detailData = { action: action, data: detail.data, originTab: detail.originTab || '' };
       var ev;
       try { ev = new window.CustomEvent('mural:detail', { detail: detailData }); }
       catch (e) {
@@ -1092,6 +1092,9 @@
   function openDetail(opts) {
     /* 关闭后的同一次点按可能穿透到下面的卡片，短暂忽略重开 */
     if (Date.now() - detail.closedAt < 400) return;
+    /* 记录详情链开始时的 tab：链内跨实体跳转（如壁画→绘制人物）会切 tab，
+       关闭时回到这里，避免看起来像被甩到别的 tab */
+    if (!detail.open) detail.originTab = document.body.dataset.tab || '';
     if (!canEdit()) opts = readOnlyDetailOpts(opts);
     var node = $('#detail');
     closeHeroZoom();
@@ -1222,6 +1225,7 @@
     favCtx = null;
     syncFavBtn();
     emitDetail('close');
+    detail.originTab = '';
   }
 
   /* pager */
