@@ -1,4 +1,4 @@
-/* 加功德：导航栏全站累计 + 个人主页个人累计。
+/* 加功德：导航栏全站累计 + 个人主页个人累计（个人点击同时累加到全站）。
  * 静态站没有可写的自有后端，用公开计数服务保存；失败时点击先留在本机，
  * 联网后自动补传，页面上始终显示「云端已确认 + 本机待上传」。 */
 (function () {
@@ -60,8 +60,9 @@
     this.fxSlot = 0;
     this.swingAnim = null;
     this.tubeAnim = null;
-    /* 同一个计数器可同时挂在多个入口（个人主页 / 人物详情），计数与飘字各自独立渲染 */
+    /* 计数入口挂在按钮上，飘字各自独立渲染 */
     this.targets = [];
+    this.onAdd = opt.onAdd || null;
   }
 
   Counter.prototype.total = function () { return this.remote + this.pending; };
@@ -255,7 +256,7 @@
       /* 个人计数按账号存：未登录先走登录弹窗（与收藏一致） */
       if (this.guestPrompt && window.MuralAuth && !MuralAuth.hasSession()) {
         MuralAuth.openLogin('login');
-        if (window.UI) UI.toast('登录后即可积功德');
+        if (window.UI) UI.toast('登录后即可加功德');
       }
       return;
     }
@@ -268,6 +269,17 @@
       this.spawnFx(target.fxEl);
     }
     if (this.toastOn && window.innerWidth < 480) this.toast('功德 +1 · 全站 ' + fmt(this.total()));
+    this.schedule();
+    /* 个人功德 +1 同时计入平台总功德（个人字段 ↔ 全站汇总） */
+    if (this.onAdd) this.onAdd();
+  };
+
+  /* 不带动效地 +1：用于个人点击后同步累加全站计数 */
+  Counter.prototype.bump = function () {
+    if (!this.key) return;
+    this.pending += 1;
+    this.save();
+    this.render();
     this.schedule();
   };
 
@@ -293,7 +305,12 @@
   }
 
   /* ------------------------------ 个人（个人主页） ------------------------------ */
-  var personal = new Counter({ label: '积功德', scope: '个人', guestPrompt: true });
+  var personal = new Counter({
+    label: '加功德',
+    scope: '个人',
+    guestPrompt: true,
+    onAdd: function () { globalCounter.bump(); }
+  });
   var personalBound = false;
 
   function uid() {
@@ -310,7 +327,7 @@
     if (u) personal.load();
   }
 
-  /* 个人主页与人物详情共用同一个个人计数：任一处 +1，两处显示同步 */
+  /* 个人主页的加功德入口 */
   function bindProfile(root) {
     if (!root) return;
     var btn = root.querySelector('#profileMeritBtn');
@@ -325,21 +342,7 @@
     syncPersonal();
   }
 
-  function bindDetail(root) {
-    if (!root) return;
-    var btn = root.querySelector('#detailMeritBtn');
-    if (!btn) return;
-    personal.attach(
-      btn,
-      root.querySelector('#detailMeritCount'),
-      root.querySelector('#detailMeritFx'),
-      btn.querySelector('.detail-merit__ico')
-    );
-    personalBound = true;
-    syncPersonal();
-  }
-
-  window.Merit = { bindProfile: bindProfile, bindDetail: bindDetail };
+  window.Merit = { bindProfile: bindProfile };
 
   window.addEventListener('mural:auth', function () {
     if (personalBound) syncPersonal();

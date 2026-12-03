@@ -1,6 +1,6 @@
 /* 观·藏密壁画 — 个人主页（设计稿 144:6846）
  * 左侧 432×576 预览 + 收藏胶囊 + 分页；右侧用户名（后跟编辑铅笔）/邮箱、
- * 收藏人物/壁画、96×96 收藏网格、底部「积功德 + 个人计数」与「退出」。
+ * 收藏人物/壁画、96×96 收藏网格、底部「加功德 + 个人计数」与「退出」。
  * 收藏数据来自 MuralFav（Supabase public.favorites）。
  */
 (function () {
@@ -75,7 +75,7 @@
             '<p class="profile__empty-grid" id="profileEmptyGrid" hidden>还没有收藏，去人物或壁画详情点「收藏」吧</p>' +
           '</div>' +
           '<div class="profile__foot">' +
-            '<button class="btn-glass profile__merit" id="profileMeritBtn" type="button" aria-label="积功德" title="积功德">' +
+            '<button class="btn-glass profile__merit" id="profileMeritBtn" type="button" aria-label="加功德" title="加功德">' +
               '<span class="profile__merit-ico-wrap">' +
                 '<svg class="ico profile__merit-ico" viewBox="0 0 32 32" aria-hidden="true">' +
                   '<g transform="translate(16 15)">' +
@@ -107,7 +107,7 @@
                 '</svg>' +
                 '<span class="profile__merit-fx" id="profileMeritFx" aria-hidden="true"></span>' +
               '</span>' +
-              '<span class="profile__merit-label">积功德</span>' +
+              '<span class="profile__merit-label">加功德</span>' +
               '<b class="profile__merit-count" id="profileMeritCount">0</b>' +
             '</button>' +
             '<button class="btn-glass profile__logout" id="profileLogoutBtn" type="button">退出</button>' +

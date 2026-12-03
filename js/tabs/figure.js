@@ -1009,8 +1009,6 @@
         pinyin: item.pinyin,
         mediaLabel: mainMural ? mainMural.name : item.name,
         variant: 'person',
-        /* 人物详情展示个人累计功德（与个人主页同一个计数） */
-        merit: true,
         hint: hasModel ? '拖动 360° 旋转，双指缩放，双击复位' : '',
         /* 录入的是 360° 环绕视频时，左图区换成可拖动的视频转台 */
         turntable: hasModel ? item.model3dUrl : '',

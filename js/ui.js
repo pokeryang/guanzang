@@ -1088,41 +1088,6 @@
     } catch (e) { /* 老浏览器忽略 */ }
   }
 
-  /* 人物详情「积功德」胶囊：与个人主页共用个人计数（Merit.bindDetail），
-     转经筒复用 sprite 里的 meritPwGold/Shade/Body，竖纹走亮金以便看清转动 */
-  var MERIT_PILL_HTML =
-    '<div class="d-merit">' +
-      '<button class="detail-merit" id="detailMeritBtn" type="button" aria-label="积功德" title="积功德">' +
-        '<span class="detail-merit__ico-wrap">' +
-          '<svg class="ico detail-merit__ico" viewBox="0 0 32 32" aria-hidden="true">' +
-            '<g transform="translate(16 15)"><g class="pw-swing"><g transform="translate(-16 -15)">' +
-              '<circle cx="16" cy="4.9" r="1.6" fill="#E3B653"/>' +
-              '<rect x="15.4" y="6.3" width="1.2" height="1.5" fill="#96631A"/>' +
-              '<rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1" fill="url(#meritPwGold)"/>' +
-              '<g clip-path="url(#meritPwBody)"><g class="pw-tube">' +
-                '<rect x="6" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="9.6" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="13.2" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="16.8" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="20.4" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="24" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="27.6" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="31.2" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-                '<rect x="34.8" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
-              '</g></g>' +
-              '<rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1" fill="url(#meritPwShade)"/>' +
-              '<rect x="7.6" y="7.5" width="16.8" height="1.8" rx=".9" fill="#96631A"/>' +
-              '<rect x="7.6" y="20.2" width="16.8" height="1.8" rx=".9" fill="#96631A"/>' +
-              '<rect x="14.5" y="21.9" width="3" height="6.1" rx="1.2" fill="#7E5A1E"/>' +
-            '</g></g></g>' +
-          '</svg>' +
-          '<span class="detail-merit__fx" id="detailMeritFx" aria-hidden="true"></span>' +
-        '</span>' +
-        '<span class="detail-merit__label">积功德</span>' +
-        '<b class="detail-merit__count" id="detailMeritCount">0</b>' +
-      '</button>' +
-    '</div>';
-
   function openDetail(opts) {
     if (!canEdit()) opts = readOnlyDetailOpts(opts);
     var node = $('#detail');
@@ -1157,13 +1122,11 @@
         (opts.pinyin ? '<div class="d-kicker">' + esc(opts.pinyin) + '</div>' : '') +
         '<h1 class="d-title">' + esc(opts.title || '') + '</h1>' +
       '</div>' +
-      (opts.merit ? MERIT_PILL_HTML : '') +
       (opts.blocks || []).filter(Boolean).map(blockHTML).filter(Boolean).join('');
 
     hideThumbTip();
 
     markKvRows(panel);
-    if (opts.merit && window.Merit && window.Merit.bindDetail) window.Merit.bindDetail(panel);
 
     if (opts.actions && opts.actions.length) {
       var acts = el('div', 'd-actions');
