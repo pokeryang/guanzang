@@ -1,0 +1,28 @@
+name: site-sync
+
+# js/ 与 css/ 由 OSS 提供（GitHub Pages 国内对 2MB 级文件只有几 KB/s）。
+# 每次改动这些目录后自动同步，避免线上还在用旧 JS。
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'js/**'
+      - 'css/**'
+      - 'tools/oss_sync_site.py'
+      - '.github/workflows/site-sync.yml'
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install oss2
+      - run: python3 tools/oss_sync_site.py zangmi-assets
+        env:
+          OSS_ACCESS_KEY_ID: ${{ secrets.OSS_ACCESS_KEY_ID }}
+          OSS_ACCESS_KEY_SECRET: ${{ secrets.OSS_ACCESS_KEY_SECRET }}
+          OSS_ENDPOINT: ${{ secrets.OSS_ENDPOINT || 'https://oss-cn-hangzhou.aliyuncs.com' }}
