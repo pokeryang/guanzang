@@ -290,7 +290,9 @@
     pendingKey: 'merit.pending.v1',
     label: '加功德',
     scope: '全站',
-    toast: true
+    toast: true,
+    /* 已登录用户在导航点加功德，同样计入其个人功德 */
+    onAdd: function () { if (uid()) personal.bump(); }
   });
 
   function initGlobal() {
@@ -311,7 +313,6 @@
     guestPrompt: true,
     onAdd: function () { globalCounter.bump(); }
   });
-  var personalBound = false;
 
   function uid() {
     return (window.MuralAuth && window.MuralAuth.uid) ? (window.MuralAuth.uid() || '') : '';
@@ -338,15 +339,15 @@
       root.querySelector('#profileMeritFx'),
       btn.querySelector('.profile__merit-ico')
     );
-    personalBound = true;
     syncPersonal();
   }
 
   window.Merit = { bindProfile: bindProfile };
 
-  window.addEventListener('mural:auth', function () {
-    if (personalBound) syncPersonal();
-  });
+  window.addEventListener('mural:auth', function () { syncPersonal(); });
+
+  /* 有会话时先就绪个人计数，保证导航处点击也能记到个人名下 */
+  if (uid()) syncPersonal();
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initGlobal);
   else initGlobal();
