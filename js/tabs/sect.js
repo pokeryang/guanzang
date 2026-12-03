@@ -22,6 +22,9 @@
 
   /* 寺庙数/活佛数只对四大教派展示；其余教派留空，0 也不显示 */
   var MAJOR_SECTS = { '宁玛派': 1, '萨迦派': 1, '噶举派': 1, '格鲁派': 1 };
+
+  /* 卡片顺序按策展排，不跟 Excel 行序走；未列出的沿用「有封面优先」 */
+  var SECT_ORDER = ['宁玛派', '格鲁派', '噶举派', '萨迦派'];
   function sectCount(item, key) {
     if (!MAJOR_SECTS[item.name]) return '';
     var v = item[key];
@@ -68,8 +71,17 @@
     if (!root) return;
     API.list('sect').then(function (res) {
       items = (res.items || []).filter(function (s) { return s.name !== '无'; });
+      var pos = {};
+      items.forEach(function (s, i) { pos[s.id] = i; });
+      var listed = {}, head = [], rest = [];
+      SECT_ORDER.forEach(function (name) { listed[name] = 1; });
+      SECT_ORDER.forEach(function (name) {
+        items.forEach(function (it) { if (it.name === name) head.push(it); });
+      });
+      items.forEach(function (it) { if (!listed[it.name]) rest.push(it); });
       /* 有封面的教派优先，组内保持原有顺序 */
-      items.sort(function (a, b) { return (hasCover(b) ? 1 : 0) - (hasCover(a) ? 1 : 0); });
+      rest.sort(function (a, b) { return ((hasCover(b) ? 1 : 0) - (hasCover(a) ? 1 : 0)) || (pos[a.id] - pos[b.id]); });
+      items = head.concat(rest);
       return Promise.all([API.list('person'), API.list('temple')]).then(function (refs) {
         persons = refs[0].items || [];
         temples = refs[1].items || [];
