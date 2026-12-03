@@ -12,8 +12,20 @@
   tools/import-report.json             导入与关联校验报告
 
 用法：
-  python3 tools/import_data.py            # 增量：已存在的图片跳过
-  python3 tools/import_data.py --force-images
+  python3 tools/import_data.py                    # 增量：已存在的图片跳过（默认读桌面那份表）
+  python3 tools/import_data.py --xlsx 路径.xlsx    # 指定数据表
+  python3 tools/import_data.py --strict           # 有无关联系警告/缺图就非零退出
+  python3 tools/import_data.py --force-images     # 忽略缓存，三档图全部重做
+
+重导流程（改完 Excel 后按顺序执行）：
+  1. python3 tools/import_data.py --strict
+     通过条件：关联警告 0、缺失图片 0、图片处理失败 0；不通过先补 Excel 或图片路径。
+  2. python3 tools/oss_sync.py zangmi-assets
+     图片与设计资源按大小增量上传，重复执行安全。
+  3. git add js/data.generated.js assets tools/import-report.json && git commit && git push
+     site-sync 工作流会自动把 js/css 同步到 OSS；本地直开仍读仓库文件。
+  4. 线上复核：首页各 tab 计数、随机点开几个详情；人工修改在 Supabase overrides 里，
+     按 id 覆盖基础数据，重导不会丢失，也不需要清空。
 """
 
 import argparse
@@ -30,6 +42,9 @@ from pathlib import Path
 
 import openpyxl
 from PIL import Image, ImageDraw, ImageOps, ImageFilter, ImageStat
+
+# 甲方扫描件有 9 千万像素级大图：PIL 默认 8947 万上限先告警、再大直接抛异常中断导入
+Image.MAX_IMAGE_PIXELS = 200 * 1000 * 1000
 
 ROOT = Path(__file__).resolve().parent.parent
 XLSX = Path('/Users/a309649/Desktop/藏密神明数据表-数据版.xlsx')
@@ -149,8 +164,8 @@ def build_indexes(raw):
     }
 
 
-def parse_xlsx():
-    wb = openpyxl.load_workbook(XLSX, read_only=True, data_only=True)
+def parse_xlsx(xlsx=XLSX):
+    wb = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
     raw = load(wb)
     idx = build_indexes(raw)
 
@@ -431,7 +446,7 @@ def parse_xlsx():
     data = {
         'version': 1,
         'generatedAt': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-        'sourceFile': XLSX.name,
+        'sourceFile': xlsx.name,
         'enums': enums,
         'regions': regions,
         'sources': sources,
@@ -612,14 +627,18 @@ def process_images(path_by_id, force=False):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument('--xlsx', default=str(XLSX), help='数据表路径（默认桌面那份）')
     ap.add_argument('--force-images', action='store_true')
+    ap.add_argument('--strict', action='store_true',
+                    help='有关联警告/缺图/图片处理失败时以非零码退出，防止坏数据上线')
     args = ap.parse_args()
 
-    if not XLSX.exists():
-        sys.exit('找不到数据表：%s' % XLSX)
+    xlsx = Path(args.xlsx)
+    if not xlsx.exists():
+        sys.exit('找不到数据表：%s' % xlsx)
 
-    print('读取 %s ...' % XLSX.name, flush=True)
-    data, stats, path_by_id = parse_xlsx()
+    print('读取 %s ...' % xlsx.name, flush=True)
+    data, stats, path_by_id = parse_xlsx(xlsx)
     print('实体：', json.dumps(stats['counts'], ensure_ascii=False), flush=True)
     if stats['warnings']:
         print('关联警告 %d 条（详见报告）' % len(stats['warnings']), flush=True)
@@ -638,7 +657,7 @@ def main():
         print('图片失败 %d 张（详见报告）' % len(img_stats['failures']), flush=True)
 
     OUT_JS.parent.mkdir(parents=True, exist_ok=True)
-    js = '/* 自动生成，请勿手改。源：%s */\n' % XLSX.name
+    js = '/* 自动生成，请勿手改。源：%s */\n' % xlsx.name
     js += 'window.MURAL_DATA = '
     js += json.dumps(data, ensure_ascii=False, separators=(',', ':'))
     js += ';\n'
@@ -652,6 +671,13 @@ def main():
     REPORT.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding='utf-8')
     print('已写入 %s（%.2f MB）' % (OUT_JS, OUT_JS.stat().st_size / 1e6), flush=True)
     print('报告 %s' % REPORT, flush=True)
+
+    problems = (len(stats['warnings']) + len(stats['missingFiles']) +
+                len(img_stats['failures']))
+    if args.strict and problems:
+        sys.exit('严格模式未通过：关联警告 %d / 缺失图片 %d / 图片失败 %d，详见 %s' % (
+            len(stats['warnings']), len(stats['missingFiles']),
+            len(img_stats['failures']), REPORT))
 
 
 if __name__ == '__main__':

@@ -17,6 +17,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # 只拉需要同步的两处源码；blob:none 不下载历史文件内容，
+          # 免得每次 CI 都拖 400MB+ 的 assets 历史（仓库瘦身前的折中）
+          sparse-checkout: |
+            js
+            css
+            tools
+          filter: blob:none
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'

@@ -1406,7 +1406,7 @@
     }
   }
 
-  var modalState = { entity: null, item: null, opts: null, images: [], selects: {}, fieldOpts: {} };
+  var modalState = { entity: null, item: null, opts: null, images: [], uploading: 0, selects: {}, fieldOpts: {} };
 
   /* 下拉框统一兜底项：选「其他」= 该字段留空（未分类），与保存程度「其他=未填」口径一致。
    * 用哨兵值避免和真实 id 冲突，提交前转成空字符串。 */
@@ -1486,6 +1486,9 @@
   function storeImage(file) {
     return compressImage(file).then(function (blob) {
       if (!blob) return '';
+      /* 纯静态托管只有 Supabase 通道：/api/upload 必然 404，而 guanzang.com
+       * 在国内握手就要好几秒，先撞一次再回退会让每次上传凭空多等数秒。 */
+      if (window.MURAL_BACKEND === 'supabase') return window.MuralAPI.uploadImage(blob);
       return fetch('/api/upload', {
         method: 'POST',
         headers: { 'Content-Type': blob.type || 'image/jpeg' },
@@ -1512,6 +1515,10 @@
     images.forEach(function (src, i) {
       html += '<span class="thumb thumb--img"><img src="' + esc(src) + '" alt=""><button class="thumb__x" type="button" data-del="' + i + '">' + icon('i-close', 'ico--16') + '</button></span>';
     });
+    var pending = Math.min(modalState.uploading || 0, Math.max(0, max - images.length));
+    for (var u = 0; u < pending; u++) {
+      html += '<span class="thumb thumb--loading" aria-label="上传中"><i class="thumb__spin"></i><em>上传中</em></span>';
+    }
     html += '</div><input type="file" accept="image/*" multiple hidden data-file="' + field.key + '" data-max="' + max + '"></div>';
     return html;
   }
@@ -1553,6 +1560,7 @@
       formImages = formImages.filter(function (src) { return !muralImgSet[src]; });
     }
     modalState.images = formImages;
+    modalState.uploading = 0;
     modalState.fieldOpts = {};
     var fields = fieldSet(entity);
     var body = $('#modalBody');
@@ -1657,12 +1665,16 @@
         var files = Array.prototype.slice.call(input.files || []);
         var max = +input.dataset.max;
         files.forEach(function (file) {
-          if (modalState.images.length >= max) return;
+          if (modalState.images.length + modalState.uploading >= max) return;
+          modalState.uploading += 1;
+          refreshImages(body);
           storeImage(file).then(function (src) {
-            if (!src || modalState.images.length >= max) return;
-            modalState.images.push(src);
+            modalState.uploading -= 1;
+            if (src && modalState.images.length < max) modalState.images.push(src);
             refreshImages(body);
           }, function () {
+            modalState.uploading -= 1;
+            refreshImages(body);
             toast('图片上传失败，请检查网络后重试');
           });
         });
@@ -1722,6 +1734,7 @@
     modalState.entity = null;
     modalState.item = null;
     modalState.images = [];
+    modalState.uploading = 0;
     modalState.fieldOpts = {};
     $('#modalDelete').hidden = true;
     $('#modalTitle').textContent = opts.title || '批量修改';

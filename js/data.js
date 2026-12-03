@@ -426,6 +426,26 @@
     return target;
   }
 
+  /* 补丁指向的行可能已被删掉（改过主图又删了人/壁画）：这些补丁永远读不到，
+   * 只会让云端 payload 越积越脏。写回前按「基础数据 + 新增行 - 已删行」裁掉。 */
+  function pruneOrphanPatches(delta) {
+    Object.keys(delta.patches || {}).forEach(function (entity) {
+      var known = {};
+      ((DATA.entities || {})[entity] || []).forEach(function (row) {
+        if (row && row.id) known[row.id] = 1;
+      });
+      ((delta.adds || {})[entity] || []).forEach(function (row) {
+        if (row && row.id) known[row.id] = 1;
+      });
+      (delta.dels[entity] || []).forEach(function (id) { delete known[id]; });
+      var bag = delta.patches[entity] || {};
+      Object.keys(bag).forEach(function (id) {
+        if (!known[id]) delete bag[id];
+      });
+      if (!Object.keys(bag).length) delete delta.patches[entity];
+    });
+  }
+
   function isEmptyDelta(d) {
     var has = function (obj) {
       return Object.keys(obj || {}).some(function (k) {
@@ -704,6 +724,7 @@
       merged = remote.payload && remote.payload.v === 1 ? mergeDelta(emptyDelta(), remote.payload) : emptyDelta();
       mergeDelta(merged, snapshot);
       normalizeUploadUrls(merged);
+      pruneOrphanPatches(merged);
       cloudRev = remote.rev;
       /* 云端本体已无内联图，这一步主要清理旧暂存/历史数据里残留的 data: 图片，
        * 转存成 OSS 文件后再落库；任何一张失败都宁可整轮失败也不写回 base64 */

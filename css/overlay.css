@@ -822,6 +822,27 @@
 .thumb--add i { font-style: normal; font-size: 10px; line-height: 14px; color: var(--ink-30); }
 .thumb--img { background: #000; }
 .thumb--img img { width: 100%; height: 100%; object-fit: cover; }
+/* 上传占位：先给出明确进度反馈，网络慢时不再是「点了没反应」 */
+.thumb--loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(0, 0, 0, .5);
+  color: var(--ink-50);
+  font-size: 10px;
+  line-height: 14px;
+}
+.thumb--loading em { font-style: normal; }
+.thumb__spin {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, .18);
+  border-top-color: rgba(255, 255, 255, .75);
+  animation: spin .8s linear infinite;
+}
 .thumb__x {
   position: absolute;
   top: 0;
