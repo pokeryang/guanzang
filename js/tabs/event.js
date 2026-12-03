@@ -51,6 +51,13 @@
     return (ids || []).map(personName).filter(Boolean).join('、');
   }
 
+  /* 列表内简介最多展示 300 字，超出以省略号收尾；详情仍展示完整简介 */
+  function introBrief(text) {
+    var s = String(text == null ? '' : text).trim();
+    if (!s) return '暂无简介';
+    return s.length > 300 ? s.slice(0, 300) + '…' : s;
+  }
+
   function row(item) {
     var el = UI.el('button', 'event-row');
     el.type = 'button';
@@ -64,7 +71,7 @@
           '<span class="event-row__time">' + UI.esc(item.eraText || (item.year ? item.year + ' 年' : '—')) + '</span>' +
           '<span class="event-row__name">' + UI.esc(item.name) + '</span>' +
         '</span>' +
-        '<span class="event-row__intro">' + UI.esc(item.intro || '暂无简介') + '</span>' +
+        '<span class="event-row__intro">' + UI.esc(introBrief(item.intro)) + '</span>' +
         '<span class="event-row__meta">' +
           '<span class="event-meta"><span class="event-meta__k">事件地点：</span><span class="event-meta__v">' + UI.dash(API.regionName(item.regionId)) + '</span></span>' +
           '<span class="event-meta"><span class="event-meta__k">关联人物：</span><span class="event-meta__v">' + UI.dash(personNames(item.personIds)) + '</span></span>' +
