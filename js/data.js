@@ -122,9 +122,8 @@
     return id;
   }
 
-  /* 后台上传/重导的图片只传到了 Supabase Storage（跨境发原图，国内很慢）。
-   * 同一批文件已同步到 OSS 的 assets/uploads/<name>，默认把 Supabase 公开 URL 改写成 OSS 同路径；
-   * ?cdn=off 可退回原始 Supabase 地址。 */
+  /* 上传/保存前把旧数据里残留的 Supabase 公开 URL 规范成 OSS 同路径，
+   * 保证写回云端的永远只有 OSS 链接，不需要再定期镜像。 */
   var OSS_CDN = !/[?&]cdn=off(?:&|$)/.test(location.search);
   var SUPA_UPLOAD = /^https?:\/\/[^\/]+\.supabase\.co\/storage\/v1\/object\/public\/uploads\//;
 
@@ -136,6 +135,18 @@
     }
     if (!ASSET_BASE || url.indexOf('assets/') !== 0) return url;
     return ASSET_BASE + '/' + url.slice(7);
+  }
+  /* 保存前递归规范化图片地址（只处理以 Supabase uploads 开头的字符串） */
+  function normalizeUploadUrls(node) {
+    if (typeof node === 'string') {
+      return OSS_CDN && ASSET_BASE && SUPA_UPLOAD.test(node)
+        ? ASSET_BASE + '/uploads/' + node.replace(SUPA_UPLOAD, '')
+        : node;
+    }
+    if (node && typeof node === 'object') {
+      Object.keys(node).forEach(function (k) { node[k] = normalizeUploadUrls(node[k]); });
+    }
+    return node;
   }
   function rowAssetBase(row) {
     if (!row) return row;
@@ -305,8 +316,9 @@
    * 并同步 js/data.overrides.js 供启动时同步加载），所有浏览器共享；
    * 后端不可用时退回 localStorage，只保存在本机浏览器。 */
   var PENDING_KEY = 'mural.pending.v1';
-  /* 云端增量在本机的缓存：刷新时先用它渲染最新值，后台再拉云端校准，避免先闪旧种子数据 */
-  var CLOUD_CACHE_KEY = 'mural.cloud.v1';
+  /* 云端增量在本机的缓存：刷新时先用它渲染最新值，后台再拉云端校准，避免先闪旧种子数据。
+   * v2：存量图片 URL 已迁到 OSS，丢掉 v1 缓存里残留的 Supabase 地址。 */
+  var CLOUD_CACHE_KEY = 'mural.cloud.v2';
   /* 旧版把整份快照写进 localStorage；整份回写会覆盖其他页面/设备的改动，仅清理不再读取 */
   var STORE_KEY = 'mural.local.v1';
   var API_BASE = '/api';
@@ -314,23 +326,6 @@
   /* GitHub Pages 上没有 Python 后端，改用 Supabase REST 保存增量（表 overrides 单行 jsonb） */
   var SUPABASE_URL = String(CONFIG.supabaseUrl || 'https://nxyzfdrahwmtphngssmy.supabase.co').replace(/\/+$/, '');
   var SUPABASE_KEY = CONFIG.supabaseKey || 'sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q';
-  /* 图片只存这一份文件（公开桶），数据里存 URL：内联 base64 会让每次保存都吞吐几 MB */
-  var STORAGE_BUCKET = CONFIG.storageBucket || 'uploads';
-
-  /* 新上传的图可能还没镜像到 OSS：当 OSS 的 uploads 图 404 时回落到 Supabase 原图，
-   * 避免改写 CDN 后出现空白；只回落一次，失败也不再循环。 */
-  if (OSS_CDN && ASSET_BASE) {
-    window.addEventListener('error', function (e) {
-      var t = e.target;
-      if (!t || t.tagName !== 'IMG') return;
-      var marker = ASSET_BASE + '/uploads/';
-      var src = t.src || '';
-      if (src.indexOf(marker) !== 0 || t.getAttribute('data-oss-fallback')) return;
-      t.setAttribute('data-oss-fallback', '1');
-      var name = src.slice(marker.length).split('?')[0];
-      t.src = SUPABASE_URL + '/storage/v1/object/public/' + STORAGE_BUCKET + '/' + name;
-    }, true);
-  }
   var backend = 'local';
   /* 云端行的乐观锁版本；读不到 rev 列时说明硬化 SQL 还没执行，退回旧的整行 upsert */
   var cloudRev = 0;
@@ -586,25 +581,37 @@
   }
 
   /* --------------------------- 图片存储 ---------------------------
-   * 纯静态托管没有上传后端时，图片直接传进 Supabase Storage 公开桶，
-   * 返回可公开访问的 URL；数据里只保存 URL，永远不再内联 base64。 */
+   * 上传走 Edge Function 换 OSS 预签名 PUT URL，浏览器直传华东 OSS：
+   * AccessKey 只存在于服务端环境变量，前端数据里只保存公开 URL。 */
+  var UPLOAD_FN = SUPABASE_URL + '/functions/v1/oss-upload-url';
   function uploadImage(blob) {
     var type = blob.type || 'image/jpeg';
-    var ext = type.indexOf('png') >= 0 ? 'png' : (type.indexOf('webp') >= 0 ? 'webp' : 'jpg');
-    var name = 'u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + '.' + ext;
-    return fetch(SUPABASE_URL + '/storage/v1/object/' + STORAGE_BUCKET + '/' + name, {
-      method: 'POST',
-      headers: {
-        apikey: SUPABASE_KEY,
-        Authorization: 'Bearer ' + (authToken() || SUPABASE_KEY),
-        'Content-Type': type
-      },
-      body: blob
+    var a = auth();
+    var ready = a && a.ensureFresh ? a.ensureFresh() : Promise.resolve(authToken());
+    return ready.then(function (token) {
+      return fetch(UPLOAD_FN, {
+        method: 'POST',
+        headers: {
+          apikey: SUPABASE_KEY,
+          Authorization: 'Bearer ' + (token || SUPABASE_KEY),
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ type: type, size: blob.size || 0 })
+      });
     }).then(function (res) {
-      if (!res.ok) {
-        return res.text().then(function (t) { throw new Error('上传失败 ' + (t || res.status)); });
-      }
-      return SUPABASE_URL + '/storage/v1/object/public/' + STORAGE_BUCKET + '/' + name;
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok || !data.uploadUrl) throw new Error('上传失败：' + (data.error || ('HTTP ' + res.status)));
+        return data;
+      });
+    }).then(function (data) {
+      return fetch(data.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': data.contentType || type },
+        body: blob
+      }).then(function (res) {
+        if (!res.ok) throw new Error('上传失败 HTTP ' + res.status);
+        return data.publicUrl;
+      });
     });
   }
 
@@ -696,9 +703,10 @@
     return supabaseFetch().then(function (remote) {
       merged = remote.payload && remote.payload.v === 1 ? mergeDelta(emptyDelta(), remote.payload) : emptyDelta();
       mergeDelta(merged, snapshot);
+      normalizeUploadUrls(merged);
       cloudRev = remote.rev;
       /* 云端本体已无内联图，这一步主要清理旧暂存/历史数据里残留的 data: 图片，
-       * 转存成 Storage 文件后再落库；任何一张失败都宁可整轮失败也不写回 base64 */
+       * 转存成 OSS 文件后再落库；任何一张失败都宁可整轮失败也不写回 base64 */
       return externalizeImages(merged, {});
     }).then(function () {
       if (!hasRevColumn) return legacyUpsert(merged, snapshot);
