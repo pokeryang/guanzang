@@ -8,7 +8,7 @@
 
   var UI = window.UI;
   var $ = UI.$;
-  var state = { kind: 'person', index: 0, open: false, built: false, edit: null };
+  var state = { kind: 'person', index: 0, open: false, built: false, edit: null, closedAt: 0 };
 
   function auth() { return window.MuralAuth; }
   function fav() { return window.MuralFav; }
@@ -253,6 +253,8 @@
       auth().openLogin('login');
       return;
     }
+    /* 关闭后的同一次点按可能穿透到底层，短暂忽略重开 */
+    if (Date.now() - state.closedAt < 400) return;
     build();
     var root = node();
     render();
@@ -272,7 +274,34 @@
     root.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('profile-open');
     state.open = false;
+    state.closedAt = Date.now();
   }
+
+  /* iOS Safari：fixed 关闭键在可滚动浮层里偶尔收不到 click，按触点坐标兜底；
+     只在原地轻点时生效，滚动结束恰好停在按钮上不误关 */
+  var closeTouchStart = null;
+  document.addEventListener('touchstart', function (e) {
+    closeTouchStart = (e.touches && e.touches.length === 1)
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+      : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var s = closeTouchStart;
+    closeTouchStart = null;
+    if (!state.open || !s) return;
+    if (state.edit && state.edit.classList.contains('is-open')) return;
+    var t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    if (Math.abs(t.clientX - s.x) > 12 || Math.abs(t.clientY - s.y) > 12 || Date.now() - s.t > 500) return;
+    var btn = node() && node().querySelector('#profileClose');
+    if (!btn) return;
+    var r = btn.getBoundingClientRect();
+    var pad = 10;
+    if (t.clientX < r.left - pad || t.clientX > r.right + pad ||
+        t.clientY < r.top - pad || t.clientY > r.bottom + pad) return;
+    e.preventDefault();
+    close();
+  }, { passive: false });
 
   function openEntity(item) {
     if (!item) return;

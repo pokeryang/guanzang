@@ -317,7 +317,8 @@
     onClose: null,
     heroMainOf: null,
     turntable: '',
-    favImg: ''
+    favImg: '',
+    closedAt: 0
   };
 
   /* 收藏按钮只对「人物 / 壁画」实体出现；记录当前详情实体供按钮读写 */
@@ -1089,6 +1090,8 @@
   }
 
   function openDetail(opts) {
+    /* 关闭后的同一次点按可能穿透到下面的卡片，短暂忽略重开 */
+    if (Date.now() - detail.closedAt < 400) return;
     if (!canEdit()) opts = readOnlyDetailOpts(opts);
     var node = $('#detail');
     closeHeroZoom();
@@ -1188,6 +1191,7 @@
     node.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('detail-open');
     detail.open = false;
+    detail.closedAt = Date.now();
     /* 3D 转台：停惯性、暂停视频并复位手势状态 */
     if (detail.turntable) {
       ttStopInertia();
@@ -1225,6 +1229,33 @@
     b.addEventListener('click', function () { if (detail.images.length > 1 && !detail.turntable) swapHero(+b.dataset.step); });
   });
   $('#detailClose').addEventListener('click', closeDetail);
+  /* iOS Safari 里 fixed 的关闭键落在可滚动浮层内时，点按偶尔收不到 click；
+     按触点坐标兜底一次，并 preventDefault 避免同一次点按再触发下层内容。
+     只在「原地轻点」时生效，滚动结束时手指恰好停在按钮上不会误关。 */
+  var closeTouchStart = null;
+  document.addEventListener('touchstart', function (e) {
+    closeTouchStart = (e.touches && e.touches.length === 1)
+      ? { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() }
+      : null;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    var s = closeTouchStart;
+    closeTouchStart = null;
+    if (!detail.open || !s) return;
+    var t = e.changedTouches && e.changedTouches[0];
+    if (!t) return;
+    if (Math.abs(t.clientX - s.x) > 12 || Math.abs(t.clientY - s.y) > 12 || Date.now() - s.t > 500) return;
+    var r = $('#detailClose').getBoundingClientRect();
+    var pad = 10;
+    if (t.clientX < r.left - pad || t.clientX > r.right + pad ||
+        t.clientY < r.top - pad || t.clientY > r.bottom + pad) return;
+    e.preventDefault();
+    closeDetail();
+  }, { passive: false });
+  /* Safari 双指手势会缩放整页，打乱固定的 800 画布；站内缩放走各自图层的 touch 逻辑 */
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (name) {
+    document.addEventListener(name, function (e) { e.preventDefault(); }, { passive: false });
+  });
   $('#detailScroll').addEventListener('scroll', hideThumbTip, { passive: true });
   /* 点击详情面板与左侧图像以外的空白区域也关闭详情 */
   $('#detail').addEventListener('click', function (e) {

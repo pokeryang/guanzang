@@ -51,6 +51,10 @@
 
 * { box-sizing: border-box; }
 
+/* 交互一律按点击/拖动处理，关掉 Safari 双击缩放；地图/大图等需要自管手势的
+   元素在后续规则里各自声明 touch-action:none / pan-y 覆盖 */
+* { touch-action: manipulation; }
+
 html, body {
   margin: 0;
   padding: 0;
@@ -813,17 +817,9 @@ img { pointer-events: none; }
   .nav__actions .merit { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
   .merit__fx { left: 50%; }
 }
-/* 页脚署名：全站左下角，10px / 30% 白；不拦截指针事件 */
-.site-foot {
-  position: fixed;
-  left: 16px;
-  bottom: calc(10px + env(safe-area-inset-bottom));
-  z-index: 5;
-  font-size: 10px;
-  line-height: 14px;
-  color: rgba(255, 255, 255, .3);
-  white-space: nowrap;
-  pointer-events: none;
-  user-select: none;
-  -webkit-user-select: none;
+/* iOS Safari：输入框字号小于 16px 时，聚焦会自动放大整页；手机端统一 16px */
+@media (max-width: 799px) {
+  input,
+  textarea,
+  select { font-size: 16px !important; }
 }
