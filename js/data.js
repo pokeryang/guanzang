@@ -835,12 +835,21 @@
   ['让炯多杰', '帝洛巴', '那洛巴', '无垢友', '马尔曲杰', '拉钦·贡巴饶赛']
     .forEach(function (name) { HOME_PERSON_NAMES[name] = 1; });
 
+  /* 有自己上传的图片（排除占位图与壁画兜底图），或有 360° 视频（视频帧即卡片图）；
+     这两类之外的人物才走六人白名单 */
+  function hasOwnMedia(row) {
+    if (row.model3dUrl) return true;
+    return (row.images || []).some(function (s) {
+      return s && String(s).indexOf('placeholder') < 0 && !/\/M\d+\./.test(String(s));
+    });
+  }
+
   function homeVisible(entity, row) {
     if (!row) return false;
     if (row.visible === true) return true;
     if (row.visible === false) return false;
     if (entity === 'event') return !!HOME_EVENT_IDS[row.id];
-    if (entity === 'person') return !!HOME_PERSON_NAMES[row.name];
+    if (entity === 'person') return !!HOME_PERSON_NAMES[row.name] || hasOwnMedia(row);
     return true;
   }
 
