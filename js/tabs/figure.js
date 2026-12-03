@@ -554,7 +554,10 @@
   function render(opts) {
     if (!root) return;
     API.list('person').then(function (res) {
-      persons = res.items || [];
+      /* 首页只渲染可见人物；隐藏项仍可按 id 从关联入口打开详情 */
+      persons = (res.items || []).filter(function (p) {
+        return API.homeVisible('person', p);
+      });
       return API.fallbackThumbs('person').then(function (map) {
         personFallback = map || {};
       });
@@ -759,6 +762,11 @@
         var sample = gesture.vx;
         row.vel = Math.max(-MAX_VEL, Math.min(MAX_VEL, sample || 0));
         if (Math.abs(row.vel) < 60) row.vel = 0;
+        /* 手势方向决定后续自动漂移方向：向左滑继续向左，向右滑继续向右；
+           到达首尾时仍由 clampRow 反转（默认左、末端右） */
+        var toward = Math.abs(gesture.vx) >= 60 ? gesture.vx : gesture.dx;
+        if (toward < 0) row.dir = -1;
+        else if (toward > 0) row.dir = 1;
       }
     }
 
@@ -792,6 +800,8 @@
       /* 双指横滑只跟手位移，不追加惯性，松手即停 */
       row.vel = 0;
       row.offset -= dx;
+      /* 触控板横滑后，自动漂移沿用这次滑动的移动方向 */
+      row.dir = dx > 0 ? -1 : 1;
       clampRow(row, false);
       applyRow(row);
       wheelAcc = 0;

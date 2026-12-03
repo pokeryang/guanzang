@@ -229,8 +229,10 @@
   function render() {
     if (!root) return;
     Promise.all([API.list('event'), API.list('person'), API.fallbackThumbs('event')]).then(function (res) {
-      /* 无具体年份的久远/传说事件排在最前（古代），而不是被 Infinity 推到现代之后 */
-      items = (res[0].items || []).slice().sort(function (a, b) {
+      /* 首页只渲染可见事件；隐藏项仍可按 id 从关联入口打开详情 */
+      items = (res[0].items || []).filter(function (it) {
+        return API.homeVisible('event', it);
+      }).sort(function (a, b) {
         var ya = (a.year == null || a.year === '') ? -99999 : +a.year;
         var yb = (b.year == null || b.year === '') ? -99999 : +b.year;
         return ya - yb;

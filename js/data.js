@@ -823,6 +823,27 @@
     return { items: rows.slice(), total: rows.length };
   }
 
+  /* 审核期首页可见性：默认只展示白名单，行上的 visible 字段（后台「首页展示」）可覆盖。
+     仅列表渲染时过滤；详情按 id 取数，关联入口仍可正常打开被隐藏的条目。 */
+  var HOME_EVENT_IDS = {};
+  ['E001', 'E002', 'E003', 'E004', 'E005', 'E008', 'E009', 'E010', 'E011',
+   'E012', 'E013', 'E015', 'E018', 'E019', 'E020', 'E021', 'E022', 'E023',
+   'E024', 'E025', 'E026', 'E027', 'E028', 'E029', 'E030', 'E031', 'E033',
+   'E034', 'E037', 'E051', 'E052', 'E054', 'E057', 'E067', 'E069', 'E089',
+   'E090', 'E095', 'E099', 'E113', 'E123'].forEach(function (id) { HOME_EVENT_IDS[id] = 1; });
+  var HOME_PERSON_NAMES = {};
+  ['让炯多杰', '帝洛巴', '那洛巴', '无垢友', '马尔曲杰', '拉钦·贡巴饶赛']
+    .forEach(function (name) { HOME_PERSON_NAMES[name] = 1; });
+
+  function homeVisible(entity, row) {
+    if (!row) return false;
+    if (row.visible === true) return true;
+    if (row.visible === false) return false;
+    if (entity === 'event') return !!HOME_EVENT_IDS[row.id];
+    if (entity === 'person') return !!HOME_PERSON_NAMES[row.name];
+    return true;
+  }
+
   var API = {
     config: CONFIG,
     mode: state.mode,
@@ -867,6 +888,7 @@
       var hit = (ENUMS.artSchool || []).filter(function (e) { return e.id === id; })[0];
       return hit ? (hit.intro || '') : '';
     },
+    homeVisible: homeVisible,
 
     list: function (entity, filter) {
       if (state.mode === 'http') {

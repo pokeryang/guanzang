@@ -1289,6 +1289,9 @@
 
   /* =============================== FORM =============================== */
 
+  /* 审核期首页展示开关：写 visible 布尔；未设置的行按数据层白名单默认 */
+  var VISIBLE_OPTIONS = [{ id: 'true', label: '展示' }, { id: 'false', label: '隐藏' }];
+
   var ENTITY_META = {
     sect:   { label: '教派', enter: '录入教派' },
     event:  { label: '事件', enter: '录入事件' },
@@ -1333,6 +1336,7 @@
         { key: 'sectId', label: '所属教派', type: 'select', source: 'sect', placeholder: '请选择教派' },
         { key: 'intro', label: '人物简介', type: 'textarea', max: 2000, placeholder: '请输入' },
         { key: 'muralStyle', label: '壁画绘制特点', type: 'textarea', max: 500, placeholder: '请输入' },
+        { key: 'visible', label: '首页展示', type: 'toggle', options: VISIBLE_OPTIONS },
         { key: 'model3dUrl', label: '人物3D建模', type: 'text', placeholder: '粘贴 360° 环绕视频 URL' },
         { key: 'images', label: '人物图片', type: 'images', max: 5 }
       ];
@@ -1342,6 +1346,7 @@
         { key: 'regionId', label: '事件地点', type: 'region', placeholder: '请选择地区' },
         { key: 'personId', label: '关联人物', type: 'select', source: 'person', placeholder: '请选择人物' },
         { key: 'intro', label: '事件简介', type: 'textarea', max: 2000, placeholder: '请输入' },
+        { key: 'visible', label: '首页展示', type: 'toggle', options: VISIBLE_OPTIONS },
         { key: 'images', label: '事件图片', type: 'images', max: 5 }
       ];
       case 'mural': return [
@@ -1521,6 +1526,10 @@
         if (f.key === 'personId') value = (item.personIds || [])[0] || '';
         if (f.key === 'eventId') value = (item.eventIds || [])[0] || '';
       }
+      /* 未显式设置 visible 时，按白名单规则回显当前实际是否展示 */
+      if (f.key === 'visible') {
+        value = item ? (window.MuralAPI.homeVisible(entity, item) ? 'true' : 'false') : 'true';
+      }
       var control = '';
 
       if (f.type === 'text') {
@@ -1548,6 +1557,9 @@
         var sopts = sourceOptions(f.source);
         modalState.fieldOpts[f.key] = sopts;
         control = dropdownHTML(f, sopts, value);
+      } else if (f.type === 'toggle') {
+        modalState.fieldOpts[f.key] = f.options || [];
+        control = dropdownHTML(f, f.options || [], value);
       } else if (f.type === 'images') {
         control = imagesHTML(f, modalState.images);
       }
@@ -1793,6 +1805,8 @@
     if (data.period) data.period = +data.period;
     if (data.lng) data.lng = +data.lng;
     if (data.lat) data.lat = +data.lat;
+    if (data.visible === 'true') data.visible = true;
+    else if (data.visible === 'false') data.visible = false;
     /* 原有数据是多对多；编辑时未改选首位则保留完整关联，避免单值表单一保存就丢关系 */
     if ('personId' in data) {
       var prevP = (modalState.item && modalState.item.personIds) || [];
