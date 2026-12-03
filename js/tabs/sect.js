@@ -218,7 +218,8 @@
         onThumb: function (id) {
           if (id.indexOf('image|') === 0) return;
           var t = sectTemples.filter(function (x) { return x.id === id; })[0];
-          if (t && window.Tabs.temple) window.Tabs.temple.openDetail(t, null);
+          /* 走统一跳转：切到寺庙 tab，深链 tab 与实体保持一致 */
+          if (t) UI.openRelated('temple', t.id);
         },
         onSetMain: function (ref) {
           if (ref.indexOf('image|') === 0) setMain(ref.slice(6));

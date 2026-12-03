@@ -180,16 +180,21 @@
          history.back() 回到同一条记录，详情永远关不掉 */
       var cur = routeOfHash();
       if (!st && cur && cur.tab === current && cur.id === data.id) return;
-      try { history.pushState({ muralRoute: { tab: current, id: data.id } }, '', routeURL(current, data.id)); } catch (err) {}
+      var next = { tab: current, id: data.id };
+      try {
+        /* 详情内跳关联实体（上一个详情仍开着）时替换当前历史记录，不新增。
+           否则关闭要走 history.back()，会退回上一条属于别的 tab 的详情路由，被弹到那个 tab。 */
+        if ((st && st.muralRoute) || (cur && (cur.tab !== next.tab || cur.id !== next.id))) {
+          history.replaceState({ muralRoute: next }, '', routeURL(current, data.id));
+        } else {
+          history.pushState({ muralRoute: next }, '', routeURL(current, data.id));
+        }
+      } catch (err) {}
       return;
     }
     if (d.action === 'close') {
-      var st2 = history.state;
-      if (st2 && st2.muralRoute) {
-        try { history.back(); } catch (err) {}
-      } else if (routeOfHash()) {
-        try { history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
-      }
+      /* 关闭只清掉地址里的深链，不退回历史：历史栈上一条可能是别的 tab 的详情路由 */
+      try { history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
     }
   });
 

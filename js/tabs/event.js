@@ -433,7 +433,8 @@
         onThumb: function (id) {
           if (id.indexOf('image|') === 0) return;
           var m = murals.filter(function (x) { return x.id === id; })[0];
-          if (m && window.Tabs.mural) window.Tabs.mural.openDetail(m, null);
+          /* 走统一跳转：切到壁画 tab，深链 tab 与实体保持一致 */
+          if (m) UI.openRelated('mural', m.id);
         },
         onSetMain: setMain
       });
