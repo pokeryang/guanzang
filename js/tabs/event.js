@@ -226,7 +226,7 @@
     return rail;
   }
 
-  function render() {
+  function render(keepScrollTop) {
     if (!root) return;
     Promise.all([API.list('event'), API.list('person'), API.fallbackThumbs('event')]).then(function (res) {
       /* 首页只渲染可见事件；隐藏项仍可按 id 从关联入口打开详情 */
@@ -268,7 +268,8 @@
       bindScroll();
       paintRows(true);
       fitRail();
-      listEl.scrollTop = 0;
+      /* 编辑保存后保持编辑前的滚动位置，其余情况回到时间轴起点 */
+      listEl.scrollTop = typeof keepScrollTop === 'number' && keepScrollTop > 0 ? keepScrollTop : 0;
       syncEraFromScroll();
       positionDot();
       bindDotResize();
@@ -284,9 +285,10 @@
       {
         label: '编辑',
         onClick: function () {
+          var keepScrollTop = listEl ? listEl.scrollTop : 0;
           UI.openForm('event', item, {
             onSaved: function () {
-              render();
+              render(keepScrollTop);
               API.get('event', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
             }
           });
