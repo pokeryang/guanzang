@@ -26,6 +26,33 @@
     return String(Math.max(0, n | 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
+  /* 震动反馈：Android 走 Vibration API；iOS Safari 没有该 API，
+     用 17.4+ 的 switch 控件点击触发系统触感（必须在用户手势内同步调用）。
+     隐藏控件仅用于触发触感，不参与布局与读屏。 */
+  var hapticLabel = null;
+  function buzz() {
+    try {
+      if (typeof navigator.vibrate === 'function') { navigator.vibrate(15); return; }
+      if (!hapticLabel) {
+        var id = 'haptic-switch';
+        var label = document.createElement('label');
+        label.setAttribute('for', id);
+        label.setAttribute('aria-hidden', 'true');
+        label.style.display = 'none';
+        var box = document.createElement('input');
+        box.type = 'checkbox';
+        box.id = id;
+        box.setAttribute('switch', '');
+        box.setAttribute('tabindex', '-1');
+        box.style.display = 'none';
+        (document.body || document.documentElement).appendChild(box);
+        (document.body || document.documentElement).appendChild(label);
+        hapticLabel = label;
+      }
+      hapticLabel.click();
+    } catch (e) { /* 无震动能力的设备静默 */ }
+  }
+
   /* 转经筒：筒心阻尼甩动 + 筒身竖纹扫过。
      连点从当前角度/位移续接；竖纹每次恰好走 3 个间距，首尾图案同相，不会跳变 */
   function matrixOf(el) {
@@ -274,6 +301,7 @@
       return;
     }
     target = target || this.targets[0];
+    buzz();
     this.pending += 1;
     this.save();
     this.render();
