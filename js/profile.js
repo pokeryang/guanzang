@@ -86,6 +86,7 @@
                         '<rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1" fill="url(#meritPwGold)"/>' +
                         '<g clip-path="url(#meritPwBody)">' +
                           '<g class="pw-tube">' +
+                            '<rect x="2.4" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
                             '<rect x="6" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
                             '<rect x="9.6" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
                             '<rect x="13.2" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
@@ -95,6 +96,7 @@
                             '<rect x="27.6" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
                             '<rect x="31.2" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
                             '<rect x="34.8" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
+                            '<rect x="38.4" y="9.1" width="2" height="11.3" fill="#FFEFC8" opacity=".55"/>' +
                           '</g>' +
                         '</g>' +
                         '<rect x="8.4" y="9.1" width="15.2" height="11.3" rx="1" fill="url(#meritPwShade)"/>' +

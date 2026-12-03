@@ -11,6 +11,7 @@
   var SWING_MS = 1220;
   var TUBE_MS = 1050;
   var TUBE_STEP = 10.8;
+  var TUBE_PITCH = 3.6;   /* 竖纹间距；TUBE_STEP 恰好是它的 3 倍 */
 
   function readInt(key) {
     try {
@@ -213,11 +214,23 @@
 
     var tm = matrixOf(tube);
     var tx = tm ? tm.tx : 0;
+    /* 竖纹是有限的一组矩形：每次点击累积 -10.8px 会把纹样推出裁切区，
+       点几次后筒身就空了。按间距取余把相位收在一个周期内（图案同相，肉眼无跳变），
+       保证位移始终有界、竖纹永远覆盖筒身。 */
+    tx = tx % TUBE_PITCH;
     if (this.tubeAnim) this.tubeAnim.cancel();
     this.tubeAnim = tube.animate([
       { transform: 'translateX(' + tx + 'px)', offset: 0, easing: TUBE_EASE },
       { transform: 'translateX(' + (tx - TUBE_STEP) + 'px)', offset: 1 }
     ], { duration: TUBE_MS, delay: 40, fill: 'both' });
+    /* 结束后把相位归零：10.8 是 3 个间距，图案同相，肉眼无变化 */
+    var self = this;
+    var anim = this.tubeAnim;
+    anim.onfinish = function () {
+      if (self.tubeAnim !== anim) return;
+      anim.cancel();
+      tube.style.transform = '';
+    };
   };
 
   Counter.prototype.spawnFx = function (fxEl) {
