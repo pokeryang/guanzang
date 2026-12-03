@@ -1252,10 +1252,6 @@
     e.preventDefault();
     closeDetail();
   }, { passive: false });
-  /* Safari 双指手势会缩放整页，打乱固定的 800 画布；站内缩放走各自图层的 touch 逻辑 */
-  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (name) {
-    document.addEventListener(name, function (e) { e.preventDefault(); }, { passive: false });
-  });
   $('#detailScroll').addEventListener('scroll', hideThumbTip, { passive: true });
   /* 点击详情面板与左侧图像以外的空白区域也关闭详情 */
   $('#detail').addEventListener('click', function (e) {
