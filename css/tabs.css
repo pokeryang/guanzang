@@ -1082,7 +1082,8 @@ html.perf-nodrift * { animation: none !important; }
   .figure__group .figure-card:last-child { margin-right: 24px; }
   body[data-tab="deity"] .rail { width: 64px; }
   body[data-tab="deity"] .rail::before { display: none; }
-  body[data-tab="deity"] .rail__list { left: 20px; }
-  body[data-tab="deity"] .rail__line { left: 8px; }
-  body[data-tab="deity"] .rail__dot { left: 3px; }
+  /* 与历史轨道（36/22/17）统一左偏移，文字左缘对齐 */
+  body[data-tab="deity"] .rail__list { left: 36px; }
+  body[data-tab="deity"] .rail__line { left: 22px; }
+  body[data-tab="deity"] .rail__dot { left: 17px; }
 }
