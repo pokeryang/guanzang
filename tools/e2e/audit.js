@@ -16,7 +16,7 @@ const { chromium } = pw;
     if (r.status() >= 400 && !/favicon/.test(r.url())) failed.push(r.status() + ' ' + r.url().slice(0, 160));
   });
 
-  await page.goto('https://pokeryang.github.io/zangmi/?guest=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('https://guanzang.com/?guest=1', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2600);
 
   const data = await page.evaluate(async () => {

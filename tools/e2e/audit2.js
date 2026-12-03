@@ -7,7 +7,7 @@ const { chromium } = pw;
     executablePath: '/Users/a309649/Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell'
   });
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-  await page.goto('https://pokeryang.github.io/zangmi/?guest=1', { waitUntil: 'domcontentloaded' });
+  await page.goto('https://guanzang.com/?guest=1', { waitUntil: 'domcontentloaded' });
   await page.waitForTimeout(2600);
 
   const out = await page.evaluate(async () => {
