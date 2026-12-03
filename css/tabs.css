@@ -643,8 +643,11 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 
 /* 设计稿：内容区原点 (303,120)，纵向时间轴 x=492，行 144 高 + 64 间距 */
 .event {
-  /* 左侧留白随屏宽收敛：1440 设计基准 303，窄屏下限 210 = 竖轨文字右缘约 130 + 安全边距 80 */
-  --event-pad-l: clamp(210px, 21.04vw, 303px);
+  /* 图片左缘 = 竖轨文字右缘（左 90 + 高亮两字 20px ≈ 130）+ 右侧安全边距，
+     两侧留白随屏宽保持一致；手机最小态在 ≤799 单独保留 88 布局 */
+  --event-rail-edge: 130px;
+  --event-safe-r: 48px;
+  --event-pad-l: calc(var(--event-rail-edge) + var(--event-safe-r));
   --event-img: 144px;
   --event-gap: 40px;
   position: absolute;
@@ -664,6 +667,9 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
     rgba(255, 255, 255, 0) 100%);
   z-index: 1;
 }
+/* 图片左缘贴近竖轨时，让竖轨底板不挡住图片左侧的点击；文字项仍可点 */
+body[data-tab="history"] .rail { pointer-events: none; }
+body[data-tab="history"] .rail__list { pointer-events: auto; }
 .event__list {
   position: relative;
   z-index: 2;
@@ -676,8 +682,9 @@ body[data-tab="mural"] .btn-enter { visibility: visible; }
 }
 .event__list::-webkit-scrollbar { display: none; }
 .event__inner { width: 1034px; max-width: 100%; }
-/* 超宽屏：右侧安全边距放大到 120，内容区在安全边距内继续拉长 */
+/* 超宽屏：左右安全边距同步放大到 120，左侧间距仍与右侧一致 */
 @media (min-width: 1600px) {
+  .event { --event-safe-r: 120px; }
   .event__list { padding-right: 120px; }
   .event__inner { width: auto; max-width: none; }
 }

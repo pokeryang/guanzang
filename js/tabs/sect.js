@@ -20,6 +20,15 @@
     return !!(item && (item.mainImage || item.thumb || (item.images && item.images[0])));
   }
 
+  /* 寺庙数/活佛数只对四大教派展示；其余教派留空，0 也不显示 */
+  var MAJOR_SECTS = { '宁玛派': 1, '萨迦派': 1, '噶举派': 1, '格鲁派': 1 };
+  function sectCount(item, key) {
+    if (!MAJOR_SECTS[item.name]) return '';
+    var v = item[key];
+    if (v == null || String(v).trim() === '') return '';
+    return +v > 0 ? v : '';
+  }
+
   function card(item, first) {
     var el = UI.el('button', 'sect-card' + (first ? ' sect-card--first' : ''));
     el.type = 'button';
@@ -174,8 +183,8 @@
               { label: '创派时间', value: item.eraText || (item.foundedYear ? item.foundedYear + '年' : ''), w: 64 },
               /* 祖寺可能不属于该教派寺庙列表，用全量寺庙解析名称 */
               { label: '教派祖寺', w: 72, links: UI.refLinks('temple', item.motherTemple ? [item.motherTemple] : [], temples) },
-              { label: '寺庙数', value: item.templeCount, w: 48 },
-              { label: '活佛数', value: item.buddhaCount, w: 48 }
+              { label: '寺庙数', value: sectCount(item, 'templeCount'), w: 48 },
+              { label: '活佛数', value: sectCount(item, 'buddhaCount'), w: 48 }
             ]
           },
           (item.eraText && item.eraText !== compactYear(item.foundedYear)
