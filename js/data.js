@@ -123,9 +123,9 @@
   }
 
   /* 后台上传/重导的图片只传到了 Supabase Storage（跨境发原图，国内很慢）。
-   * 同一批文件已同步到 OSS 的 assets/uploads/<name>；?cdn=oss 打开改写，
-   * 把 Supabase 公开 URL 换成 OSS 同路径。默认关，真机验证后再转正。 */
-  var OSS_CDN = /[?&]cdn=oss(?:&|$)/.test(location.search);
+   * 同一批文件已同步到 OSS 的 assets/uploads/<name>，默认把 Supabase 公开 URL 改写成 OSS 同路径；
+   * ?cdn=off 可退回原始 Supabase 地址。 */
+  var OSS_CDN = !/[?&]cdn=off(?:&|$)/.test(location.search);
   var SUPA_UPLOAD = /^https?:\/\/[^\/]+\.supabase\.co\/storage\/v1\/object\/public\/uploads\//;
 
   /* 展示用图片路径统一加资源前缀（只改写相对 assets/ 路径，http/data 原样返回） */
@@ -316,6 +316,21 @@
   var SUPABASE_KEY = CONFIG.supabaseKey || 'sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q';
   /* 图片只存这一份文件（公开桶），数据里存 URL：内联 base64 会让每次保存都吞吐几 MB */
   var STORAGE_BUCKET = CONFIG.storageBucket || 'uploads';
+
+  /* 新上传的图可能还没镜像到 OSS：当 OSS 的 uploads 图 404 时回落到 Supabase 原图，
+   * 避免改写 CDN 后出现空白；只回落一次，失败也不再循环。 */
+  if (OSS_CDN && ASSET_BASE) {
+    window.addEventListener('error', function (e) {
+      var t = e.target;
+      if (!t || t.tagName !== 'IMG') return;
+      var marker = ASSET_BASE + '/uploads/';
+      var src = t.src || '';
+      if (src.indexOf(marker) !== 0 || t.getAttribute('data-oss-fallback')) return;
+      t.setAttribute('data-oss-fallback', '1');
+      var name = src.slice(marker.length).split('?')[0];
+      t.src = SUPABASE_URL + '/storage/v1/object/public/' + STORAGE_BUCKET + '/' + name;
+    }, true);
+  }
   var backend = 'local';
   /* 云端行的乐观锁版本；读不到 rev 列时说明硬化 SQL 还没执行，退回旧的整行 upsert */
   var cloudRev = 0;
