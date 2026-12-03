@@ -279,7 +279,7 @@ body.is-booting .nav__glider { transition: none; }
 .nav__actions {
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
   flex: none;
   pointer-events: auto;
 }

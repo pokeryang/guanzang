@@ -681,12 +681,12 @@ body[data-tab="history"] .rail__list { pointer-events: auto; }
   scroll-behavior: smooth;
 }
 .event__list::-webkit-scrollbar { display: none; }
-.event__inner { width: 1034px; max-width: 100%; }
+/* 内容区随可用宽度铺满，右缘始终落在右侧安全边距上，与左侧间距对称 */
+.event__inner { width: auto; max-width: none; }
 /* 超宽屏：左右安全边距同步放大到 120，左侧间距仍与右侧一致 */
 @media (min-width: 1600px) {
   .event { --event-safe-r: 120px; }
   .event__list { padding-right: 120px; }
-  .event__inner { width: auto; max-width: none; }
 }
 
 .event-row {
