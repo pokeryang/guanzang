@@ -58,10 +58,10 @@
   }
 
   /* ---------------------- 导航按显示优先级让位 ----------------------
-   * 显示优先级（高→低）：logo ＞ 账号 ＞ tab ＞ 筛选 ＞ 搜索 ＞ 站名 ＞ 加功德 ＞ 录入 ＞ 下载
+   * 显示优先级（高→低）：logo ＞ 账号 ＞ tab ＞ 加功德 ＞ 筛选 ＞ 搜索 ＞ 站名 ＞ 录入 ＞ 下载
    * 宽度不足时按相反顺序收起；「文字收成图标」「筛选收成胶囊」等既有适配保留。
    * 每收一项重新量一次，直到 tab 条不再被挤压为止。 */
-  var NAV_DROP = ['export', 'enter', 'merit', 'name', 'search', 'filters'];
+  var NAV_DROP = ['export', 'enter', 'name', 'search', 'filters', 'merit'];
   var navFitSig = '';
 
   function navSqueezed() {
@@ -114,8 +114,6 @@
       if (filtersShown) filters.classList.add('is-collapsed');
       if (navSqueezed()) {
         for (var i = 0; i < NAV_DROP.length; i++) {
-          /* 占位中的筛选胶囊不能收，否则其他 tab 的 tab 条会变宽抖动 */
-          if (NAV_DROP[i] === 'filters' && !filtersShown) continue;
           nav.classList.add('is-drop-' + NAV_DROP[i]);
           if (!navSqueezed()) break;
         }
