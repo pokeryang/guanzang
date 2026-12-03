@@ -1,0 +1,53 @@
+name: overrides-backup
+
+# 每日把线上 overrides 单行 payload 拉下来存档（保留 90 天）。
+# 客户端只会用 publishable key，这里同样只用它；service_role 不进仓库。
+on:
+  schedule:
+    - cron: '17 3 * * *'   # UTC 03:17 = 北京时间 11:17
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch overrides payload
+        env:
+          SUPABASE_URL: https://nxyzfdrahwmtphngssmy.supabase.co
+          SUPABASE_KEY: sb_publishable_V3zR0jiMGnUGasizsjhSww_aOBcZB7q
+        run: |
+          mkdir -p backup
+          # 硬化 SQL 执行前没有 rev 列，回退只取 payload
+          if ! curl -fsS "$SUPABASE_URL/rest/v1/overrides?id=eq.1&select=payload,rev,updated_at" \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" \
+              -o backup/overrides.json; then
+            curl -fsS "$SUPABASE_URL/rest/v1/overrides?id=eq.1&select=payload" \
+              -H "apikey: $SUPABASE_KEY" -H "Authorization: Bearer $SUPABASE_KEY" \
+              -o backup/overrides.json
+          fi
+
+      - name: Validate shape
+        run: |
+          node -e '
+            const fs = require("fs");
+            const rows = JSON.parse(fs.readFileSync("backup/overrides.json", "utf8"));
+            if (!Array.isArray(rows) || !rows.length) throw new Error("empty response");
+            const p = rows[0].payload;
+            if (!p || typeof p !== "object") throw new Error("payload missing");
+            if (String(p.v) !== "1") throw new Error("unexpected payload version: " + p.v);
+            for (const k of ["adds", "patches", "dels"]) {
+              if (p[k] == null || typeof p[k] !== "object" || Array.isArray(p[k]))
+                throw new Error("payload." + k + " malformed");
+            }
+            const bytes = Buffer.byteLength(JSON.stringify(p), "utf8");
+            console.log("rev=" + (rows[0].rev == null ? "-" : rows[0].rev),
+              "updated_at=" + (rows[0].updated_at || "-"),
+              "bytes=" + bytes);
+            if (bytes > 2 * 1024 * 1024) throw new Error("payload exceeds 2MB guard");
+          '
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: overrides-${{ github.run_id }}
+          path: backup/overrides.json
+          retention-days: 90
