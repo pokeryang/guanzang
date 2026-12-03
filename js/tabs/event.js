@@ -64,7 +64,7 @@
     el.dataset.id = item.id;
     var fb = eventFallback[item.id];
     el.innerHTML =
-      '<img class="event-row__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item, fb && fb.thumb)) + '">' +
+      '<img class="event-row__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 480)) + '">' +
       '<span class="event-row__dot"></span>' +
       '<span class="event-row__body">' +
         '<span class="event-row__head">' +

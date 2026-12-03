@@ -122,9 +122,19 @@
     return id;
   }
 
+  /* 后台上传/重导的图片只传到了 Supabase Storage（跨境发原图，国内很慢）。
+   * 同一批文件已同步到 OSS 的 assets/uploads/<name>；?cdn=oss 打开改写，
+   * 把 Supabase 公开 URL 换成 OSS 同路径。默认关，真机验证后再转正。 */
+  var OSS_CDN = /[?&]cdn=oss(?:&|$)/.test(location.search);
+  var SUPA_UPLOAD = /^https?:\/\/[^\/]+\.supabase\.co\/storage\/v1\/object\/public\/uploads\//;
+
   /* 展示用图片路径统一加资源前缀（只改写相对 assets/ 路径，http/data 原样返回） */
   function cd(url) {
-    if (!ASSET_BASE || typeof url !== 'string' || url.indexOf('assets/') !== 0) return url;
+    if (typeof url !== 'string') return url;
+    if (OSS_CDN && ASSET_BASE && SUPA_UPLOAD.test(url)) {
+      return ASSET_BASE + '/uploads/' + url.replace(SUPA_UPLOAD, '');
+    }
+    if (!ASSET_BASE || url.indexOf('assets/') !== 0) return url;
     return ASSET_BASE + '/' + url.slice(7);
   }
   function rowAssetBase(row) {

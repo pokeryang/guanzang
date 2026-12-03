@@ -88,6 +88,15 @@
   function cardImage(item, fallback) {
     return (item && (item.mainImage || item.thumb || firstImage(item))) || fallback || PLACEHOLDER;
   }
+  /* 卡片图走 OSS 实时缩放，避免下发原图；只对本站 OSS 资源追加参数，其他 URL 原样返回 */
+  function thumbSrc(url, w) {
+    if (!url || typeof url !== 'string' || url.indexOf('data:') === 0) return url;
+    var base = (window.MURAL_CONFIG && window.MURAL_CONFIG.assetBase) || '';
+    if (!base) return url;
+    var host = base.replace(/^https?:\/\//, '').split('/')[0];
+    if (url.indexOf('https://' + host) !== 0 && url.indexOf('http://' + host) !== 0) return url;
+    return url + (url.indexOf('?') >= 0 ? '&' : '?') + 'x-oss-process=image/resize,w_' + (w || 720) + '/interlace,1/quality,q_70';
+  }
   function detailImages(item) {
     var list = (item && item.images) || [];
     return list.filter(Boolean);
@@ -1904,7 +1913,7 @@
   window.UI = {
     $: $, $$: $$, el: el, esc: esc, icon: icon, dash: dash, year: year,
     clamp: clamp, raf: raf, toast: toast, emptyState: emptyState,
-    firstImage: firstImage, cardImage: cardImage, detailImages: detailImages,
+    firstImage: firstImage, cardImage: cardImage, thumbSrc: thumbSrc, detailImages: detailImages,
     muralsImages: muralsImages, ownImages: ownImages, galleryImages: galleryImages,
     hasRealImage: hasRealImage,
     placeholder: PLACEHOLDER,

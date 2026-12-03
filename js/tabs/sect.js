@@ -34,7 +34,7 @@
     el.type = 'button';
     el.dataset.id = item.id;
     el.innerHTML =
-      '<img class="sect-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item)) + '">' +
+      '<img class="sect-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.thumbSrc(UI.cardImage(item), 720)) + '">' +
       '<span class="sect-card__veil"></span>' +
       '<span class="sect-card__body">' +
         '<span class="sect-card__head">' +

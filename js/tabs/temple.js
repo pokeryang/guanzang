@@ -271,7 +271,7 @@
         '<span class="temple-card__year"><span>修建时间：</span><b>' + UI.esc(year) + '</b></span>' +
       '</span>' +
       '<span class="temple-card__frame">' +
-        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.cardImage(item, fb && fb.thumb)) + '">' +
+        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 720)) + '">' +
         /* 设计稿尾部切图：三角形突出于图框外，尖端指向落点 */
         '<span class="temple-card__tail"></span>' +
       '</span>';
