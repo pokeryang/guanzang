@@ -564,10 +564,8 @@ body.is-booting .nav__glider { transition: none; }
   body[data-tab="mural"] .nav__filters { visibility: visible; }
   /* 手机宽度下搜索框沿用旧适配直接隐藏，宽度让给 tab；800px 以上才按优先级让位 */
   .nav-search { display: none !important; }
-  /* 手机宽度下「录入」收成图标按钮，把宽度让给 tab */
-  .nav__actions .btn-enter { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
-  .btn-enter #enterLabel { display: none; }
-  /* 账号也收成 36px 图标，访客只看到它，不挤占 tab 条 */
+  /* 录入 / 下载 / 站名不在这里写死，统一交给 NavFit 按优先级让位 */
+  /* 账号收成 36px 图标，访客只看到它，不挤占 tab 条 */
   .nav__actions .btn-account { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
   .btn-account #accountLabel { display: none; }
 }
