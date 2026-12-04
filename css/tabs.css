@@ -282,6 +282,14 @@
   cursor: grab;
   -webkit-user-select: none;
   user-select: none;
+  /* 卡片尺寸档位：桌面 300×400；手机按视口收窄，名称/简介同步收一档，≤479 再收一档 */
+  --fig-w: 300px;
+  --fig-gap: 16px;
+  --fig-name-s: 28px;
+  --fig-name-lh: 39px;
+  --fig-intro-s: 14px;
+  --fig-intro-lh: 20px;
+  --fig-intro-h: 40px;
 }
 .figure__stack {
   position: absolute;
@@ -306,19 +314,19 @@
   will-change: transform;
 }
 .figure-card {
-  width: 300px;
+  width: var(--fig-w);
   flex: none;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
+  gap: var(--fig-gap);
   text-align: center;
   transition: opacity var(--dur-3) var(--ease-out), transform var(--dur-3) var(--ease-out);
   -webkit-tap-highlight-color: transparent;
   outline: none;
 }
 .figure-card__img {
-  width: 300px;
+  width: var(--fig-w);
   height: 400px;
   border-radius: var(--r-lg);
   object-fit: cover;
@@ -335,14 +343,14 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  max-width: 300px;
+  max-width: var(--fig-w);
 }
 .figure-card__name {
-  font-size: 28px;
-  line-height: 39px;
+  font-size: var(--fig-name-s);
+  line-height: var(--fig-name-lh);
   font-weight: 500;
   color: var(--ink);
-  max-width: 300px;
+  max-width: var(--fig-w);
   min-width: 0;
   white-space: nowrap;
   overflow: hidden;
@@ -363,11 +371,11 @@
   white-space: nowrap;
 }
 .figure-card__intro {
-  font-size: 14px;
-  line-height: 20px;
+  font-size: var(--fig-intro-s);
+  line-height: var(--fig-intro-lh);
   color: var(--ink-50);
-  max-width: 300px;
-  height: 40px;
+  max-width: var(--fig-w);
+  height: var(--fig-intro-h);
   overflow: hidden;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1071,14 +1079,25 @@ html.perf-nodrift * { animation: none !important; }
    卡宽最多 300，更窄的屏按 100vw-88 等比收（左右安全边距约 72/16），高度随宽度保持 3:4 */
 @media (max-width: 799px) {
   body[data-tab="deity"] { min-width: 0; }
-  .figure { --fig-w: min(300px, calc(100vw - 88px)); }
+  /* 卡宽跟教派一样按视口收，但比例更大（教派 60vw / 320 封顶）；
+     卡内名称、简介、间距同步收一档，避免图缩小后文字占比过大 */
+  .figure {
+    --fig-w: min(300px, 72vw, calc(100vw - 88px));
+    --fig-gap: 12px;
+    --fig-name-s: 24px;
+    --fig-name-lh: 34px;
+    --fig-intro-s: 13px;
+    --fig-intro-lh: 18px;
+    --fig-intro-h: 36px;
+    --fig-meta-h: 94px;
+  }
   .figure-card { width: var(--fig-w); }
   .figure-card__img { width: var(--fig-w); height: auto; aspect-ratio: 3 / 4; }
   .figure-card__title, .figure-card__name, .figure-card__intro { max-width: var(--fig-w); }
   .figure__track {
     left: 72px;
     gap: 24px;
-    top: calc(50% - (var(--fig-w) * 4 / 3 + 111px) / 2);
+    top: calc(50% - (var(--fig-w) * 4 / 3 + var(--fig-meta-h)) / 2);
   }
   .figure__group { gap: 24px; }
   .figure__group .figure-card:last-child { margin-right: 24px; }
@@ -1088,4 +1107,18 @@ html.perf-nodrift * { animation: none !important; }
   body[data-tab="deity"] .rail__list { left: 36px; }
   body[data-tab="deity"] .rail__line { left: 22px; }
   body[data-tab="deity"] .rail__dot { left: 17px; }
+}
+
+/* 小手机：与教派 ≤479 同一节奏，名称/简介/间距再压一档，360° 胶囊同步收小 */
+@media (max-width: 479px) {
+  .figure {
+    --fig-gap: 10px;
+    --fig-name-s: 20px;
+    --fig-name-lh: 28px;
+    --fig-intro-s: 12px;
+    --fig-intro-lh: 16px;
+    --fig-intro-h: 32px;
+    --fig-meta-h: 80px;
+  }
+  .figure-card__3d { width: 52px; height: 16px; line-height: 16px; font-size: 11px; }
 }
