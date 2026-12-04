@@ -18,6 +18,8 @@
   var cardsById = {};  /* id -> rec，用于批量修改/选择回填 */
 
   var state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
+  /* 进入搜索/筛选前的位置：窄列表会把滚动夹到顶部，条件全部取消后回到原处 */
+  var preCondScroll = -1;
   var emptyNode = null;
 
   var TOP = 120;
@@ -483,11 +485,7 @@
       actionLabel: (state.q || filtered) ? '清除全部条件' : '录入壁画',
       actionIcon: (state.q || filtered) ? false : undefined,
       onAction: function () {
-        if (!state.q && !filtered) { create(); return; }
-        state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
-        buildFilters();
-        applyView(true);
-        if (window.NavSearch) window.NavSearch.clear();
+        clearAllConditions();
       }
     });
   }
@@ -600,8 +598,7 @@
           placeholder: '请输入',
           total: def.options.length,
           onChange: function (v) {
-            state[def.key] = v;
-            applyState();
+            setCondition(def.key, v, true);
           }
         });
         closeFilterMenu();
@@ -721,9 +718,38 @@
     }));
   }
 
-  function applyState() {
+  function hasConditions() {
+    return !!(state.q || state.subject || state.person || state.temple || state.school || state.condition);
+  }
+
+  function restoreScroll() {
+    if (!scrollEl || preCondScroll < 0) return;
+    var keep = preCondScroll;
+    preCondScroll = -1;
+    scrollEl.scrollTop = keep;
+    if (isBatch()) updateWindow(true);
+  }
+
+  /* 条件变化统一入口：从「无条件」进入时记下位置，回到「无条件」时复原；
+   * 仍在条件中（如只清掉搜索但筛选还在）保持当前行为，列表从顶部开始 */
+  function setCondition(key, value, rebuildFilters) {
+    if (state[key] === value) return;
+    var was = hasConditions();
+    if (!was && value && scrollEl) preCondScroll = scrollEl.scrollTop;
+    state[key] = value;
+    if (rebuildFilters) buildFilters();
+    applyView(true);
+    if (was && !hasConditions()) restoreScroll();
+  }
+
+  function clearAllConditions() {
+    if (!hasConditions()) { create(); return; }
+    state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
     buildFilters();
     applyView(true);
+    restoreScroll();
+    /* 输入框只清文本，state.q 已是空，不会再触发一次重排 */
+    if (window.NavSearch) window.NavSearch.clear();
   }
 
   function buildFilters() {
@@ -751,8 +777,7 @@
           placeholder: '请输入',
           total: def.options.length,
           onChange: function (v) {
-            state[def.key] = v;
-            applyState();
+            setCondition(def.key, v, true);
           },
           onClose: function () { wrap.classList.remove('is-open'); }
         });
@@ -887,8 +912,7 @@
   function search(q) {
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () {
-      state.q = normText(q);
-      applyView(true);
+      setCondition('q', normText(q), false);
     }, 90);
   }
 
