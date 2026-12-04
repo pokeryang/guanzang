@@ -9,6 +9,10 @@
   var UI = window.UI;
   var $ = UI.$;
   var state = { kind: 'person', index: 0, open: false, built: false, edit: null, closedAt: 0 };
+  /* 从收藏进入的详情：记录列表滚动位置（桌面滚 .profile__scroll，手机滚 .profile 本身），
+     该详情关闭后回到个人主页同一位置 */
+  var returnPos = null;      /* 详情已打开，关闭时恢复 */
+  var pendingReturn = null;  /* 已发起打开，等详情 open 事件确认 */
 
   function auth() { return window.MuralAuth; }
   function fav() { return window.MuralFav; }
@@ -277,6 +281,36 @@
     state.closedAt = Date.now();
   }
 
+  function scrollPos(root) {
+    var panelScroll = root && root.querySelector('.profile__scroll');
+    return { root: root ? root.scrollTop : 0, panel: panelScroll ? panelScroll.scrollTop : 0 };
+  }
+
+  function scrollToPos(root, pos) {
+    if (!root || !pos) return;
+    root.scrollTop = pos.root || 0;
+    var panelScroll = root.querySelector('.profile__scroll');
+    if (panelScroll) panelScroll.scrollTop = pos.panel || 0;
+  }
+
+  /* 从收藏进入的详情关闭后回到个人主页，并恢复列表滚动位置 */
+  function reopenAt(pos) {
+    if (state.open) return;
+    if (!auth() || !auth().hasSession()) return;
+    build();
+    var root = node();
+    render();
+    scrollToPos(root, pos);
+    root.classList.add('is-open');
+    root.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('profile-open');
+    state.open = true;
+    window.requestAnimationFrame(function () {
+      scrollToPos(root, pos);
+      root.classList.add('is-in');
+    });
+  }
+
   /* iOS Safari：fixed 关闭键在可滚动浮层里偶尔收不到 click，按触点坐标兜底；
      只在原地轻点时生效，滚动结束恰好停在按钮上不误关 */
   var closeTouchStart = null;
@@ -305,16 +339,44 @@
 
   function openEntity(item) {
     if (!item) return;
+    var pos = scrollPos(node());
     close();
     var tab = item.entity === 'person' ? 'deity' : 'mural';
     var mod = window.Tabs && (item.entity === 'person' ? window.Tabs.figure : window.Tabs.mural);
     var btn = document.querySelector('.nav__tab[data-tab="' + tab + '"]');
     if (btn) btn.click();
     window.MuralAPI.get(item.entity, item.id).then(function (fresh) {
-      if (fresh && mod && mod.openDetail) mod.openDetail(fresh, null);
-      else if (UI.toast) UI.toast('内容已不存在');
+      if (fresh && mod && mod.openDetail) {
+        pendingReturn = pos;
+        mod.openDetail(fresh, null);
+        /* 详情层 400ms 内抑制重开时不会有 open 事件，兜底退回收藏 */
+        window.setTimeout(function () {
+          if (pendingReturn !== pos) return;
+          pendingReturn = null;
+          if (!(UI.isDetailOpen && UI.isDetailOpen())) reopenAt(pos);
+        }, 1200);
+      } else {
+        reopenAt(pos);
+        if (UI.toast) UI.toast('内容已不存在');
+      }
+    }, function () {
+      reopenAt(pos);
+      if (UI.toast) UI.toast('内容加载失败');
     });
   }
+
+  /* 只有从收藏打开的那一链详情，关闭后才回到收藏 */
+  window.addEventListener('mural:detail', function (e) {
+    var d = e.detail || {};
+    if (d.action === 'open') {
+      if (pendingReturn !== null) { returnPos = pendingReturn; pendingReturn = null; }
+      return;
+    }
+    if (d.action !== 'close' || returnPos === null) return;
+    var pos = returnPos;
+    returnPos = null;
+    reopenAt(pos);
+  });
 
   /* ------------------------------ 编辑资料 ------------------------------ */
   function buildEdit() {
