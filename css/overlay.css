@@ -1259,14 +1259,13 @@
     overscroll-behavior: contain;
   }
 
-  /* 高度随内容且不低于 56vh；上下内边距对称，图像块在媒体区内上下居中，
-     高瘦图（人物 3:4）也不会超出后被裁 */
+  /* 高度随内容，不撑 56vh：描述、页码与下方信息面板之间的空隙由固定内边距控制，
+     上面 52 给关闭按钮留位，下面 24 贴着信息面板 */
   .detail__media {
     width: 100%;
     height: auto;
-    min-height: 56vh;
     flex: 0 0 auto;
-    padding: 52px 0;
+    padding: 52px 0 24px;
     overflow: hidden;
   }
 
@@ -1296,15 +1295,15 @@
   .detail[data-variant="person"] .detail__stage {
     --hero-w: min(360px, 100% - 96px, (100vh - 206px) * .75);
   }
-  .detail__media-bar { gap: 6px; }
+  .detail__media-bar { gap: 4px; }
 
   /* 按钮不占行：按图片宽度算左右外侧的间距，上下在图片区域内居中
-     （68 = 描述与页码间距 6 + 描述 26 + 页码 20 + 图片与描述间距 16） */
+     （58 = 描述与页码间距 4 + 描述 26 + 页码 20 + 图片与描述间距 8） */
   .detail__pager { height: auto; justify-content: center; }
   .detail__pager .pager__btn {
     position: absolute;
     top: 0;
-    bottom: 68px;
+    bottom: 58px;
     margin: auto 0;
   }
   .detail__pager .pager__btn[data-step="-1"] {
@@ -1314,7 +1313,7 @@
     right: max(4px, calc((100% - var(--hero-w)) / 2 - 48px));
   }
 
-  .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 16px; }
+  .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 8px; }
   .detail[data-variant="person"] .detail__hint { top: auto; bottom: 10px; }
 
   /* 图像放大层原本只铺左侧一半，手机改成整屏；自己接管拖动，不让页面滚动抢手势 */
