@@ -825,6 +825,16 @@ body[data-tab="history"] .rail__list { pointer-events: auto; }
   body[data-tab="history"] .rail__list { left: 36px; }
   body[data-tab="history"] .rail__line { left: 22px; }
   body[data-tab="history"] .rail__dot { left: 17px; }
+
+  /* 字号：只收时间/名称/简介；时间与简介降到与关联人物、事件地点同级的 12px */
+  .event-row__time { font-size: 12px; line-height: 18px; }
+  .event-row__name { font-size: 18px; line-height: 26px; }
+  .event-row__intro { font-size: 12px; line-height: 18px; }
+}
+
+/* 小手机：事件名称再收一档，时间/简介/关联信息保持 12px 同级 */
+@media (max-width: 479px) {
+  .event-row__name { font-size: 17px; line-height: 24px; }
 }
 
 /* ============================== 寺庙 tab ============================== */
