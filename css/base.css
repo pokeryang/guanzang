@@ -621,6 +621,12 @@ body[data-role="guest"] .mural-batch { display: none; }
   color: var(--ink);
 }
 .sel-pop__input::placeholder { color: rgba(255, 255, 255, .3); }
+/* 触屏设备输入框必须 ≥16px：iOS Safari 聚焦小于 16px 的输入框会强制放大页面，
+   页面一放大浮层就被挤出屏幕，看起来像「输入法把筛选框挤走了」 */
+@media (hover: none) and (pointer: coarse) {
+  .sel-pop__input,
+  .nav-search__input { font-size: 16px; }
+}
 .sel-pop__list {
   margin-top: 8px;
   max-height: 280px;

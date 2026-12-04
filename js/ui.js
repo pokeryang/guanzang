@@ -286,37 +286,76 @@
       $$('.sel-pop__opt', list).forEach(function (n, idx) { n.classList.toggle('is-cursor', idx === i); });
     });
 
-    var r = anchor.getBoundingClientRect();
-    var w = pop.offsetWidth;
-    var h = pop.offsetHeight;
-    var vw = window.innerWidth;
-    var vh = window.innerHeight;
-    var left = clamp(r.left, 12, Math.max(12, vw - w - 12));
-    var top = r.bottom + 8;
-    if (top + h > vh - 12) top = Math.max(12, r.top - h - 8);
-    pop.style.left = left + 'px';
-    pop.style.top = top + 'px';
-    var room = vh - top - 16;
-    if (room < h) {
-      var sh = pop.querySelector('.sel-pop__search').offsetHeight;
-      list.style.maxHeight = Math.max(120, room - sh - 24) + 'px';
-    }
+    placeDropdown();
 
     raf(function () { pop.classList.add('is-open'); });
-    /* 触屏/小屏不自动聚焦搜索框：软键盘会顶起半个屏幕，把筛选浮层挤走 */
+    /* 触屏/小屏不自动聚焦搜索框：由用户自己点输入框，键盘弹出时浮层会跟着重排 */
     var finePointer = !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches;
     if (finePointer) setTimeout(function () { input.focus({ preventScroll: true }); }, 0);
   }
 
-  /* 软键盘弹出时收起筛选/下拉浮层（高度骤缩 120px 以上视为键盘） */
+  /* 浮层贴住当前可视区。软键盘弹出时只有 visualViewport 会缩小（innerHeight 不变），
+     所以绝不能收起浮层——收起后搜索框消失、没法输入；只重排位置并压缩列表高度，
+     保证输入框始终在键盘上方可见 */
+  function placeDropdown() {
+    if (!curPop || !curAnchor) return;
+    var pop = curPop;
+    var search = pop.querySelector('.sel-pop__search');
+    var list = pop.querySelector('.sel-pop__list');
+    var vv = window.visualViewport;
+    var vx = vv ? vv.offsetLeft : 0;
+    var vy = vv ? vv.offsetTop : 0;
+    var vw = vv ? vv.width : window.innerWidth;
+    var vh = vv ? vv.height : window.innerHeight;
+    var pad = 12;
+    var gap = 8;
+    var w = pop.offsetWidth;
+    var r = curAnchor.getBoundingClientRect();
+
+    /* 列表按 280 上限量自然高度：pop 上下内边距 8+8，搜索框与列表间距 8 */
+    list.style.maxHeight = '';
+    var searchH = search.offsetHeight;
+    var listH = Math.min(280, list.scrollHeight);
+    var fullH = searchH + gap + listH + 16;
+
+    var left = clamp(r.left, vx + pad, Math.max(vx + pad, vx + vw - w - pad));
+    var vTop = vy + pad;
+    var vBottom = vy + vh - pad;
+    var below = vBottom - (r.bottom + gap);
+    var above = (r.top - gap) - vTop;
+    var top;
+    var room;
+    if (below >= fullH || below >= above) {
+      top = r.bottom + gap;
+      room = Math.max(0, below);
+    } else {
+      room = Math.min(above, fullH);
+      top = r.top - gap - room;
+    }
+    if (r.top >= vBottom || r.bottom <= vTop) {
+      /* 锚点被键盘/视口盖住时浮层贴住可视区底部，输入框始终露在键盘上方 */
+      top = Math.max(vTop, vBottom - fullH);
+    }
+    if (top < vTop) { top = vTop; room = vBottom - top; }
+    else room = Math.min(room, vBottom - top);
+    if (room < fullH) {
+      var listMax = Math.max(80, room - searchH - gap - 16);
+      if (listMax < listH) list.style.maxHeight = listMax + 'px';
+    }
+
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+  }
+
+  function typingInDropdown() {
+    return !!(curPop && document.activeElement && document.activeElement.tagName === 'INPUT' &&
+      curPop.contains(document.activeElement));
+  }
+
   if (window.visualViewport) {
-    var vvHeight = window.visualViewport.height;
-    window.visualViewport.addEventListener('resize', function () {
-      var h = window.visualViewport.height;
-      var keyboard = vvHeight - h > 120;
-      vvHeight = h;
-      if (keyboard && curPop) closeDropdown();
-    });
+    var onViewportChange = function () { if (curPop) placeDropdown(); };
+    window.visualViewport.addEventListener('resize', onViewportChange);
+    window.visualViewport.addEventListener('scroll', onViewportChange);
   }
 
   document.addEventListener('pointerdown', function (e) {
@@ -329,11 +368,15 @@
   document.addEventListener('scroll', function (e) {
     if (!curPop) return;
     if (curPop.contains(e.target)) return;
+    /* 键盘顶起页面带来的滚动不应关掉浮层，正在输入时只跟随重排 */
+    if (typingInDropdown()) { placeDropdown(); return; }
     closeDropdown();
   }, true);
 
   window.addEventListener('resize', function () {
-    closeDropdown();
+    /* Android 键盘会直接改变窗口高度：输入中只重排，别关 */
+    if (curPop && typingInDropdown()) placeDropdown();
+    else closeDropdown();
     if (detail.open) {
       markKvRows($('#detailScroll'));
       /* 容器比例变了，封面焦点要重算 object-position */
