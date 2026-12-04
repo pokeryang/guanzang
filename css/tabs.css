@@ -475,7 +475,8 @@
 /* 与底部「批量修改」按钮同款：40 高、8×20 内边距、14 号字 */
 .mural .state .btn-glass,
 .temple .state .btn-glass { height: 40px; padding: 8px 20px; gap: 6px; font-size: 14px; }
-.state__contact { margin-left: 18px; white-space: nowrap; }
+/* 与说明文字同一句连排，中间不留空格 */
+.state__contact { white-space: nowrap; }
 .state__mail {
   color: rgba(255, 255, 255, .66);
   border-bottom: 1px solid rgba(255, 255, 255, .24);

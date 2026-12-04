@@ -293,21 +293,24 @@
     if (panelScroll) panelScroll.scrollTop = pos.panel || 0;
   }
 
-  /* 从收藏进入的详情关闭后回到个人主页，并恢复列表滚动位置 */
+  /* 从收藏进入的详情关闭后回到个人主页，并恢复列表滚动位置。
+     直接呈现、不做淡入/位移：避免详情关闭瞬间露出底层 tab 再切回收藏的闪跳 */
   function reopenAt(pos) {
     if (state.open) return;
     if (!auth() || !auth().hasSession()) return;
     build();
     var root = node();
     render();
-    scrollToPos(root, pos);
+    root.classList.add('is-instant');
     root.classList.add('is-open');
+    root.classList.add('is-in');
+    scrollToPos(root, pos);
     root.setAttribute('aria-hidden', 'false');
     document.body.classList.add('profile-open');
     state.open = true;
     window.requestAnimationFrame(function () {
       scrollToPos(root, pos);
-      root.classList.add('is-in');
+      root.classList.remove('is-instant');
     });
   }
 

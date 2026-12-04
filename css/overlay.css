@@ -1003,6 +1003,9 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   pointer-events: auto;
   transition: opacity var(--dur-3) var(--ease-out), visibility 0s;
 }
+/* 从详情返回收藏：整层与面板直接呈现，不走淡入/位移（避免闪跳） */
+.profile.is-instant,
+.profile.is-instant * { transition: none !important; }
 .profile__media {
   position: relative;
   width: 50%;
