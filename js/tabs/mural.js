@@ -907,6 +907,7 @@
       {
         label: '删除', danger: true,
         onClick: function () {
+          var keep = scrollEl ? scrollEl.scrollTop : 0;
           UI.confirm({
             title: '删除壁画',
             text: '删除「' + item.name + '」后不可恢复，确定删除吗？',
@@ -915,7 +916,7 @@
             if (!ok) return;
             API.remove('mural', item.id).then(function () {
               UI.closeDetail();
-              render();
+              render(keep);
               UI.toast('已删除');
             });
           });
