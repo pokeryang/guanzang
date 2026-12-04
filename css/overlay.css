@@ -37,12 +37,11 @@
   flex-direction: column;
   align-items: center;
   padding: 48px 0;
-  /* 固定比例容器不随图片原比例拉伸，媒体区保留滚动兜底 */
-  overflow-y: auto;
-  overflow-x: hidden;
+  /* 左侧区不滚动：图片按媒体区实际高度收缩，翻页器始终完整可见 */
+  overflow: hidden;
 }
 
-/* 图片 + 名称 + 分页器作为一个整体纵向居中；内容超出时自动改为顶部起始可滚动 */
+/* 图片 + 名称 + 分页器作为一个整体纵向居中；首图尺寸按媒体区高度封顶，始终整块可见 */
 .detail__stage {
   margin: auto 0;
   width: 100%;
@@ -69,6 +68,17 @@
 .detail[data-variant="person"] .detail__hero-clip {
   aspect-ratio: 3 / 4;
   width: min(360px, calc(100% - 96px), calc((100vh - 206px) * .75));
+}
+
+/* 桌面/平板左右分栏：取媒体区自身高度（cqh）计算首图尺寸，
+   不再依赖 100vh —— iOS 的 100vh 大于实际可见高度时会算高，导致左侧出现滚动条、
+   翻页器被挤到折叠线以下。110 = 图下 名称 24+26 + gap 12 + 翻页器 48 */
+@media (min-width: 800px) {
+  .detail__media { container-type: size; }
+  .detail__hero-clip { width: min(360px, calc(100% - 96px), calc(100cqh - 110px)); }
+  .detail[data-variant="person"] .detail__hero-clip {
+    width: min(360px, calc(100% - 96px), calc((100cqh - 110px) * .75));
+  }
 }
 .detail.is-in .detail__hero-clip { opacity: 1; transform: none; }
 
@@ -142,6 +152,12 @@
   width: min(540px, calc(100% - 96px), calc((100vh - 150px) * .75));
   border-radius: 0;
   background: transparent;
+}
+/* 分栏下同样改用媒体区实际高度：图下只剩名称（翻页器隐藏），50 = 名称 24+26 */
+@media (min-width: 800px) {
+  .detail.is-turntable .detail__hero-clip {
+    width: min(540px, calc(100% - 96px), calc((100cqh - 50px) * .75));
+  }
 }
 .detail.is-turntable .detail__pager { display: none; }
 .detail.is-turntable .detail__hint { top: auto; bottom: 28px; }
@@ -336,8 +352,8 @@
   justify-content: center;
   gap: 2px;
   flex: none;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 13px;
+  line-height: 18px;
   color: var(--ink-50);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1322,12 +1338,12 @@
   .detail__media-bar { gap: 2px; }
 
   /* 按钮不占行：水平居中在边距与图片之间（两侧留白相等），纵向以图片区域正中为基准
-     （54 = 图片与描述 6 + 描述 26 + 描述与页码 2 + 页码 20） */
+     （52 = 图片与描述 6 + 描述 26 + 描述与页码 2 + 页码 18） */
   .detail__pager { height: auto; justify-content: center; }
   .detail__pager .pager__btn {
     position: absolute;
     top: 0;
-    bottom: 54px;
+    bottom: 52px;
     margin: auto 0;
   }
   .detail__pager .pager__btn[data-step="-1"] { left: calc((100% - var(--hero-w)) / 4 - 20px); }
