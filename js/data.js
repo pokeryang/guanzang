@@ -79,6 +79,26 @@
     var m = String(src || '').match(/\/(M\d+)\./);
     return m ? m[1] : '';
   }
+  /* 换图/删图后，仍指向旧图的封面焦点要一起清掉，否则卡片会继续按旧图裁切 */
+  function focusMatchesRow(f, row) {
+    if (!f || !f.src) return false;
+    var key = photoKeyOf(f.src);
+    var srcs = [].concat(row.images || [], row.mainImage || '', row.thumb || '');
+    return srcs.some(function (src) {
+      return src === f.src || (key && photoKeyOf(src) === key);
+    });
+  }
+  function invalidateCoverFocus(entity, id, payload) {
+    if (entity !== 'mural' || !payload) return payload;
+    var row = (store.mural || []).filter(function (r) { return r.id === id; })[0];
+    if (!row) return payload;
+    var merged = Object.assign({}, row, payload);
+    if (!merged.thumb) merged.thumb = (merged.images || [])[0] || '';
+    if (merged.coverFocus && !focusMatchesRow(merged.coverFocus, merged)) {
+      return Object.assign({}, payload, { coverFocus: null });
+    }
+    return payload;
+  }
 
   /* 远端增量异步合入后，通知界面「哪些实体已变化」再按需重渲染；
    * 否则首屏用种子数据渲染的列表会一直停留在旧值（如设主图刷新后又变回去）。 */
@@ -1029,6 +1049,7 @@
     update: function (entity, id, payload) {
       if (FILE_MODE) return blockedInFileMode();
       if (!canEdit()) return blockedReadOnly();
+      payload = invalidateCoverFocus(entity, id, payload);
       if (state.mode === 'http') return request('/' + entity + '/' + id, { method: 'PUT', body: JSON.stringify(payload) });
       var idx = store[entity].findIndex(function (r) { return r.id === id; });
       if (idx < 0) return Promise.resolve(null);

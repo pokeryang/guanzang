@@ -380,9 +380,23 @@
   /* --------------------- 封面焦点（管理员剪裁封面） ---------------------
    * 长图在卡片里只能露出一个窗口：记下正方形窗口的中心（0..1），
    * 卡片/详情首图用 object-position 把这块挪到正中，任何容器比例都成立。 */
+  /* 封面焦点记的是「当时那张图」的裁切；换图/删图后旧焦点必须失效，
+     否则卡片会一直按旧图取图（详情已是新图，卡片却还是老图） */
+  function focusSrcKey(src) {
+    var m = String(src || '').match(/\/(M\d+)\./);
+    return m ? m[1] : '';
+  }
+  function focusOnImages(f, item) {
+    var key = focusSrcKey(f.src);
+    var srcs = [].concat(item.images || [], item.mainImage || '', item.thumb || '');
+    return srcs.some(function (src) {
+      return src === f.src || (key && focusSrcKey(src) === key);
+    });
+  }
   function coverFocusOf(item) {
     var f = item && item.coverFocus;
-    return f && f.v === 1 && f.src ? f : null;
+    if (!f || f.v !== 1 || !f.src) return null;
+    return focusOnImages(f, item) ? f : null;
   }
   /* 封面焦点卡片取图：方形窗口只截取长图的一小段宽度，按原图宽高比放大请求宽度，
      否则 480 缩略图裁出来只剩一两百像素，高分屏上明显发糊 */
