@@ -125,6 +125,7 @@
 .detail.is-turntable .detail__hero3d-poster.is-none { display: none; }
 .detail.is-turntable .detail__hero,
 .detail.is-turntable .detail__hero-empty,
+.detail.is-turntable .detail__tool,
 .detail.is-turntable .detail__hero-main { display: none !important; }
 /* 转台只有一屏，翻页按钮置灰不可点 */
 .detail.is-turntable .pager__btn { opacity: .25; pointer-events: none; }
@@ -162,36 +163,48 @@
   background: rgba(255, 255, 255, .03);
 }
 
-/* 首图上的设主图胶囊：当前这张图/关联壁画都可设，已在主图位时置灰 */
-.detail__hero-main {
-  position: absolute;
-  right: 12px;
-  top: 12px;
-  z-index: 3;
-  height: 30px;
-  padding: 0 14px;
-  border: 1px solid rgba(255, 255, 255, .22);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, .52);
-  -webkit-backdrop-filter: blur(14px);
-  backdrop-filter: blur(14px);
-  color: var(--ink);
-  font-size: 12px;
-  line-height: 28px;
-  cursor: pointer;
-  transition: background var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
-}
-.detail__hero-main[hidden] { display: none; }
-.detail__hero-main:disabled { color: var(--ink-40); cursor: default; }
-.detail__hero-main:not(:disabled):hover { background: rgba(0, 0, 0, .72); }
-
-/* 首图收藏胶囊（设计稿 144:9506）：78×29、1px 白 30% 内描边、透明底、100 圆角；
-   星标 16、文字 12 白 50%，已收藏换成实心星 */
-.detail__fav {
+/* 首图底部操作组：封面剪裁 / 设为主图 / 收藏，靠右下角依次排列
+   （设主图胶囊：当前这张图/关联壁画都可设，已在主图位时置灰） */
+.detail__hero-tools {
   position: absolute;
   right: 16px;
   bottom: 16px;
   z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.detail__hero-tools [hidden] { display: none !important; }
+
+.detail__tool,
+.detail__hero-main {
+  height: 29px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  border: 0;
+  border-radius: 100px;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .3);
+  color: var(--ink);
+  font-size: 12px;
+  line-height: 17px;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: background var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out);
+}
+.detail__tool:hover,
+.detail__hero-main:not(:disabled):hover {
+  background: rgba(0, 0, 0, .42);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5);
+}
+.detail__tool:active { transform: scale(.96); }
+.detail__hero-main:disabled { color: var(--ink-40); cursor: default; }
+
+/* 首图收藏胶囊（设计稿 144:9506）：78×29、1px 白 30% 内描边、透明底、100 圆角；
+   星标 16、文字 12 白 50%，已收藏换成实心星 */
+.detail__fav {
   height: 29px;
   display: inline-flex;
   align-items: center;
@@ -1378,4 +1391,68 @@
     opacity: .9;
   }
   .profile-edit .modal__panel { width: 100%; }
+}
+
+/* ============================ 封面剪裁 ============================ */
+.cover-edit {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  padding: 24px;
+  background: rgba(0, 0, 0, .78);
+  -webkit-backdrop-filter: blur(24px);
+  backdrop-filter: blur(24px);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease-out), visibility 0s linear var(--dur-2);
+}
+.cover-edit.is-open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity var(--dur-2) var(--ease-out), visibility 0s;
+}
+.cover-edit__stage {
+  position: relative;
+  overflow: hidden;
+  border-radius: 4px;
+  touch-action: none;
+}
+.cover-edit__img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  -webkit-user-drag: none;
+  user-select: none;
+}
+.cover-edit__box {
+  position: absolute;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, .5);
+  cursor: grab;
+  touch-action: none;
+}
+.cover-edit__box:active { cursor: grabbing; }
+.cover-edit__hint {
+  margin: 0;
+  color: rgba(255, 255, 255, .6);
+  font-size: 12px;
+  line-height: 17px;
+}
+.cover-edit__actions { display: flex; gap: 12px; }
+.cover-edit__actions .btn-glass { min-width: 96px; }
+
+/* 窄屏：三个操作胶囊挤在 224px 图宽内，压缩字号与内边距 */
+@media (max-width: 479px) {
+  .detail__hero-tools { right: 10px; bottom: 10px; gap: 6px; }
+  .detail__tool,
+  .detail__hero-main { height: 27px; padding: 0 9px; font-size: 11px; }
+  .detail__fav { height: 27px; padding: 4px 9px; font-size: 11px; }
 }

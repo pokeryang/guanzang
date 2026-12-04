@@ -308,7 +308,13 @@
 
   window.addEventListener('resize', function () {
     closeDropdown();
-    if (detail.open) markKvRows($('#detailScroll'));
+    if (detail.open) {
+      markKvRows($('#detailScroll'));
+      /* 容器比例变了，封面焦点要重算 object-position */
+      var img = $('#detailHero');
+      var f = detailFocus(mediaSrc());
+      if (img && f) img.style.objectPosition = focusPos(f, heroAspect(img));
+    }
   });
 
   /* ============================== DETAIL =============================== */
@@ -355,6 +361,35 @@
   function mediaSrc() {
     /* 详情按原比例完整展示，直接用原比例大图（方裁细节图仅供卡片缩略） */
     return detail.images[detail.index] || '';
+  }
+
+  /* --------------------- 封面焦点（管理员剪裁封面） ---------------------
+   * 长图在卡片里只能露出一个窗口：记下正方形窗口的中心（0..1），
+   * 卡片/详情首图用 object-position 把这块挪到正中，任何容器比例都成立。 */
+  function coverFocusOf(item) {
+    var f = item && item.coverFocus;
+    return f && f.v === 1 && f.src ? f : null;
+  }
+  /* aspect = 容器宽/高；返回 object-position 的两个百分比 */
+  function focusPos(f, aspect) {
+    var ar = f && +f.ar > 0 ? +f.ar : 1;
+    aspect = aspect > 0 ? aspect : 1;
+    var vw, vh;
+    if (ar >= aspect) { vw = aspect / ar; vh = 1; } else { vw = 1; vh = ar / aspect; }
+    function p(c, v) {
+      if (v >= 1) return 50;
+      var x = ((isFinite(c) ? c : .5) - v / 2) / (1 - v);
+      return (x < 0 ? 0 : x > 1 ? 1 : x) * 100;
+    }
+    return p(f.x, vw).toFixed(2) + '% ' + p(f.y, vh).toFixed(2) + '%';
+  }
+  function detailFocus(src) {
+    var f = detail.data ? coverFocusOf(detail.data) : null;
+    return f && src && f.src === src ? f : null;
+  }
+  function heroAspect(img) {
+    var clip = img && img.parentNode;
+    return clip && clip.clientHeight ? clip.clientWidth / clip.clientHeight : 1;
   }
 
   /* 大图常要等待（卡片缩略图占满连接时更慢）：先用已缓存的缩略图占位，大图就绪再无缝替换，避免左图空白 */
@@ -686,18 +721,35 @@
       $('#detailPager').style.visibility = detail.pager === false ? 'hidden' : 'visible';
       var ttBtn = $('#detailHeroMain');
       if (ttBtn) ttBtn.hidden = true;
+      var ttCrop = $('#detailCrop');
+      if (ttCrop) ttCrop.hidden = true;
       updateFavCtx(detail.favImg || src);
       return;
     }
     $('#detailMediaTitle').textContent = label;
+    var focus = detailFocus(src);
     if (src) {
-      paintHeroSrc(img, src);
+      if (focus) {
+        /* 剪过封面的图用原图 + 焦点偏移；不再换方裁图，否则选中的区域会被裁掉 */
+        img.style.objectPosition = focusPos(focus, heroAspect(img));
+        img.src = focus.src;
+      } else {
+        img.style.objectPosition = '';
+        paintHeroSrc(img, src);
+      }
       img.style.visibility = 'visible';
       empty.style.display = 'none';
     } else {
       img.removeAttribute('src');
+      img.style.objectPosition = '';
       img.style.visibility = 'hidden';
       empty.style.display = 'flex';
+    }
+    /* 封面剪裁只针对首图，仅管理员可见 */
+    var cropBtn = $('#detailCrop');
+    if (cropBtn) {
+      cropBtn.hidden = !(canEdit() && src && detail.index === 0 &&
+        detail.data && detail.entity && detail.entity !== 'sect');
     }
     $('#pagerCur').textContent = detail.images.length ? detail.index + 1 : 0;
     $('#pagerTotal').textContent = detail.images.length || 0;
@@ -902,6 +954,179 @@
       window.MuralFav.toggle(favCtx);
     });
     window.addEventListener('mural:fav', syncFavBtn);
+  }
+
+  /* ------------------------- 封面剪裁编辑器 ------------------------- */
+  var coverEdit = null;
+  function ensureCoverEdit() {
+    if (coverEdit) return coverEdit;
+    var ov = el('div', 'cover-edit');
+    ov.setAttribute('aria-hidden', 'true');
+    ov.innerHTML =
+      '<div class="cover-edit__stage">' +
+        '<img class="cover-edit__img" alt="" draggable="false">' +
+        '<span class="cover-edit__box"></span>' +
+      '</div>' +
+      '<p class="cover-edit__hint">拖动方框，选择卡片封面要展示的正方形区域</p>' +
+      '<div class="cover-edit__actions">' +
+        '<button class="btn-glass btn-glass--quiet" type="button" data-act="cancel">取消</button>' +
+        '<button class="btn-glass" type="button" data-act="save">保存</button>' +
+      '</div>';
+    document.body.appendChild(ov);
+    var st = {
+      ov: ov,
+      stage: ov.querySelector('.cover-edit__stage'),
+      img: ov.querySelector('.cover-edit__img'),
+      box: ov.querySelector('.cover-edit__box'),
+      saveBtn: ov.querySelector('[data-act="save"]'),
+      src: '',
+      nw: 0, nh: 0, w: 0, h: 0, side: 0,
+      left: 0, top: 0, drag: null
+    };
+    st.place = function (left, top) {
+      var maxX = Math.max(0, st.w - st.side);
+      var maxY = Math.max(0, st.h - st.side);
+      st.left = Math.min(maxX, Math.max(0, left));
+      st.top = Math.min(maxY, Math.max(0, top));
+      st.box.style.left = st.left + 'px';
+      st.box.style.top = st.top + 'px';
+    };
+    st.stage.addEventListener('pointerdown', function (e) {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      var r = st.stage.getBoundingClientRect();
+      var px = e.clientX - r.left;
+      var py = e.clientY - r.top;
+      var grab = e.target === st.box;
+      st.drag = {
+        id: e.pointerId,
+        dx: grab ? px - st.left : st.side / 2,
+        dy: grab ? py - st.top : st.side / 2
+      };
+      if (!grab) st.place(px - st.side / 2, py - st.side / 2);
+      if (st.stage.setPointerCapture) st.stage.setPointerCapture(e.pointerId);
+    });
+    st.stage.addEventListener('pointermove', function (e) {
+      var d = st.drag;
+      if (!d || e.pointerId !== d.id) return;
+      var r = st.stage.getBoundingClientRect();
+      st.place(e.clientX - r.left - d.dx, e.clientY - r.top - d.dy);
+    });
+    function endDrag(e) {
+      if (st.drag && e.pointerId === st.drag.id) st.drag = null;
+    }
+    st.stage.addEventListener('pointerup', endDrag);
+    st.stage.addEventListener('pointercancel', endDrag);
+    ov.querySelector('[data-act="cancel"]').addEventListener('click', closeCoverEdit);
+    st.saveBtn.addEventListener('click', saveCoverEdit);
+    ov.addEventListener('click', function (e) { if (e.target === ov) closeCoverEdit(); });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && st.ov.classList.contains('is-open')) closeCoverEdit();
+    });
+    coverEdit = st;
+    return st;
+  }
+
+  function layoutCoverEdit(f) {
+    var st = coverEdit;
+    if (!st || !st.img.naturalWidth) return;
+    var nw = st.img.naturalWidth;
+    var nh = st.img.naturalHeight;
+    var maxW = Math.max(160, window.innerWidth - 48);
+    var maxH = Math.max(160, window.innerHeight - 200);
+    var scale = Math.min(maxW / nw, maxH / nh, 1);
+    st.nw = nw;
+    st.nh = nh;
+    st.w = Math.max(1, Math.round(nw * scale));
+    st.h = Math.max(1, Math.round(nh * scale));
+    st.side = Math.min(st.w, st.h);
+    st.stage.style.width = st.w + 'px';
+    st.stage.style.height = st.h + 'px';
+    st.box.style.width = st.side + 'px';
+    st.box.style.height = st.side + 'px';
+    var fx = f && isFinite(f.x) ? f.x : .5;
+    var fy = f && isFinite(f.y) ? f.y : .5;
+    st.place(fx * st.w - st.side / 2, fy * st.h - st.side / 2);
+  }
+
+  function openCoverEdit() {
+    if (!canEdit() || !detail.data || !detail.entity) return;
+    var src = detail.images[0] || '';
+    if (!src) return;
+    var st = ensureCoverEdit();
+    var f = coverFocusOf(detail.data);
+    st.src = src;
+    st.ov.classList.add('is-open');
+    st.ov.setAttribute('aria-hidden', 'false');
+    st.img.onload = function () {
+      st.img.onload = null;
+      layoutCoverEdit(f);
+    };
+    st.img.src = src;
+    if (st.img.complete && st.img.naturalWidth) {
+      st.img.onload = null;
+      layoutCoverEdit(f);
+    }
+  }
+
+  function closeCoverEdit() {
+    var st = coverEdit;
+    if (!st || !st.ov.classList.contains('is-open')) return;
+    st.drag = null;
+    st.ov.classList.remove('is-open');
+    st.ov.setAttribute('aria-hidden', 'true');
+  }
+
+  /* 保存后把当前页已渲染的卡片就地换成新封面，不重排列表/滚动位置 */
+  function refreshCoverCards(entity, id, f) {
+    var map = { mural: '.mural-card', person: '.figure-card', event: '.event-row', temple: '.temple-card' };
+    var sel = map[entity];
+    if (!sel) return;
+    var w = entity === 'mural' || entity === 'event' ? 480 : 720;
+    $$(sel + '[data-id="' + id + '"] img').forEach(function (img) {
+      img.style.objectPosition = focusPos(f, img.clientWidth / img.clientHeight || 1);
+      var src = thumbSrc(f.src, w);
+      img.setAttribute('data-src', src);
+      var cur = img.getAttribute('src') || '';
+      if (cur.indexOf('data:image/gif') !== 0) img.src = src;
+    });
+  }
+
+  function saveCoverEdit() {
+    var st = coverEdit;
+    if (!st || !detail.data || !detail.entity) return;
+    /* 图片还没就绪时布局是 0，保存会写出 NaN 焦点 */
+    if (!st.w || !st.h || !st.side) return;
+    var f = {
+      v: 1,
+      src: st.src,
+      x: (st.left + st.side / 2) / st.w,
+      y: (st.top + st.side / 2) / st.h,
+      ar: st.nw / st.nh
+    };
+    st.saveBtn.disabled = true;
+    window.MuralAPI.update(detail.entity, detail.data.id, { coverFocus: f }).then(function () {
+      st.saveBtn.disabled = false;
+      detail.data.coverFocus = f;
+      closeCoverEdit();
+      paintHero();
+      refreshCoverCards(detail.entity, detail.data.id, f);
+      toast('封面已更新');
+    }, function (err) {
+      st.saveBtn.disabled = false;
+      console.error(err);
+      toast('封面保存失败，请稍后再试');
+    });
+  }
+
+  var cropBtn = $('#detailCrop');
+  if (cropBtn) {
+    cropBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    cropBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      openCoverEdit();
+    });
   }
 
   window.addEventListener('resize', function () {
@@ -1196,6 +1421,7 @@
   function closeDetail() {
     if (!detail.open) return;
     hideThumbTip();
+    closeCoverEdit();
     closeHeroZoom();
     var node = $('#detail');
     node.classList.remove('is-in');
@@ -1231,6 +1457,7 @@
     detail.heroMainOf = null;
     detail.favImg = '';
     $('#detailHeroMain').hidden = true;
+    $('#detailCrop').hidden = true;
     favCtx = null;
     syncFavBtn();
     emitDetail('close');
@@ -1940,6 +2167,7 @@
     firstImage: firstImage, cardImage: cardImage, thumbSrc: thumbSrc, detailImages: detailImages,
     muralsImages: muralsImages, ownImages: ownImages, galleryImages: galleryImages,
     hasRealImage: hasRealImage,
+    coverFocus: coverFocusOf, focusPos: focusPos,
     placeholder: PLACEHOLDER,
     openDetail: openDetail, closeDetail: closeDetail, openRelated: openRelated, refLinks: refLinks, isDetailOpen: function () { return detail.open; },
     confirm: askConfirm,

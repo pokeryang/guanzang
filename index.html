@@ -163,11 +163,14 @@
           <svg class="ico ico--40"><use href="#i-image"></use></svg>
           <span>暂无图片</span>
         </div>
-        <button class="detail__hero-main" id="detailHeroMain" type="button" hidden>设为主图</button>
-        <button class="detail__fav" id="detailFav" type="button" aria-pressed="false" hidden>
-          <svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>
-          <span>收藏</span>
-        </button>
+        <div class="detail__hero-tools" id="detailHeroTools">
+          <button class="detail__tool" id="detailCrop" type="button" hidden>封面剪裁</button>
+          <button class="detail__hero-main" id="detailHeroMain" type="button" hidden>设为主图</button>
+          <button class="detail__fav" id="detailFav" type="button" aria-pressed="false" hidden>
+            <svg class="ico" aria-hidden="true"><use href="#i-star"></use></svg>
+            <span>收藏</span>
+          </button>
+        </div>
       </div>
       <div class="detail__media-bar" id="detailMediaBar">
         <h2 class="detail__media-title" id="detailMediaTitle"></h2>

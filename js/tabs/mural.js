@@ -109,7 +109,14 @@
       : enames.length ? ['绘制事件', enames[0]]
       : ['题材分类', subj];
 
-    return '<span class="mural-card__media"><img alt="" decoding="async" data-src="' + UI.esc(UI.cardImage(item)) + '"></span>' +
+    /* 管理员剪过封面：卡片改用原图 + 焦点偏移，不再用预设方裁图 */
+    var f = UI.coverFocus(item);
+    var media = f
+      ? '<span class="mural-card__media"><img alt="" decoding="async" style="object-position:' +
+          UI.esc(UI.focusPos(f, 1)) + '" data-src="' + UI.esc(UI.thumbSrc(f.src, 480)) + '"></span>'
+      : '<span class="mural-card__media"><img alt="" decoding="async" data-src="' + UI.esc(UI.cardImage(item)) + '"></span>';
+
+    return media +
       '<span class="mural-card__name">' + UI.esc(item.name) + '</span>' +
       '<span class="mural-card__rows">' +
         '<span class="mural-row"><i>' + UI.esc(row1[0]) + '</i><b>' + UI.dash(row1[1]) + '</b></span>' +

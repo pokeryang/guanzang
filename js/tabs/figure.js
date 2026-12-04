@@ -74,8 +74,12 @@
     el.type = 'button';
     el.dataset.id = item.id;
     var alt = item.model3dUrl ? cardFallbackSrc(item) : '';
+    /* 3D 卡固定用转台正面帧，不套封面剪裁；普通卡按 coverFocus 换原图 + 焦点偏移 */
+    var focus = item.model3dUrl ? null : UI.coverFocus(item);
+    var dataSrc = focus ? UI.thumbSrc(focus.src, 720) : cardSrc(item);
     el.innerHTML =
-      '<img class="figure-card__img" alt="" draggable="false" decoding="async" src="' + BLANK_SRC + '" data-src="' + UI.esc(cardSrc(item)) + '"' +
+      '<img class="figure-card__img" alt="" draggable="false" decoding="async" src="' + BLANK_SRC + '" data-src="' + UI.esc(dataSrc) + '"' +
+        (focus ? ' style="object-position:' + UI.esc(UI.focusPos(focus, .75)) + '"' : '') +
         (alt ? ' data-alt-src="' + UI.esc(alt) + '"' : '') + '>' +
       '<span class="figure-card__title">' +
         '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
@@ -932,9 +936,10 @@
   /* 设主图后同步更新卡片（同一人物有首尾两段副本）；data-src 是滚动补加载的源，必须一起改，
      否则卡片离开视野被卸载后再回来会按旧图重载 */
   function refreshCardImg(id, src) {
-    persons.forEach(function (p) { if (p.id === id) p.mainImage = src; });
+    persons.forEach(function (p) { if (p.id === id) { p.mainImage = src; p.coverFocus = null; } });
     if (!root) return;
     UI.$$('.figure-card[data-id="' + id + '"] .figure-card__img', root).forEach(function (img) {
+      img.style.objectPosition = '';
       img.setAttribute('data-src', src);
       img.src = src;
     });
@@ -987,8 +992,10 @@
           url = m.thumb || (m.images || [])[0] || UI.cardImage(m);
         }
         if (!url) return;
-        API.update('person', item.id, { mainImage: url }).then(function (fresh) {
+        /* 换主图后旧封面焦点作废，否则卡片仍按旧图的窗口裁 */
+        API.update('person', item.id, { mainImage: url, coverFocus: null }).then(function (fresh) {
           item.mainImage = url;
+          item.coverFocus = null;
           refreshCardImg(item.id, url);
           UI.toast('已设为主图');
           openDetail(fresh || item, null);
