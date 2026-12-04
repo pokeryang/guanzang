@@ -92,6 +92,15 @@
   transition: transform .5s var(--ease-out);
   will-change: transform;
 }
+/* 壁画截图常自带白边：预览图与卡片同一规则，四边各裁掉 4px。
+   max-width 必须放开，否则 base.css 的 img{max-width:100%} 会把宽度夹回 100% */
+.detail[data-variant="mural"] .detail__hero {
+  display: block;
+  max-width: none;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  margin: -4px;
+}
 .detail__hero.swap-out-left { opacity: 0; transform: translateX(-22px) scale(.985); transition: opacity .18s ease, transform .18s ease; }
 .detail__hero.swap-out-right { opacity: 0; transform: translateX(22px) scale(.985); transition: opacity .18s ease, transform .18s ease; }
 .detail__hero.swap-in-right { animation: heroInRight .38s var(--ease-out) both; }
@@ -352,7 +361,7 @@
   justify-content: center;
   gap: 2px;
   flex: none;
-  font-size: 13px;
+  font-size: 12px;
   line-height: 18px;
   color: var(--ink-50);
   font-variant-numeric: tabular-nums;

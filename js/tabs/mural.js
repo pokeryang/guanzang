@@ -17,7 +17,7 @@
   var cards = [];      /* 已挂载的卡片 [{ item, el, c, r }] */
   var cardsById = {};  /* id -> rec，用于批量修改/选择回填 */
 
-  var state = { subject: '', person: '', school: '', condition: '', q: '' };
+  var state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
   /* 进入搜索/筛选前的位置：窄列表会把滚动夹到顶部，条件全部取消后回到原处 */
   var preCondScroll = -1;
   var emptyNode = null;
@@ -554,7 +554,7 @@
     clearEmpty();
     plane.style.width = '0px';
     plane.style.height = '0px';
-    var filtered = state.subject || state.person || state.school || state.condition;
+    var filtered = state.subject || state.person || state.temple || state.school || state.condition;
     emptyNode = UI.emptyState(scrollEl, {
       title: state.q ? '没有找到相关壁画' : '没有符合条件的壁画',
       text: state.q ? '试试更换关键词，或清除全部条件。' : '试试放宽筛选条件，或重新选择分类。',
@@ -666,6 +666,7 @@
     var pop = UI.el('div', 'filter-menu');
     defs().forEach(function (def) {
       if (def.key === 'person') withOther(def, countOf(function (m) { return !personIdsOf(m).length; }));
+      if (def.key === 'temple') withOther(def, countOf(function (m) { return !m.templeId; }));
       var val = state[def.key];
       var chosen = def.options.filter(function (o) { return o.value === val; })[0];
       var row = UI.el('button', 'filter-menu__opt' + (val ? ' is-set' : ''));
@@ -740,6 +741,7 @@
   var OTHER_SCHOOL = otherIdOf('artSchool');
   var OTHER_CONDITION = otherIdOf('condition');
   var OTHER_PERSON = '__other_person__';
+  var OTHER_TEMPLE = '__other_temple__';
 
   function defs() {
     var list = [
@@ -751,6 +753,9 @@
       }) },
       { key: 'person', label: '人物', other: OTHER_PERSON, options: API.usedPersons().map(function (p) {
         return { value: p.id, label: p.name, count: countOf(function (m) { return personIdsOf(m).indexOf(p.id) >= 0; }) };
+      }) },
+      { key: 'temple', label: '寺庙', other: OTHER_TEMPLE, options: API.usedTemples().map(function (t) {
+        return { value: t.id, label: t.name, count: countOf(function (m) { return m.templeId === t.id; }) };
       }) },
       { key: 'school', label: '流派', other: OTHER_SCHOOL, options: API.usedEnum('artSchool', 'artSchoolId').map(function (e) {
         return { value: e.id, label: e.label, count: countOf(function (m) {
@@ -765,10 +770,11 @@
         }) };
       }) }
     ];
-    /* 四项筛选都保证有「其他」结尾：勾选其他 = 未设置/未收录的壁画 */
+    /* 五项筛选都保证有「其他」结尾：勾选其他 = 未设置/未收录的壁画 */
     list.forEach(function (def) {
       var count = null;
       if (def.key === 'person') count = countOf(function (m) { return !personIdsOf(m).length; });
+      else if (def.key === 'temple') count = countOf(function (m) { return !m.templeId; });
       else if (def.key === 'subject') count = countOf(function (m) { return otherEnumHit(m.subjectId, 'subject', OTHER_SUBJECT); });
       else if (def.key === 'school') count = countOf(function (m) { return otherEnumHit(m.artSchoolId, 'artSchool', OTHER_SCHOOL); });
       else if (def.key === 'condition') count = countOf(function (m) { return otherEnumHit(m.conditionId, 'condition', OTHER_CONDITION); });
@@ -777,8 +783,8 @@
     return list;
   }
 
-  /* 人物没有枚举表，补一个「其他」选项兜住未设置该属性的壁画；
-   * 枚举表自带的「其他」也统一挪到末尾，各项筛选兜底项位置一致 */
+  /* 人物/寺庙没有枚举表，补一个「其他」选项兜住未设置该属性的壁画；
+   * 枚举表自带的「其他」也统一挪到末尾，五项筛选兜底项位置一致 */
   function withOther(def, count) {
     if (!def.other) return def;
     var idx = -1;
@@ -797,7 +803,7 @@
   }
 
   function hasConditions() {
-    return !!(state.q || state.subject || state.person || state.school || state.condition);
+    return !!(state.q || state.subject || state.person || state.temple || state.school || state.condition);
   }
 
   function restoreScroll() {
@@ -823,7 +829,7 @@
 
   function clearAllConditions() {
     if (!hasConditions()) { create(); return; }
-    state = { subject: '', person: '', school: '', condition: '', q: '' };
+    state = { subject: '', person: '', temple: '', school: '', condition: '', q: '' };
     buildFilters();
     applyView(true);
     restoreScroll();
@@ -837,6 +843,7 @@
     navFilters.innerHTML = '';
     defs().forEach(function (def) {
       if (def.key === 'person') withOther(def, countOf(function (m) { return !personIdsOf(m).length; }));
+      if (def.key === 'temple') withOther(def, countOf(function (m) { return !m.templeId; }));
       var val = state[def.key];
       var chosen = def.options.filter(function (o) { return o.value === val; })[0];
       var wrap = UI.el('div', 'filter' + (val ? ' is-set' : ''));
@@ -864,7 +871,7 @@
       navFilters.appendChild(wrap);
     });
 
-    filterToggle = UI.el('button', 'nav__filter-toggle' + (state.subject || state.person || state.school || state.condition ? ' is-set' : ''));
+    filterToggle = UI.el('button', 'nav__filter-toggle' + (state.subject || state.person || state.temple || state.school || state.condition ? ' is-set' : ''));
     filterToggle.type = 'button';
     filterToggle.innerHTML = '<span>筛选</span>' + UI.icon('i-chev-down');
     filterToggle.addEventListener('click', function (e) {
@@ -900,6 +907,11 @@
         if (!otherEnumHit(m.artSchoolId, 'artSchool', OTHER_SCHOOL)) return false;
       } else if (m.artSchoolId !== state.school) return false;
     }
+    if (state.temple) {
+      if (state.temple === OTHER_TEMPLE) {
+        if (m.templeId) return false;
+      } else if (m.templeId !== state.temple) return false;
+    }
     if (state.person) {
       var ids = personIdsOf(m);
       if (state.person === OTHER_PERSON) {
@@ -907,7 +919,7 @@
       } else if (ids.indexOf(state.person) < 0) return false;
     }
     if (state.q) {
-      /* 名称 / 拼音命中；人物请用左侧筛选项 */
+      /* 名称 / 拼音命中；人物与寺庙请用左侧筛选项 */
       if (normText([m.name, m.pinyin].join('|')).indexOf(state.q) < 0) return false;
     }
     return true;
@@ -1079,6 +1091,7 @@
     UI.openDetail({
       title: item.name,
       entity: 'mural',
+      variant: 'mural',
       pinyin: item.pinyin,
       mediaLabel: item.name,
       images: UI.detailImages(item),

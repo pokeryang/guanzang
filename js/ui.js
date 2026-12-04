@@ -1262,14 +1262,19 @@
     var clip = targetEl;
     var hero = $('#detailHero');
     if (!sourceEl || !clip || !sourceEl.isConnected) return null;
-    var from = sourceEl.getBoundingClientRect();
+    /* 卡片图为了裁掉白边比媒体框大 8px：幽灵图必须量可见媒体框，
+       否则入场瞬间会多出 4px 溢到卡片外 */
+    var fromNode = sourceEl;
+    var mediaBox = sourceEl.tagName === 'IMG' && sourceEl.closest ? sourceEl.closest('.mural-card__media') : null;
+    if (mediaBox) fromNode = mediaBox;
+    var from = fromNode.getBoundingClientRect();
     /* 冻结 clip 入场过渡，量取最终几何，避免终点偏移 */
     clip.style.transition = 'none';
     clip.style.transform = 'none';
     clip.style.opacity = '1';
     var to = clip.getBoundingClientRect();
     var radiusTo = radiusOf(clip, 24);
-    var radiusFrom = radiusOf(sourceEl, 16);
+    var radiusFrom = radiusOf(fromNode, 16);
     var src = imgSrcOf(sourceEl);
     /* 占位图不做 morph：卡片没有真实壁画时直接从空态淡入 */
     if (!from.width || !to.width || !src || src.indexOf('placeholder') >= 0) {

@@ -515,8 +515,13 @@
   background: #101010;
 }
 .mural-card__media img {
-  width: 100%;
-  height: 100%;
+  display: block;
+  /* 壁画截图常自带白边：放大 8px，让容器四边各裁掉 4px（等比不依赖卡宽）。
+     max-width 必须放开，否则 base.css 的 img{max-width:100%} 会把宽度夹回 100% */
+  max-width: none;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  margin: -4px;
   object-fit: cover;
   transition: transform .8s var(--ease-out), filter var(--dur-2);
   will-change: transform;
