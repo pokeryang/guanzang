@@ -8,7 +8,7 @@
 
   var UI = window.UI;
   var $ = UI.$;
-  var state = { kind: 'person', index: 0, open: false, built: false, edit: null, closedAt: 0 };
+  var state = { kind: 'person', index: 0, open: false, built: false, edit: null, closedAt: 0, reopenedAt: 0 };
   /* 从收藏进入的详情：记录列表滚动位置（桌面滚 .profile__scroll，手机滚 .profile 本身），
      该详情关闭后回到个人主页同一位置 */
   var returnPos = null;      /* 详情已打开，关闭时恢复 */
@@ -308,6 +308,7 @@
     root.setAttribute('aria-hidden', 'false');
     document.body.classList.add('profile-open');
     state.open = true;
+    state.reopenedAt = Date.now();
     window.requestAnimationFrame(function () {
       scrollToPos(root, pos);
       root.classList.remove('is-instant');
@@ -326,6 +327,9 @@
     var s = closeTouchStart;
     closeTouchStart = null;
     if (!state.open || !s) return;
+    /* 从收藏进详情再关闭：这一次点按的 touchdown 早于个人主页重开，
+       它的落点往往正压在右上角关闭键上，不能让同一次点按把刚重开的主页又关掉 */
+    if (state.reopenedAt && s.t < state.reopenedAt) return;
     if (state.edit && state.edit.classList.contains('is-open')) return;
     var t = e.changedTouches && e.changedTouches[0];
     if (!t) return;
