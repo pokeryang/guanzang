@@ -221,6 +221,23 @@
     curAnchor = anchor;
     curOpts = opts;
 
+    /* 触摸点开下拉时，系统在 touchend 后补发的合成 click 会落到刚出现的浮层上：
+       落进选项区等于替用户选了一项并关闭，落进搜索框则直接聚焦拉起键盘。
+       只放行「浮层内先有 pointerdown/touchstart」的真实点击 */
+    var openedAt = Date.now();
+    var popPressed = false;
+    pop.addEventListener('pointerdown', function () { popPressed = true; }, true);
+    pop.addEventListener('touchstart', function () { popPressed = true; }, true);
+    /* 合成 mousedown 还会把焦点抢到选项按钮上，同样丢弃 */
+    pop.addEventListener('mousedown', function (e) {
+      if (!popPressed && e.detail > 0 && Date.now() - openedAt < 800) e.preventDefault();
+    }, true);
+    pop.addEventListener('click', function (e) {
+      var ghost = !popPressed && e.detail > 0 && Date.now() - openedAt < 800;
+      popPressed = false;
+      if (ghost) { e.stopPropagation(); e.preventDefault(); }
+    }, true);
+
     var input = pop.querySelector('.sel-pop__input');
     var list = pop.querySelector('.sel-pop__list');
     var filtered = options.slice();
