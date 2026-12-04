@@ -1135,8 +1135,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   justify-content: center;
   gap: 2px;
   flex: none;
-  font-size: 14px;
-  line-height: 20px;
+  font-size: 12px;
+  line-height: 18px;
   color: var(--ink-50);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -1406,7 +1406,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
 
   /* 按钮不占行：水平居中在边距与图片之间（两侧留白相等），纵向以图片区域正中为基准。
      52 = 图片与描述 6 + 描述 26 + 描述与页码 2 + 页码 18；
-     个人主页与详情同一套间距：6 + 26 + 2 + 页码 20 = 54 */
+     个人主页与详情同一套间距与页码字号（12/18） */
   .detail__pager,
   .profile__pager { height: auto; justify-content: center; }
   .detail__pager .pager__btn,
@@ -1415,8 +1415,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
     top: 0;
     margin: auto 0;
   }
-  .detail__pager .pager__btn { bottom: 52px; }
-  .profile__pager .pager__btn { bottom: 54px; }
+  .detail__pager .pager__btn,
+  .profile__pager .pager__btn { bottom: 52px; }
   .detail__pager .pager__btn[data-step="-1"],
   .profile__pager .pager__btn[data-step="-1"] { left: calc((100% - var(--hero-w)) / 4 - 20px); }
   .detail__pager .pager__btn[data-step="1"],
