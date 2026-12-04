@@ -303,7 +303,20 @@
     }
 
     raf(function () { pop.classList.add('is-open'); });
-    setTimeout(function () { input.focus({ preventScroll: true }); }, 0);
+    /* 触屏/小屏不自动聚焦搜索框：软键盘会顶起半个屏幕，把筛选浮层挤走 */
+    var finePointer = !window.matchMedia || window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (finePointer) setTimeout(function () { input.focus({ preventScroll: true }); }, 0);
+  }
+
+  /* 软键盘弹出时收起筛选/下拉浮层（高度骤缩 120px 以上视为键盘） */
+  if (window.visualViewport) {
+    var vvHeight = window.visualViewport.height;
+    window.visualViewport.addEventListener('resize', function () {
+      var h = window.visualViewport.height;
+      var keyboard = vvHeight - h > 120;
+      vvHeight = h;
+      if (keyboard && curPop) closeDropdown();
+    });
   }
 
   document.addEventListener('pointerdown', function (e) {
@@ -347,8 +360,13 @@
     onPinned: null,
     turntable: '',
     favImg: '',
-    closedAt: 0
+    closedAt: 0,
+    /* 详情栈：详情里点关联实体进到下一个详情时压栈，关闭逐层退回「从哪点进来的」 */
+    stack: [],
+    lastOpts: null,
+    lastTab: ''
   };
+  var skipStackPush = false;
 
   /* 收藏按钮只对「人物 / 壁画」实体出现；记录当前详情实体供按钮读写 */
   var favCtx = null;
@@ -1354,11 +1372,18 @@
       html += '<div class="d-gallery">' + items.map(function (it) {
         /* 关联壁画图在缩略图里也按该壁画的封面焦点裁切 */
         var gf = detailFocus(it.img);
-        var gStyle = 'background-image:url(' + esc(gf ? coverSrc(gf, 96) : (it.img || PLACEHOLDER)) + ')';
+        var gsrc = gf ? coverSrc(gf, 96) : (it.img || PLACEHOLDER);
+        var gStyle = 'background-image:url(' + esc(gsrc) + ')';
         if (gf) gStyle += ';background-position:' + esc(focusPos(gf, 1));
+        /* 壁画截图自带白边：缩略图同样放大 8px，容器四边各裁 4px */
+        var gThumb = it.mural
+          ? '<span class="d-thumb__img d-thumb__img--mural">' +
+              '<img alt="" src="' + esc(gsrc) + '"' + (gf ? ' style="object-position:' + esc(focusPos(gf, 1)) + '"' : '') + '>' +
+            '</span>'
+          : '<span class="d-thumb__img" style="' + gStyle + '"></span>';
         return '<div class="d-gallery__cell' + (it.isMain ? ' is-main' : '') + '">' +
           '<button class="d-thumb" type="button" data-id="' + esc(it.id) + '">' +
-            '<span class="d-thumb__img" style="' + gStyle + '"></span>' +
+            gThumb +
             '<span class="d-thumb__name">' + esc(it.name) + '</span>' +
             (it.meta ? '<span class="d-thumb__meta">' + esc(it.meta) + '</span>' : '') +
           '</button>' +
@@ -1475,6 +1500,13 @@
   function openDetail(opts) {
     /* 关闭后的同一次点按可能穿透到下面的卡片，短暂忽略重开 */
     if (Date.now() - detail.closedAt < 400) return;
+    /* 详情里跳关联实体：先把当前详情压栈，关闭时逐层退回上一个详情。
+       同一实体同一条记录的重新打开（编辑保存后刷新）不压栈 */
+    var sameItem = !!(detail.open && detail.data && opts.data &&
+      detail.data.id === opts.data.id && detail.entity === (opts.entity || ''));
+    if (detail.open && !sameItem && !skipStackPush && detail.lastOpts) {
+      detail.stack.push({ opts: detail.lastOpts, tab: detail.lastTab });
+    }
     /* 记录详情链开始时的 tab：链内跨实体跳转（如壁画→绘制人物）会切 tab，
        关闭时回到这里，避免看起来像被甩到别的 tab */
     if (!detail.open) detail.originTab = document.body.dataset.tab || '';
@@ -1569,6 +1601,9 @@
       node.classList.add('is-in');
       if (detail.source) morphFrom(detail.source, $('#detailMedia .detail__hero-clip'));
     });
+
+    detail.lastOpts = opts;
+    detail.lastTab = document.body.dataset.tab || '';
   }
 
   function closeDetail() {
@@ -1576,6 +1611,21 @@
     hideThumbTip();
     closeCoverEdit();
     closeHeroZoom();
+    /* 从关联实体进来的详情：关闭 = 退回上一层详情，而不是把整层关掉 */
+    var prev = detail.stack.length ? detail.stack.pop() : null;
+    if (prev && prev.opts) {
+      if (prev.tab && document.body.dataset.tab !== prev.tab) {
+        var tabBtn = document.querySelector('.nav__tab[data-tab="' + prev.tab + '"]');
+        if (tabBtn) tabBtn.click();
+      }
+      var backOpts = Object.assign({}, prev.opts);
+      /* 上一层详情直接呈现，不再从卡片位置飞入 */
+      backOpts.source = null;
+      skipStackPush = true;
+      openDetail(backOpts);
+      skipStackPush = false;
+      return;
+    }
     var node = $('#detail');
     node.classList.remove('is-in');
     node.classList.remove('is-open');
@@ -1599,16 +1649,18 @@
       node.classList.remove('is-turntable');
     }
 
-    /* 只做整体渐隐：图片不飞回卡片、不留残影，关闭后立刻复位 */
+    /* 只做整体渐隐：图片不飞回卡片、不留残影，关闭后立刻复位。
+       data-variant 不能提前改回 media：一改壁画的首图 4px 内缩就失效、
+       人物 3:4 的首图框也会在渐隐中缩回方形，看起来就是从大到小闪过一圈白边 */
     if (detail.onClose) detail.onClose();
     $('#detailHero').style.opacity = '';
     $('#detailHero').style.transition = '';
     $('#detailHint').hidden = true;
     $('#detailMediaBar').style.display = 'flex';
-    node.dataset.variant = 'media';
     detail.entity = '';
     detail.images = [];
     detail.source = null;
+    detail.lastOpts = null;
     detail.heroMainOf = null;
     detail.onPinned = null;
     detail.favImg = '';
@@ -1619,6 +1671,8 @@
     syncFavBtn();
     emitDetail('close');
     detail.originTab = '';
+    detail.lastTab = '';
+    detail.stack = [];
   }
 
   /* pager */

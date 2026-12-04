@@ -714,7 +714,7 @@
             type: 'gallery', label: '关联壁画',
             items: murals.map(function (m) {
               return {
-                id: m.id, name: m.name, img: UI.cardImage(m),
+                id: m.id, name: m.name, img: UI.cardImage(m), mural: true,
                 isMain: isMainMural(m), onSetMain: true
               };
             })

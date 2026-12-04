@@ -558,6 +558,16 @@
   background: rgba(255, 255, 255, .05) center / cover no-repeat;
   transition: box-shadow var(--dur-2), filter var(--dur-2);
 }
+/* 壁画截图自带白边：缩略图同样放大 8px，容器四边各裁 4px（与卡片/详情同一规则） */
+.d-thumb__img--mural { overflow: hidden; background-color: #101010; }
+.d-thumb__img--mural img {
+  display: block;
+  max-width: none;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  margin: -4px;
+  object-fit: cover;
+}
 .d-thumb:hover .d-thumb__img { box-shadow: 0 12px 30px rgba(0, 0, 0, .5); filter: brightness(1.08); }
 .d-thumb__name,
 .d-thumb__meta {
@@ -1069,6 +1079,14 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   object-fit: cover;
   object-position: 50% 50%;
 }
+/* 收藏的大图预览也是壁画截图：同样四边各裁 4px 白边 */
+.profile__hero--mural {
+  display: block;
+  max-width: none;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  margin: -4px;
+}
 .profile__empty {
   position: absolute;
   inset: 0;
@@ -1239,6 +1257,16 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   background: #101010 center / cover no-repeat;
   transition: transform var(--dur-2) var(--ease-out), outline-color var(--dur-1);
 }
+/* 壁画截图自带白边：收藏缩略图同样放大 8px，容器四边各裁 4px */
+.profile-card__img--mural { overflow: hidden; }
+.profile-card__img--mural img {
+  display: block;
+  max-width: none;
+  width: calc(100% + 8px);
+  height: calc(100% + 8px);
+  margin: -4px;
+  object-fit: cover;
+}
 .profile-card:hover .profile-card__img { transform: scale(1.02); }
 .profile-card.is-active .profile-card__img { outline: 1px solid rgba(255, 255, 255, .55); outline-offset: 2px; }
 .profile-card__name {
@@ -1378,7 +1406,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
 
   /* 按钮不占行：水平居中在边距与图片之间（两侧留白相等），纵向以图片区域正中为基准。
      52 = 图片与描述 6 + 描述 26 + 描述与页码 2 + 页码 18；
-     57 = 个人主页 bar 与图间距 12 + 标题 17 + gap 8 + 页码 20 */
+     个人主页与详情同一套间距：6 + 26 + 2 + 页码 20 = 54 */
   .detail__pager,
   .profile__pager { height: auto; justify-content: center; }
   .detail__pager .pager__btn,
@@ -1388,7 +1416,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
     margin: auto 0;
   }
   .detail__pager .pager__btn { bottom: 52px; }
-  .profile__pager .pager__btn { bottom: 57px; }
+  .profile__pager .pager__btn { bottom: 54px; }
   .detail__pager .pager__btn[data-step="-1"],
   .profile__pager .pager__btn[data-step="-1"] { left: calc((100% - var(--hero-w)) / 4 - 20px); }
   .detail__pager .pager__btn[data-step="1"],
@@ -1436,12 +1464,15 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
     width: 100%;
     height: auto;
     flex: 0 0 auto;
-    padding: 52px 0 0;
+    /* 与详情一致：上留 52 给关闭键，下方 16 是页码与信息面板的间距 */
+    padding: 52px 0 16px;
     overflow: visible;
   }
   .profile__stage { margin: 0; }
   .profile__hero-clip { border-radius: 16px; }
-  .profile__bar { width: min(320px, calc(100% - 48px)); margin-top: 12px; gap: 8px; }
+  /* 图下间距与详情同一套：bar 距图 6、标题 26、标题与页码 2 */
+  .profile__bar { width: min(320px, calc(100% - 48px)); margin-top: 6px; gap: 2px; }
+  .profile__title { min-height: 26px; line-height: 26px; }
   .profile__panel { width: 100%; height: auto; flex: 0 0 auto; transform: none; opacity: 1; }
   .profile__scroll { height: auto; padding: 20px 24px 40px; overflow: visible; overscroll-behavior: auto; }
   .profile__name { font-size: 22px; line-height: 30px; }

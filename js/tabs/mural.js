@@ -676,7 +676,8 @@
       row.addEventListener('click', function () {
         var options = allOption(def);
         UI.openDropdown({
-          anchor: row,
+          /* 菜单行本身随即移除：下拉挂回「筛选」按钮，紧挨着 tab 而不是悬在原行位置 */
+          anchor: filterToggle || row,
           options: options,
           value: val,
           placeholder: '请输入',
@@ -715,6 +716,17 @@
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(relayout, 120);
   });
+
+  /* 小屏软键盘弹出时收起筛选菜单（只收菜单，搜索框在导航里另有入口） */
+  if (window.visualViewport) {
+    var vvH = window.visualViewport.height;
+    window.visualViewport.addEventListener('resize', function () {
+      var h = window.visualViewport.height;
+      var keyboard = vvH - h > 120;
+      vvH = h;
+      if (keyboard) closeFilterMenu();
+    });
+  }
 
   /* ------------------------------ 筛选条 ------------------------------ */
   /* 下拉选项后标注收录的壁画数量（全量统计，不随其他筛选联动） */

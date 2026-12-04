@@ -192,6 +192,7 @@
     var items = list();
 
     if (!item) {
+      img.classList.remove('profile__hero--mural');
       img.removeAttribute('src');
       img.style.visibility = 'hidden';
       empty.style.display = 'flex';
@@ -200,6 +201,7 @@
       pager.style.visibility = 'hidden';
       return;
     }
+    img.classList.toggle('profile__hero--mural', item.entity === 'mural');
     img.style.visibility = 'visible';
     img.src = item.img || UI.placeholder;
     empty.style.display = 'none';
@@ -228,8 +230,14 @@
     }
     empty.hidden = true;
     grid.innerHTML = items.map(function (it, i) {
+      /* 壁画截图带白边：收藏缩略图同样放大 8px，容器四边各裁 4px */
+      var isMural = it.entity === 'mural';
+      var src = it.img || UI.placeholder;
       return '<button class="profile-card' + (i === state.index ? ' is-active' : '') + '" type="button" data-index="' + i + '" title="' + esc(it.name) + '">' +
-        '<span class="profile-card__img" style="background-image:url(' + esc(it.img || UI.placeholder) + ')"></span>' +
+        '<span class="profile-card__img' + (isMural ? ' profile-card__img--mural' : '') + '"' +
+          (isMural ? '' : ' style="background-image:url(' + esc(src) + ')"') + '>' +
+          (isMural ? '<img alt="" src="' + esc(src) + '">' : '') +
+        '</span>' +
         '<span class="profile-card__name">' + esc(it.name || '—') + '</span>' +
       '</button>';
     }).join('');

@@ -1065,7 +1065,7 @@
             type: 'gallery', label: '关联壁画',
             items: murals.map(function (m) {
               return {
-                id: m.id, name: m.name, img: UI.cardImage(m), meta: templeOf(m.templeId),
+                id: m.id, name: m.name, img: UI.cardImage(m), meta: templeOf(m.templeId), mural: true,
                 isMain: isMainMural(m), onSetMain: !hasModel
               };
             })
