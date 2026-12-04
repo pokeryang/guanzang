@@ -331,6 +331,7 @@
     data: null,
     onClose: null,
     heroMainOf: null,
+    onPinned: null,
     turntable: '',
     favImg: '',
     closedAt: 0
@@ -748,6 +749,8 @@
       if (ttBtn) ttBtn.hidden = true;
       var ttCrop = $('#detailCrop');
       if (ttCrop) ttCrop.hidden = true;
+      var ttPin = $('#detailPin');
+      if (ttPin) ttPin.hidden = true;
       updateFavCtx(detail.favImg || src);
       return;
     }
@@ -790,6 +793,20 @@
       }
     }
     updateFavCtx(detail.favImg || src);
+    paintPinBtn();
+  }
+
+  /* 置顶按钮只给管理员看：普通用户既没有按钮，列表上也没有任何置顶标记 */
+  function paintPinBtn() {
+    var btn = $('#detailPin');
+    if (!btn) return;
+    var show = canEdit() && detail.entity === 'mural' && !!detail.data;
+    btn.hidden = !show;
+    if (!show) return;
+    var pinned = !!detail.data.pinned;
+    btn.textContent = pinned ? '取消置顶' : '置顶';
+    btn.setAttribute('aria-pressed', pinned ? 'true' : 'false');
+    btn.classList.toggle('is-on', pinned);
   }
 
   function swapHero(dir) {
@@ -1155,6 +1172,30 @@
     });
   }
 
+  /* 首图置顶：管理员专用，置顶状态只存数据，界面不给普通用户任何标记 */
+  var pinBtn = $('#detailPin');
+  if (pinBtn) {
+    pinBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+    pinBtn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!detail.data || detail.entity !== 'mural') return;
+      var next = !detail.data.pinned;
+      pinBtn.disabled = true;
+      window.MuralAPI.update('mural', detail.data.id, { pinned: next }).then(function (fresh) {
+        pinBtn.disabled = false;
+        detail.data.pinned = next;
+        paintPinBtn();
+        toast(next ? '已置顶' : '已取消置顶');
+        if (detail.onPinned) detail.onPinned(fresh || detail.data, next);
+      }, function (err) {
+        pinBtn.disabled = false;
+        console.error(err);
+        toast('置顶保存失败，请稍后再试');
+      });
+    });
+  }
+
   window.addEventListener('resize', function () {
     if (heroZoom.open) fitHeroZoom();
   });
@@ -1372,6 +1413,7 @@
     detail.data = opts.data || null;
     detail.onClose = opts.onClose || null;
     detail.heroMainOf = opts.heroMainOf || null;
+    detail.onPinned = opts.onPinned || null;
     detail.turntable = opts.turntable || '';
     detail.favImg = opts.favImg || '';
 
@@ -1485,9 +1527,11 @@
     detail.images = [];
     detail.source = null;
     detail.heroMainOf = null;
+    detail.onPinned = null;
     detail.favImg = '';
     $('#detailHeroMain').hidden = true;
     $('#detailCrop').hidden = true;
+    $('#detailPin').hidden = true;
     favCtx = null;
     syncFavBtn();
     emitDetail('close');

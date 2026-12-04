@@ -74,7 +74,13 @@
     return 5;
   }
   function sortMurals(list) {
-    return list.slice().sort(function (a, b) { return muralRank(a) - muralRank(b); });
+    return list.slice().sort(function (a, b) {
+      /* 管理员置顶的排最前；普通用户只看到排序结果，卡片上没有任何置顶标记 */
+      var pa = a.pinned ? 1 : 0;
+      var pb = b.pinned ? 1 : 0;
+      if (pa !== pb) return pb - pa;
+      return muralRank(a) - muralRank(b);
+    });
   }
 
   /* ------------------------------ 卡片 ------------------------------ */
@@ -976,7 +982,11 @@
       source: sourceEl || null,
       data: item,
       blocks: blocks,
-      actions: actionsFor(item)
+      actions: actionsFor(item),
+      onPinned: function () {
+        /* 置顶会改变列表顺序：详情保持打开，背后列表就地重排 */
+        render(scrollEl ? scrollEl.scrollTop : 0);
+      }
     });
   }
 

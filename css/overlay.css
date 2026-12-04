@@ -200,6 +200,11 @@
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .5);
 }
 .detail__tool:active { transform: scale(.96); }
+/* 置顶生效态（仅管理员可见的按钮） */
+.detail__tool.is-on {
+  background: rgba(255, 213, 134, .18);
+  box-shadow: inset 0 0 0 1px rgba(255, 213, 134, .6);
+}
 .detail__hero-main:disabled { color: var(--ink-40); cursor: default; }
 
 /* 首图收藏胶囊（设计稿 144:9506）：78×29、1px 白 30% 内描边、透明底、100 圆角；
@@ -1300,6 +1305,9 @@
   /* 上下排列时底部按钮的左右边距跟面板正文一致（正文左右 24） */
   .d-actions { left: 24px; right: 24px; }
 
+  /* 上下排列时面板主标题收紧：28/39 → 24/33，避免窄屏首屏被标题吃掉 */
+  .d-title { font-size: 24px; line-height: 33px; }
+
   /* 图 + 描述 + 页码作为一个整体；--hero-w 与首图同宽，翻页按钮据此在
      「屏幕边距—图片」之间取中点 */
   .detail__stage {
@@ -1458,6 +1466,7 @@
 
 /* 窄屏：三个操作胶囊挤在 224px 图宽内，压缩字号与内边距 */
 @media (max-width: 479px) {
+  .d-title { font-size: 22px; line-height: 30px; }
   .detail__hero-tools { right: 10px; bottom: 10px; gap: 6px; }
   .detail__tool,
   .detail__hero-main { height: 27px; padding: 0 9px; font-size: 11px; }
