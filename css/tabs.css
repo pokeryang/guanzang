@@ -944,7 +944,8 @@ body[data-tab="history"] .rail__list { pointer-events: auto; }
 }
 .temple-card:hover .temple-card__img { transform: scale(1.04); filter: brightness(1.08); }
 
-/* 图外三角切图：用户切图 64×32，展示 56×30，固定居中于卡片，不做任何横向补差 */
+/* 图外三角切图：112×64 新切图，展示 56×30，固定居中于卡片，不做任何横向补差；
+   ?v=2 只用于绕过图片一年缓存，OSS 静态对象忽略查询串 */
 .temple-card__tail {
   position: absolute;
   left: 50%;
@@ -952,7 +953,7 @@ body[data-tab="history"] .rail__list { pointer-events: auto; }
   width: 56px;
   height: 30px;
   margin-left: -28px;
-  background: url("../assets/design/temple-tail-arrow.png") center / 100% 100% no-repeat;
+  background: url("../assets/design/temple-tail-arrow.png?v=2") center / 100% 100% no-repeat;
   pointer-events: none;
 }
 /* 卡片落到落点下方：切图整体 180° 翻转，尖端朝上 */
@@ -1007,14 +1008,15 @@ body[data-tab="history"] .rail__list { pointer-events: auto; }
   pointer-events: none;
 }
 .temple__empty[hidden] { display: none; }
+/* 底图版权署名：高德瓦片要求保留，压到左下角最小可读字号 */
 .temple__credit {
   position: absolute;
-  left: 44px;
-  bottom: 92px;
+  left: 10px;
+  bottom: 6px;
   z-index: 6;
-  font-size: 12px;
-  line-height: 16px;
-  color: rgba(255, 255, 255, .28);
+  font-size: 10px;
+  line-height: 12px;
+  color: rgba(255, 255, 255, .32);
   pointer-events: none;
   transition: opacity var(--dur-2) var(--ease-out);
 }
