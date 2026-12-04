@@ -809,8 +809,10 @@
     return true;
   }
 
-  function render() {
+  /* keepScrollTop：编辑保存后重建列表时沿用原来的浏览位置 */
+  function render(keepScrollTop) {
     if (!root) return;
+    var keep = typeof keepScrollTop === 'number' && keepScrollTop > 0 ? keepScrollTop : 0;
     Promise.all([
       API.list('mural'), API.list('person'), API.list('event'), API.list('temple')
     ]).then(function (res) {
@@ -868,6 +870,10 @@
       buildBatchBar();
       scrollEl.addEventListener('pointerdown', marqueeStart);
       applyView(true);
+      if (keep) {
+        scrollEl.scrollTop = keep;
+        if (isBatch()) updateWindow(true);
+      }
     });
   }
 
@@ -889,9 +895,10 @@
       {
         label: '编辑',
         onClick: function () {
+          var keep = scrollEl ? scrollEl.scrollTop : 0;
           UI.openForm('mural', item, {
             onSaved: function () {
-              render();
+              render(keep);
               API.get('mural', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
             }
           });
