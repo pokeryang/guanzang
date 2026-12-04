@@ -116,6 +116,17 @@
     top: -11px;
     bottom: -11px;
   }
+  /* 小屏分类字号与间距一起收紧：16/22→13/18，激活 20/28→16/22；
+     JS 按视口算出的 --rail-gap 上限压到 40，避免窄屏竖轨拉得过长 */
+  .rail__item { font-size: 13px; line-height: 18px; }
+  .rail__item.is-active { font-size: 16px; line-height: 22px; }
+  .rail__list { gap: min(var(--rail-gap, 64px), 40px); }
+}
+
+@media (max-width: 479px) {
+  .rail__item { font-size: 12px; line-height: 16px; }
+  .rail__item.is-active { font-size: 14px; line-height: 19px; }
+  .rail__list { gap: min(var(--rail-gap, 64px), 32px); }
 }
 
 /* ============================== 教派 tab ============================== */
