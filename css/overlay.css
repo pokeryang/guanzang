@@ -1273,12 +1273,12 @@
   }
 
   /* 高度随内容，不撑 56vh：描述、页码与下方信息面板之间的空隙由固定内边距控制，
-     上面 52 给关闭按钮留位，下面 24 贴着信息面板 */
+     上面 52 给关闭按钮留位，下面 16 贴着信息面板 */
   .detail__media {
     width: 100%;
     height: auto;
     flex: 0 0 auto;
-    padding: 52px 0 24px;
+    padding: 52px 0 16px;
     overflow: hidden;
   }
 
@@ -1300,25 +1300,32 @@
   /* 上下排列时底部按钮的左右边距跟面板正文一致（正文左右 24） */
   .d-actions { left: 24px; right: 24px; }
 
-  /* 图 + 描述 + 页码作为一个整体，翻页按钮浮在屏幕左右边缘 */
+  /* 图 + 描述 + 页码作为一个整体；--hero-w 与首图同宽，翻页按钮据此在
+     「屏幕边距—图片」之间取中点 */
   .detail__stage {
     position: relative;
+    --hero-w: min(360px, calc(100% - 96px), calc(100vh - 206px));
   }
-  .detail__media-bar { gap: 4px; }
+  .detail[data-variant="person"] .detail__stage {
+    --hero-w: min(360px, calc(100% - 96px), calc((100vh - 206px) * .75));
+  }
+  .detail__hero-clip,
+  .detail[data-variant="person"] .detail__hero-clip { width: var(--hero-w); }
+  .detail__media-bar { gap: 2px; }
 
-  /* 按钮不占行：贴屏幕左右边缘，纵向以图片区域正中为基准居中
-     （58 = 描述与页码间距 4 + 描述 26 + 页码 20 + 图片与描述间距 8） */
+  /* 按钮不占行：水平居中在边距与图片之间（两侧留白相等），纵向以图片区域正中为基准
+     （54 = 图片与描述 6 + 描述 26 + 描述与页码 2 + 页码 20） */
   .detail__pager { height: auto; justify-content: center; }
   .detail__pager .pager__btn {
     position: absolute;
     top: 0;
-    bottom: 58px;
+    bottom: 54px;
     margin: auto 0;
   }
-  .detail__pager .pager__btn[data-step="-1"] { left: 0; }
-  .detail__pager .pager__btn[data-step="1"] { right: 0; }
+  .detail__pager .pager__btn[data-step="-1"] { left: calc((100% - var(--hero-w)) / 4 - 20px); }
+  .detail__pager .pager__btn[data-step="1"] { right: calc((100% - var(--hero-w)) / 4 - 20px); }
 
-  .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 8px; }
+  .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 6px; }
   .detail[data-variant="person"] .detail__hint { top: auto; bottom: 10px; }
 
   /* 图像放大层原本只铺左侧一半，手机改成整屏；自己接管拖动，不让页面滚动抢手势 */
