@@ -18,6 +18,8 @@
   var query = '';
   var emptyEl = null;
   var searchTimer = 0;
+  /* draw() 会销毁 Leaflet 实例重建；编辑/删除后按这里记录的中心与缩放恢复取景 */
+  var viewState = null;
 
   var CARD_W = 120;
   var CARD_H = 175;
@@ -420,6 +422,9 @@
 
   function draw() {
     if (map) { map.remove(); map = null; }
+    /* 新地图实例：旧卡片的落位缓存全部作废，恢复同一取景时也要重排一次 */
+    lastLayoutKey = '';
+    lastLayoutZoom = null;
     if (!templeEl) return;
 
     if (window.PERF && window.PERF.nomap) {
@@ -456,7 +461,13 @@
     templeEl.appendChild(emptyEl);
 
     var matched = records.filter(function (rec) { return rec.match; });
-    fitAll(false, query ? matched : mapList());
+    if (viewState) {
+      /* 编辑/删除不该动用户的取景：沿用重绘前的中心与比例尺 */
+      map.setView(viewState.center, viewState.zoom, { animate: false });
+      viewState = null;
+    } else {
+      fitAll(false, query ? matched : mapList());
+    }
     paint();
     if (emptyEl) emptyEl.hidden = !(query && !matched.length);
 
@@ -472,8 +483,10 @@
   }
 
   /* ------------------------------ 数据 ------------------------------ */
-  function render() {
+  /* keepView：保留当前地图取景（编辑/删除后原地刷新）；新建时不保留，让新寺庙进入视野 */
+  function render(keepView) {
     if (!root) return;
+    viewState = keepView && map ? { center: map.getCenter(), zoom: map.getZoom() } : null;
     API.list('temple').then(function (res) {
       var temples = res.items || [];
       return Promise.all([API.list('sect'), API.list('person'), API.fallbackThumbs('temple')]).then(function (arr) {
@@ -509,7 +522,7 @@
         onClick: function () {
           UI.openForm('temple', item, {
             onSaved: function () {
-              render();
+              render(true);
               API.get('temple', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
             }
           });
@@ -526,7 +539,7 @@
             if (!ok) return;
             API.remove('temple', item.id).then(function () {
               UI.closeDetail();
-              render();
+              render(true);
               UI.toast('已删除');
             });
           });
