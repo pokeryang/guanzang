@@ -1014,8 +1014,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   flex-direction: column;
   align-items: center;
   padding: 48px 0 48px 32px;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
 }
 .profile__stage {
   margin: auto 0;
@@ -1035,6 +1034,14 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   opacity: 0;
   transform: scale(.985);
   transition: opacity var(--dur-3) var(--ease-out) .08s, transform var(--dur-4) var(--ease-out) .08s;
+}
+/* 桌面/平板左右分栏：与详情同一套算法——首图高度受媒体区自身高度（cqh）约束，
+   图 + 标题 + 翻页整块水平垂直居中，左侧永不出现滚动条。
+   89 = bar margin-top 16 + 标题 17 + gap 16 + 翻页 40。
+   详情布局调整时必须同步这里，两处保持同一套交互。 */
+@media (min-width: 800px) {
+  .profile__media { container-type: size; }
+  .profile__hero-clip { width: min(432px, calc(100% - 96px), calc((100cqh - 89px) * .75)); }
 }
 .profile.is-in .profile__hero-clip { opacity: 1; transform: none; }
 .profile__hero {
@@ -1333,7 +1340,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .d-title { font-size: 24px; line-height: 33px; }
 
   /* 图 + 描述 + 页码作为一个整体；--hero-w 与首图同宽，翻页按钮据此在
-     「屏幕边距—图片」之间取中点 */
+     「屏幕边距—图片」之间取中点。详情与个人主页共用这套定位，两处保持一致 */
   .detail__stage {
     position: relative;
     --hero-w: min(360px, calc(100% - 96px), calc(100vh - 206px));
@@ -1341,21 +1348,32 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .detail[data-variant="person"] .detail__stage {
     --hero-w: min(360px, calc(100% - 96px), calc((100vh - 206px) * .75));
   }
+  .profile__stage {
+    position: relative;
+    --hero-w: min(240px, calc(100% - 96px));
+  }
   .detail__hero-clip,
   .detail[data-variant="person"] .detail__hero-clip { width: var(--hero-w); }
+  .profile__hero-clip { width: var(--hero-w); }
   .detail__media-bar { gap: 2px; }
 
-  /* 按钮不占行：水平居中在边距与图片之间（两侧留白相等），纵向以图片区域正中为基准
-     （52 = 图片与描述 6 + 描述 26 + 描述与页码 2 + 页码 18） */
-  .detail__pager { height: auto; justify-content: center; }
-  .detail__pager .pager__btn {
+  /* 按钮不占行：水平居中在边距与图片之间（两侧留白相等），纵向以图片区域正中为基准。
+     52 = 图片与描述 6 + 描述 26 + 描述与页码 2 + 页码 18；
+     57 = 个人主页 bar 与图间距 12 + 标题 17 + gap 8 + 页码 20 */
+  .detail__pager,
+  .profile__pager { height: auto; justify-content: center; }
+  .detail__pager .pager__btn,
+  .profile__pager .pager__btn {
     position: absolute;
     top: 0;
-    bottom: 52px;
     margin: auto 0;
   }
-  .detail__pager .pager__btn[data-step="-1"] { left: calc((100% - var(--hero-w)) / 4 - 20px); }
-  .detail__pager .pager__btn[data-step="1"] { right: calc((100% - var(--hero-w)) / 4 - 20px); }
+  .detail__pager .pager__btn { bottom: 52px; }
+  .profile__pager .pager__btn { bottom: 57px; }
+  .detail__pager .pager__btn[data-step="-1"],
+  .profile__pager .pager__btn[data-step="-1"] { left: calc((100% - var(--hero-w)) / 4 - 20px); }
+  .detail__pager .pager__btn[data-step="1"],
+  .profile__pager .pager__btn[data-step="1"] { right: calc((100% - var(--hero-w)) / 4 - 20px); }
 
   .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 6px; }
   .detail[data-variant="person"] .detail__hint { top: auto; bottom: 10px; }
@@ -1403,9 +1421,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
     overflow: visible;
   }
   .profile__stage { margin: 0; }
-  .profile__hero-clip { width: min(240px, calc(100% - 96px)); border-radius: 16px; }
+  .profile__hero-clip { border-radius: 16px; }
   .profile__bar { width: min(320px, calc(100% - 48px)); margin-top: 12px; gap: 8px; }
-  .profile__pager { height: 40px; }
   .profile__panel { width: 100%; height: auto; flex: 0 0 auto; transform: none; opacity: 1; }
   .profile__scroll { height: auto; padding: 20px 24px 40px; overflow: visible; overscroll-behavior: auto; }
   .profile__name { font-size: 22px; line-height: 30px; }

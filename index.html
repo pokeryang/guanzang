@@ -92,6 +92,10 @@
   </div>
   <div class="nav__filters" id="navFilters" aria-label="壁画筛选"></div>
   <div class="nav__actions" id="navActions">
+    <div class="nav-search" id="navSearch" role="search">
+      <svg class="ico nav-search__ico" aria-hidden="true"><use href="#i-search"></use></svg>
+      <input class="nav-search__input" id="navSearchInput" type="text" placeholder="搜索" autocomplete="off" spellcheck="false" aria-label="搜索">
+    </div>
     <button class="btn-glass merit" id="meritBtn" type="button" title="加功德" aria-label="加功德">
       <svg class="ico merit__ico" viewBox="0 0 32 32" aria-hidden="true">
         <g transform="translate(16 15)">
@@ -127,10 +131,6 @@
       <b class="merit__count" id="meritCount">0</b>
       <span class="merit__fx" id="meritFx" aria-hidden="true"></span>
     </button>
-    <div class="nav-search" id="navSearch" role="search">
-      <svg class="ico nav-search__ico" aria-hidden="true"><use href="#i-search"></use></svg>
-      <input class="nav-search__input" id="navSearchInput" type="text" placeholder="搜索" autocomplete="off" spellcheck="false" aria-label="搜索">
-    </div>
     <button class="btn-glass btn-export" id="exportBtn" type="button" title="导出 5 个子表（Excel）" aria-label="导出 5 个子表">下载</button>
     <button class="btn-glass btn-enter" id="enterBtn" type="button">
       <svg class="ico ico--16"><use href="#i-add"></use></svg>

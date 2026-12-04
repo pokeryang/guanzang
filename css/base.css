@@ -344,6 +344,8 @@ body.is-booting .nav__glider { transition: none; }
 .merit__ico {
   width: 20px;
   height: 20px;
+  /* 图标与「加功德」的间距比 6px 再收紧 2px（计数与文字仍按原间距） */
+  margin-right: -2px;
   color: #E3C07C;
   overflow: visible;
 }
