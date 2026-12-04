@@ -420,6 +420,53 @@
 }
 .mural__spacer { width: 1px; }
 
+/* 右侧滑条：原生滚动条被隐藏且在 iOS 不显示，这里自绘细条同步滚动位置，可拖动 */
+.mural__bar {
+  position: absolute;
+  top: calc(var(--nav-h) + 16px);
+  right: 4px;
+  bottom: 16px;
+  width: 10px;            /* 触区比视觉宽，便于拖动 */
+  z-index: 5;
+  touch-action: none;     /* 手机上拖动滑条不触发列表滚动 */
+  transition: opacity .2s var(--ease-out);
+}
+.mural__bar.is-off { opacity: 0; pointer-events: none; }
+.mural__bar-thumb {
+  position: absolute;
+  left: 3px;
+  top: 0;
+  width: 4px;
+  min-height: 36px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, .24);
+  transition: background .15s var(--ease-out);
+  will-change: transform;
+}
+.mural__bar:hover .mural__bar-thumb,
+.mural__bar.is-drag .mural__bar-thumb { background: rgba(255, 255, 255, .5); }
+@media (max-width: 799px) {
+  .mural__bar { right: 2px; bottom: 8px; }
+}
+
+/* 底部合作与建议：跟在画布之后，与最后一行壁画保持一段留白 */
+.mural__foot {
+  position: relative;
+  padding: 24px 24px 120px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 20px;
+  color: rgba(255, 255, 255, .42);
+}
+.mural__foot a {
+  color: rgba(255, 255, 255, .66);
+  border-bottom: 1px solid rgba(255, 255, 255, .24);
+}
+.mural__foot a:hover { color: #fff; border-color: rgba(255, 255, 255, .6); }
+@media (max-width: 479px) {
+  .mural__foot { font-size: 12px; padding-bottom: 108px; }
+}
+
 .mural-card {
   position: absolute;
   left: 0;

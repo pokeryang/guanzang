@@ -21,6 +21,10 @@
   /* 进入搜索/筛选前的位置：窄列表会把滚动夹到顶部，条件全部取消后回到原处 */
   var preCondScroll = -1;
   var emptyNode = null;
+  var footEl = null;        /* 底部「合作与建议」 */
+  var barEl = null;         /* 右侧自绘滑条 */
+  var barThumb = null;
+  var barTop = 0;
 
   var TOP = 120;
   var CARD_W = 144;
@@ -376,6 +380,7 @@
     plane.style.width = m.width + 'px';
     plane.style.height = (maxY + 200) + 'px';
     syncFilterClip();
+    syncBarSoon();
   }
 
   /* 窗口化虚拟滚动（仅 ?perf=batch）：只挂载视口上下各 2 行的卡，
@@ -398,6 +403,7 @@
     var rows = Math.ceil(visibleItems.length / m.cols);
     plane.style.width = m.width + 'px';
     plane.style.height = (TOP + rows * PITCH_Y + 152) + 'px';
+    syncBarSoon();
   }
 
   function mountRow(r, cols) {
@@ -459,11 +465,81 @@
     if (force) syncFilterClip();
   }
 
+  var barRaf = 0;
+  function syncBarSoon() {
+    if (barRaf) return;
+    barRaf = requestAnimationFrame(function () { barRaf = 0; syncBar(); });
+  }
+
+  /* 滑条：thumb 高度按可视占比，位置按滚动比例；内容不溢出时整条隐藏 */
+  function syncBar() {
+    if (!barEl || !barThumb || !scrollEl) return;
+    var viewH = scrollEl.clientHeight;
+    var total = scrollEl.scrollHeight;
+    var max = total - viewH;
+    /* 空态只剩页脚撑着 100% 画布时不留滑条 */
+    if (emptyNode || max <= 1 || viewH <= 0) { barEl.classList.add('is-off'); return; }
+    barEl.classList.remove('is-off');
+    var trackH = barEl.clientHeight;
+    var h = Math.round(trackH * viewH / total);
+    if (h < 36) h = 36;
+    if (h > trackH) h = trackH;
+    barThumb.style.height = h + 'px';
+    barTop = Math.round((scrollEl.scrollTop / max) * (trackH - h));
+    barThumb.style.transform = 'translateY(' + barTop + 'px)';
+  }
+
+  function bindBar() {
+    var drag = null;
+    function maxScroll() { return Math.max(0, scrollEl.scrollHeight - scrollEl.clientHeight); }
+    function moveTo(clientY) {
+      if (!drag) return;
+      var rect = barEl.getBoundingClientRect();
+      var thumbH = barThumb.offsetHeight || 36;
+      var span = Math.max(1, barEl.clientHeight - thumbH);
+      var ratio = Math.min(1, Math.max(0, (clientY - rect.top - drag.offset) / span));
+      scrollEl.scrollTop = ratio * maxScroll();
+    }
+    barEl.addEventListener('pointerdown', function (e) {
+      if (barEl.classList.contains('is-off') || maxScroll() <= 1) return;
+      e.preventDefault();
+      var rect = barEl.getBoundingClientRect();
+      var thumbH = barThumb.offsetHeight || 36;
+      var hit = e.clientY - rect.top;
+      var within = hit >= barTop && hit <= barTop + thumbH;
+      drag = { offset: within ? hit - barTop : thumbH / 2 };
+      barEl.classList.add('is-drag');
+      if (!within) moveTo(e.clientY);
+      if (barEl.setPointerCapture) { try { barEl.setPointerCapture(e.pointerId); } catch (err) {} }
+    });
+    barEl.addEventListener('pointermove', function (e) { if (drag) moveTo(e.clientY); });
+    function end() { if (!drag) return; drag = null; barEl.classList.remove('is-drag'); }
+    barEl.addEventListener('pointerup', end);
+    barEl.addEventListener('pointercancel', end);
+  }
+
+  function buildBar() {
+    barEl = UI.el('div', 'mural__bar is-off');
+    barThumb = UI.el('div', 'mural__bar-thumb');
+    barEl.appendChild(barThumb);
+    bindBar();
+    root.appendChild(barEl);
+  }
+
+  /* 页脚放在画布之后（画布自带底部留白），空状态插到页脚前面 */
+  function buildFoot() {
+    footEl = UI.el('div', 'mural__foot');
+    footEl.innerHTML = '合作与建议：<a href="mailto:1103605705@qq.com">1103605705@qq.com</a>';
+    scrollEl.appendChild(footEl);
+    syncBarSoon();
+  }
+
   function onScroll() {
     if (!plane || scrollRaf) return;
     scrollRaf = requestAnimationFrame(function () {
       scrollRaf = 0;
-      updateWindow(false);
+      if (isBatch()) updateWindow(false);
+      syncBar();
     });
   }
 
@@ -488,10 +564,14 @@
         clearAllConditions();
       }
     });
+    if (footEl && footEl.parentNode === scrollEl) scrollEl.insertBefore(emptyNode, footEl);
+    /* 结果从长列表缩成空态时滚动位置会被夹到底部，回到顶部让空态居中 */
+    if (scrollEl) scrollEl.scrollTop = 0;
+    syncBarSoon();
   }
 
   /* 默认路径：卡片在 render 时一次性建好，这里只切 display 并对可见卡重排 */
-  function applyViewAll() {
+  function applyViewAll(resetScroll) {
     var visible = [];
     cards.forEach(function (rec) {
       rec.vis = matches(rec.item);
@@ -501,6 +581,8 @@
     if (!visible.length) { showEmpty(); return; }
     clearEmpty();
     layoutAll(visible);
+    /* 筛选后从长列表缩成短列表时与批量路径一致，从顶部开始 */
+    if (resetScroll && scrollEl) scrollEl.scrollTop = 0;
   }
 
   /* 分批路径：筛选变化时重建可见集合与项目索引，只挂载首屏窗口 */
@@ -532,14 +614,14 @@
   function applyView(resetScroll) {
     if (!plane) return;
     if (isBatch()) { applyViewBatch(resetScroll); return; }
-    applyViewAll();
+    applyViewAll(resetScroll);
   }
 
   /* 窗口尺寸变化：列数或列间距变了就重挂窗口，否则只按新视口重算挂载范围 */
   function relayout() {
-    if (!plane) { syncFilterClip(); return; }
+    if (!plane) { syncFilterClip(); syncBarSoon(); return; }
     if (!isBatch()) { applyViewAll(); return; }
-    if (!visibleItems.length) { syncFilterClip(); return; }
+    if (!visibleItems.length) { syncFilterClip(); syncBarSoon(); return; }
     var m = metrics();
     if (m.cols !== viewCols || m.gap !== viewGap) {
       unmountAll();
@@ -547,6 +629,7 @@
       setPlaneSize();
     }
     updateWindow(true);
+    syncBarSoon();
   }
 
   /* 三项均布：左 logo / 中间筛选 / 右侧按钮。可用宽度放不下四项筛选时，
@@ -728,6 +811,7 @@
     preCondScroll = -1;
     scrollEl.scrollTop = keep;
     if (isBatch()) updateWindow(true);
+    syncBarSoon();
   }
 
   /* 条件变化统一入口：从「无条件」进入时记下位置，回到「无条件」时复原；
@@ -864,6 +948,9 @@
       scrollRaf = 0;
       plane = null;
       emptyNode = null;
+      footEl = null;
+      barEl = null;
+      barThumb = null;
       selecting = false;
       selected = {};
       batchBar = null;
@@ -874,21 +961,22 @@
       scrollEl.appendChild(plane);
       root.appendChild(scrollEl);
       root.appendChild(UI.el('div', 'tab-mask tab-mask--bottom'));
+      buildBar();
+      scrollEl.addEventListener('scroll', onScroll, { passive: true });
 
       if (!murals.length) {
-        UI.emptyState(scrollEl, {
+        emptyNode = UI.emptyState(scrollEl, {
           title: '暂无壁画',
           text: '壁画数据尚未接入，接入后将以等距卡片网格陈列。',
           hint: '可先用「录入壁画」添加第一条记录',
           actionLabel: '录入壁画',
           onAction: create
         });
+        buildFoot();
         return;
       }
 
-      if (isBatch()) {
-        scrollEl.addEventListener('scroll', onScroll, { passive: true });
-      } else {
+      if (!isBatch()) {
         murals.forEach(function (item, i) {
           var el = card(item, i);
           plane.appendChild(el);
@@ -898,6 +986,7 @@
         });
       }
 
+      buildFoot();
       buildBatchBar();
       scrollEl.addEventListener('pointerdown', marqueeStart);
       applyView(true);
@@ -905,6 +994,7 @@
         scrollEl.scrollTop = keep;
         if (isBatch()) updateWindow(true);
       }
+      syncBarSoon();
     });
   }
 
