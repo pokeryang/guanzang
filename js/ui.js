@@ -384,7 +384,7 @@
     return p(f.x, vw).toFixed(2) + '% ' + p(f.y, vh).toFixed(2) + '%';
   }
   function detailFocus(src) {
-    var f = detail.data ? coverFocusOf(detail.data) : null;
+    var f = detail.entity === 'mural' && detail.data ? coverFocusOf(detail.data) : null;
     return f && src && f.src === src ? f : null;
   }
   function heroAspect(img) {
@@ -745,11 +745,11 @@
       img.style.visibility = 'hidden';
       empty.style.display = 'flex';
     }
-    /* 封面剪裁只针对首图，仅管理员可见 */
+    /* 封面剪裁只针对壁画首图，仅管理员可见 */
     var cropBtn = $('#detailCrop');
     if (cropBtn) {
       cropBtn.hidden = !(canEdit() && src && detail.index === 0 &&
-        detail.data && detail.entity && detail.entity !== 'sect');
+        detail.data && detail.entity === 'mural');
     }
     $('#pagerCur').textContent = detail.images.length ? detail.index + 1 : 0;
     $('#pagerTotal').textContent = detail.images.length || 0;
@@ -1050,7 +1050,7 @@
   }
 
   function openCoverEdit() {
-    if (!canEdit() || !detail.data || !detail.entity) return;
+    if (!canEdit() || detail.entity !== 'mural' || !detail.data) return;
     var src = detail.images[0] || '';
     if (!src) return;
     var st = ensureCoverEdit();
@@ -1077,15 +1077,12 @@
     st.ov.setAttribute('aria-hidden', 'true');
   }
 
-  /* 保存后把当前页已渲染的卡片就地换成新封面，不重排列表/滚动位置 */
+  /* 保存后把当前页已渲染的壁画卡片就地换成新封面，不重排列表/滚动位置 */
   function refreshCoverCards(entity, id, f) {
-    var map = { mural: '.mural-card', person: '.figure-card', event: '.event-row', temple: '.temple-card' };
-    var sel = map[entity];
-    if (!sel) return;
-    var w = entity === 'mural' || entity === 'event' ? 480 : 720;
-    $$(sel + '[data-id="' + id + '"] img').forEach(function (img) {
+    if (entity !== 'mural') return;
+    $$('.mural-card[data-id="' + id + '"] img').forEach(function (img) {
       img.style.objectPosition = focusPos(f, img.clientWidth / img.clientHeight || 1);
-      var src = thumbSrc(f.src, w);
+      var src = thumbSrc(f.src, 480);
       img.setAttribute('data-src', src);
       var cur = img.getAttribute('src') || '';
       if (cur.indexOf('data:image/gif') !== 0) img.src = src;
@@ -1094,7 +1091,7 @@
 
   function saveCoverEdit() {
     var st = coverEdit;
-    if (!st || !detail.data || !detail.entity) return;
+    if (!st || detail.entity !== 'mural' || !detail.data) return;
     /* 图片还没就绪时布局是 0，保存会写出 NaN 焦点 */
     if (!st.w || !st.h || !st.side) return;
     var f = {

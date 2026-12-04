@@ -317,16 +317,12 @@
   function cardHTML(item) {
     var year = item.builtYear ? item.builtYear + '年' : '—';
     var fb = templeFallback[item.id];
-    /* 管理员剪过封面：卡片改用原图 + 焦点偏移 */
-    var f = UI.coverFocus(item);
-    var imgSrc = f ? UI.thumbSrc(f.src, 720) : UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 720);
     return '<span class="temple-card__title">' +
         '<span class="temple-card__name">' + UI.esc(item.name) + '</span>' +
         '<span class="temple-card__year"><span>修建时间：</span><b>' + UI.esc(year) + '</b></span>' +
       '</span>' +
       '<span class="temple-card__frame">' +
-        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(imgSrc) + '"' +
-          (f ? ' style="object-position:' + UI.esc(UI.focusPos(f, 1)) + '"' : '') + '>' +
+        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 720)) + '">' +
         /* 设计稿尾部切图：三角形突出于图框外，尖端指向落点 */
         '<span class="temple-card__tail"></span>' +
       '</span>';
@@ -335,7 +331,6 @@
   function cardEl(rec) {
     var btn = UI.el('button', 'temple-card');
     btn.type = 'button';
-    btn.dataset.id = rec.item.id;
     btn.setAttribute('aria-label', rec.item.name);
     btn.innerHTML = cardHTML(rec.item);
     btn.addEventListener('click', function () {
@@ -651,17 +646,14 @@
           url = m.thumb || (m.images || [])[0] || UI.cardImage(m);
         }
         if (!url) return;
-        /* 换主图后旧封面焦点作废 */
-        API.update('temple', item.id, { mainImage: url, coverFocus: null }).then(function (fresh) {
+        API.update('temple', item.id, { mainImage: url }).then(function (fresh) {
           item.mainImage = url;
-          item.coverFocus = null;
           records.forEach(function (rec) {
             if (rec.item.id !== item.id) return;
             /* 同步模型，避免之后重绘/重进详情又回到旧图 */
             rec.item.mainImage = url;
-            rec.item.coverFocus = null;
             var cardImg = rec.card && rec.card.querySelector('.temple-card__img');
-            if (cardImg) { cardImg.style.objectPosition = ''; cardImg.src = url; }
+            if (cardImg) cardImg.src = url;
           });
           UI.toast('已设为主图');
           openDetail(fresh || item, null);

@@ -63,12 +63,8 @@
     el.type = 'button';
     el.dataset.id = item.id;
     var fb = eventFallback[item.id];
-    /* 管理员剪过封面：行内缩略图改用原图 + 焦点偏移 */
-    var f = UI.coverFocus(item);
-    var rowSrc = f ? UI.thumbSrc(f.src, 480) : UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 480);
     el.innerHTML =
-      '<img class="event-row__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(rowSrc) + '"' +
-        (f ? ' style="object-position:' + UI.esc(UI.focusPos(f, 1)) + '"' : '') + '>' +
+      '<img class="event-row__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 480)) + '">' +
       '<span class="event-row__dot"></span>' +
       '<span class="event-row__body">' +
         '<span class="event-row__head">' +
@@ -368,14 +364,12 @@
           url = m.thumb || (m.images || [])[0] || UI.cardImage(m);
         }
         if (!url) return;
-        /* 换主图后旧封面焦点作废 */
-        API.update('event', item.id, { mainImage: url, coverFocus: null }).then(function (fresh) {
+        API.update('event', item.id, { mainImage: url }).then(function (fresh) {
           item.mainImage = url;
-          item.coverFocus = null;
           /* 深链进入时 item 是另取的副本，列表模型也要同步，重绘后才不会回到旧图 */
-          items.forEach(function (it) { if (it.id === item.id) { it.mainImage = url; it.coverFocus = null; } });
+          items.forEach(function (it) { if (it.id === item.id) it.mainImage = url; });
           var rowImg = innerEl && innerEl.querySelector('.event-row[data-id="' + item.id + '"] .event-row__img');
-          if (rowImg) { rowImg.style.objectPosition = ''; rowImg.src = url; }
+          if (rowImg) rowImg.src = url;
           UI.toast('已设为主图');
           openDetail(fresh || item, null);
         });
