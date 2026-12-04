@@ -127,7 +127,7 @@
 }
 .sect__track {
   display: flex;
-  gap: 10px;
+  gap: 2px;
   height: 100%;
   padding: 0;
   overflow-x: auto;
