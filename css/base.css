@@ -61,6 +61,10 @@ html, body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior: none;
+  /* 平板浏览器的文字自动放大（font boosting）会把 12px 小字撑到比 14px 标签还大，
+     这里锁定为设计尺寸，保持 1 设计 px = 1 CSS px */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 /* 视口比设计稿窄时横向可滚，不做缩小 */
 html { overflow-x: auto; overflow-y: hidden; }
