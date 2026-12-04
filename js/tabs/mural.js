@@ -113,7 +113,7 @@
     var f = UI.coverFocus(item);
     var media = f
       ? '<span class="mural-card__media"><img alt="" decoding="async" style="object-position:' +
-          UI.esc(UI.focusPos(f, 1)) + '" data-src="' + UI.esc(UI.thumbSrc(f.src, 480)) + '"></span>'
+          UI.esc(UI.focusPos(f, 1)) + '" data-src="' + UI.esc(UI.coverSrc(f, 144)) + '"></span>'
       : '<span class="mural-card__media"><img alt="" decoding="async" data-src="' + UI.esc(UI.cardImage(item)) + '"></span>';
 
     return media +

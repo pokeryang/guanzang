@@ -370,6 +370,14 @@
     var f = item && item.coverFocus;
     return f && f.v === 1 && f.src ? f : null;
   }
+  /* 封面焦点卡片取图：方形窗口只截取长图的一小段宽度，按原图宽高比放大请求宽度，
+     否则 480 缩略图裁出来只剩一两百像素，高分屏上明显发糊 */
+  function coverSrc(f, boxW) {
+    var ar = f && +f.ar > 0 ? +f.ar : 1;
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var need = Math.round((boxW || 144) * dpr * ar);
+    return thumbSrc(f && f.src, Math.max(480, Math.min(2048, need)));
+  }
   /* aspect = 容器宽/高；返回 object-position 的两个百分比 */
   function focusPos(f, aspect) {
     var ar = f && +f.ar > 0 ? +f.ar : 1;
@@ -1082,7 +1090,7 @@
     if (entity !== 'mural') return;
     $$('.mural-card[data-id="' + id + '"] img').forEach(function (img) {
       img.style.objectPosition = focusPos(f, img.clientWidth / img.clientHeight || 1);
-      var src = thumbSrc(f.src, 480);
+      var src = coverSrc(f, img.clientWidth);
       img.setAttribute('data-src', src);
       var cur = img.getAttribute('src') || '';
       if (cur.indexOf('data:image/gif') !== 0) img.src = src;
@@ -2164,7 +2172,7 @@
     firstImage: firstImage, cardImage: cardImage, thumbSrc: thumbSrc, detailImages: detailImages,
     muralsImages: muralsImages, ownImages: ownImages, galleryImages: galleryImages,
     hasRealImage: hasRealImage,
-    coverFocus: coverFocusOf, focusPos: focusPos,
+    coverFocus: coverFocusOf, focusPos: focusPos, coverSrc: coverSrc,
     placeholder: PLACEHOLDER,
     openDetail: openDetail, closeDetail: closeDetail, openRelated: openRelated, refLinks: refLinks, isDetailOpen: function () { return detail.open; },
     confirm: askConfirm,
