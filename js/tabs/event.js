@@ -236,7 +236,8 @@
     return rail;
   }
 
-  function render(keepScrollTop) {
+  /* anchor：{ id, top }，top 为编辑前行相对列表视口顶部的距离（行 offsetTop − scrollTop） */
+  function render(keepScrollTop, anchor) {
     if (!root) return;
     Promise.all([API.list('event'), API.list('person'), API.fallbackThumbs('event')]).then(function (res) {
       /* 首页只渲染可见事件；隐藏项仍可按 id 从关联入口打开详情 */
@@ -278,8 +279,21 @@
       bindScroll();
       paintRows(true);
       fitRail();
-      /* 编辑保存后保持编辑前的滚动位置，其余情况回到时间轴起点 */
-      listEl.scrollTop = typeof keepScrollTop === 'number' && keepScrollTop > 0 ? keepScrollTop : 0;
+      /* 编辑改年份会重排列表：按被编辑行重新定位，让它停在原来的屏幕位置；
+         没有锚点时退回编辑前的滚动位置，其余情况回到时间轴起点 */
+      var anchorTop = anchor && typeof anchor.top === 'number' ? anchor.top : null;
+      var anchorRow = null;
+      if (anchorTop !== null) {
+        for (var n = 0; n < innerEl.children.length; n++) {
+          if (innerEl.children[n].dataset.id === anchor.id) { anchorRow = innerEl.children[n]; break; }
+        }
+      }
+      if (anchorRow) {
+        var maxTop = Math.max(0, listEl.scrollHeight - listEl.clientHeight);
+        listEl.scrollTop = Math.max(0, Math.min(maxTop, anchorRow.offsetTop - anchorTop));
+      } else {
+        listEl.scrollTop = typeof keepScrollTop === 'number' && keepScrollTop > 0 ? keepScrollTop : 0;
+      }
       syncEraFromScroll();
       positionDot();
       bindDotResize();
@@ -296,9 +310,19 @@
         label: '编辑',
         onClick: function () {
           var keepScrollTop = listEl ? listEl.scrollTop : 0;
+          var anchor = null;
+          if (listEl && innerEl) {
+            for (var i = 0; i < innerEl.children.length; i++) {
+              var rowEl = innerEl.children[i];
+              if (rowEl.dataset.id === item.id) {
+                anchor = { id: item.id, top: rowEl.offsetTop - listEl.scrollTop };
+                break;
+              }
+            }
+          }
           UI.openForm('event', item, {
             onSaved: function () {
-              render(keepScrollTop);
+              render(keepScrollTop, anchor);
               API.get('event', item.id).then(function (fresh) { if (fresh) openDetail(fresh, null); });
             }
           });

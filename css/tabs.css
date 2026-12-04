@@ -467,6 +467,21 @@
   .mural__foot { font-size: 12px; padding-bottom: 108px; }
 }
 
+/* 壁画空态：两行文案收一号，第二行末尾带合作与建议 */
+.mural .state__title { font-size: 22px; }
+.mural .state__text { font-size: 13px; line-height: 22px; }
+.mural .state__contact { margin-left: 18px; white-space: nowrap; }
+.mural .state__mail {
+  color: rgba(255, 255, 255, .66);
+  border-bottom: 1px solid rgba(255, 255, 255, .24);
+}
+.mural .state__mail:hover { color: #fff; border-color: rgba(255, 255, 255, .6); }
+@media (max-width: 479px) {
+  .mural .state__title { font-size: 20px; }
+  .mural .state__text { font-size: 12px; line-height: 20px; }
+  .mural .state__contact { display: block; margin: 4px 0 0; }
+}
+
 .mural-card {
   position: absolute;
   left: 0;

@@ -564,6 +564,19 @@
         clearAllConditions();
       }
     });
+    /* 第二行末尾补合作与建议入口，与页脚邮箱一致 */
+    var textNode = emptyNode.querySelector('.state__text');
+    if (textNode) {
+      var contact = document.createElement('span');
+      contact.className = 'state__contact';
+      contact.appendChild(document.createTextNode('合作与建议：'));
+      var mail = document.createElement('a');
+      mail.className = 'state__mail';
+      mail.href = 'mailto:1103605705@qq.com';
+      mail.textContent = '1103605705@qq.com';
+      contact.appendChild(mail);
+      textNode.appendChild(contact);
+    }
     if (footEl && footEl.parentNode === scrollEl) scrollEl.insertBefore(emptyNode, footEl);
     /* 结果从长列表缩成空态时滚动位置会被夹到底部，回到顶部让空态居中 */
     if (scrollEl) scrollEl.scrollTop = 0;
