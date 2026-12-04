@@ -73,10 +73,15 @@
     var el = UI.el('button', 'figure-card');
     el.type = 'button';
     el.dataset.id = item.id;
+    var raw = cardSrc(item);
+    /* 兜底图来自关联壁画：沿用该壁画的封面焦点，否则其他 tab 会露出未裁的长图 */
+    var fi = item.model3dUrl ? { src: raw, pos: '' } : UI.focusImage(raw, 300, 0.75);
     var alt = item.model3dUrl ? cardFallbackSrc(item) : '';
+    var altFi = alt ? UI.focusImage(alt, 300, 0.75) : null;
     el.innerHTML =
-      '<img class="figure-card__img" alt="" draggable="false" decoding="async" src="' + BLANK_SRC + '" data-src="' + UI.esc(cardSrc(item)) + '"' +
-        (alt ? ' data-alt-src="' + UI.esc(alt) + '"' : '') + '>' +
+      '<img class="figure-card__img" alt="" draggable="false" decoding="async" src="' + BLANK_SRC + '" data-src="' + UI.esc(fi.src) + '"' +
+        (fi.pos ? ' style="object-position:' + UI.esc(fi.pos) + '"' : '') +
+        (alt ? ' data-alt-src="' + UI.esc(altFi.src) + '"' : '') + '>' +
       '<span class="figure-card__title">' +
         '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
         (item.model3dUrl ? '<span class="figure-card__3d">360°旋转</span>' : '') +
@@ -86,8 +91,9 @@
     /* 加载失败也退回透明像素：浏览器给破图画的白边同样要去掉。
        退回后 src=BLANK，下次 syncRowImgs/warmRow 会当未加载重新补一次 */
     img.addEventListener('error', function onErr() {
-      if (alt && img.getAttribute('src') !== alt) {
-        img.setAttribute('src', alt);
+      if (alt && img.getAttribute('src') !== altFi.src) {
+        img.setAttribute('src', altFi.src);
+        img.style.objectPosition = altFi.pos;
         return;
       }
       img.setAttribute('src', BLANK_SRC);
@@ -935,8 +941,11 @@
     persons.forEach(function (p) { if (p.id === id) p.mainImage = src; });
     if (!root) return;
     UI.$$('.figure-card[data-id="' + id + '"] .figure-card__img', root).forEach(function (img) {
-      img.setAttribute('data-src', src);
-      img.src = src;
+      /* 主图若取自关联壁画，同样套用该壁画的封面裁切 */
+      var fi = UI.focusImage(src, 300, 0.75);
+      img.setAttribute('data-src', fi.src);
+      img.src = fi.src;
+      img.style.objectPosition = fi.pos;
     });
   }
 

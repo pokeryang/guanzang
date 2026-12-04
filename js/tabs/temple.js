@@ -317,12 +317,15 @@
   function cardHTML(item) {
     var year = item.builtYear ? item.builtYear + '年' : '—';
     var fb = templeFallback[item.id];
+    /* 寺庙卡图常来自关联壁画：沿用该壁画的封面焦点裁切 */
+    var fi = UI.focusImage(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 720), 120, 1);
     return '<span class="temple-card__title">' +
         '<span class="temple-card__name">' + UI.esc(item.name) + '</span>' +
         '<span class="temple-card__year"><span>修建时间：</span><b>' + UI.esc(year) + '</b></span>' +
       '</span>' +
       '<span class="temple-card__frame">' +
-        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 720)) + '">' +
+        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(fi.src) + '"' +
+          (fi.pos ? ' style="object-position:' + UI.esc(fi.pos) + '"' : '') + '>' +
         /* 设计稿尾部切图：三角形突出于图框外，尖端指向落点 */
         '<span class="temple-card__tail"></span>' +
       '</span>';
@@ -653,7 +656,11 @@
             /* 同步模型，避免之后重绘/重进详情又回到旧图 */
             rec.item.mainImage = url;
             var cardImg = rec.card && rec.card.querySelector('.temple-card__img');
-            if (cardImg) cardImg.src = url;
+            if (cardImg) {
+              var fi = UI.focusImage(UI.thumbSrc(url, 720), 120, 1);
+              cardImg.src = fi.src;
+              cardImg.style.objectPosition = fi.pos;
+            }
           });
           UI.toast('已设为主图');
           openDetail(fresh || item, null);

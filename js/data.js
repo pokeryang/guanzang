@@ -72,6 +72,13 @@
     store[k] = clone(DATA.entities && DATA.entities[k]);
   });
   var listeners = [];
+  /* 壁画图片按 M 编号命名（large/M032.jpg、thumb/M032.jpg 是同一幅），
+     其他实体引用壁画图时据此找回该壁画的封面焦点 */
+  var focusIndexCache = null;
+  function photoKeyOf(src) {
+    var m = String(src || '').match(/\/(M\d+)\./);
+    return m ? m[1] : '';
+  }
 
   /* 远端增量异步合入后，通知界面「哪些实体已变化」再按需重渲染；
    * 否则首屏用种子数据渲染的列表会一直停留在旧值（如设主图刷新后又变回去）。 */
@@ -174,6 +181,7 @@
   }
 
   function emit() {
+    focusIndexCache = null;
     listeners.forEach(function (fn) { try { fn(); } catch (e) { console.error(e); } });
   }
 
@@ -988,6 +996,20 @@
       if (state.mode === 'http') return request('/' + entity + '/' + id, { method: 'GET' });
       var hit = (store[entity] || []).filter(function (row) { return row.id === id; })[0];
       return Promise.resolve(hit || null);
+    },
+    /* 任意图片 URL → 所属壁画的封面焦点（按 M 编号匹配大图/缩略图），
+       供人物/寺庙/事件等引用壁画图的地方沿用壁画的封面裁切 */
+    coverFocusOf: function (src) {
+      var key = photoKeyOf(src);
+      if (!key) return null;
+      if (!focusIndexCache) {
+        focusIndexCache = {};
+        (store.mural || []).forEach(function (m) {
+          var f = m && m.coverFocus;
+          if (f && f.v === 1 && f.src) focusIndexCache[photoKeyOf(f.src)] = f;
+        });
+      }
+      return focusIndexCache[key] || null;
     },
     create: function (entity, payload) {
       if (FILE_MODE) return blockedInFileMode();

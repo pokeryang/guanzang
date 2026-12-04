@@ -63,8 +63,11 @@
     el.type = 'button';
     el.dataset.id = item.id;
     var fb = eventFallback[item.id];
+    /* 事件卡图常来自关联壁画：沿用该壁画的封面焦点裁切 */
+    var fi = UI.focusImage(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 480), 480, 1);
     el.innerHTML =
-      '<img class="event-row__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(UI.thumbSrc(UI.cardImage(item, fb && fb.thumb), 480)) + '">' +
+      '<img class="event-row__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(fi.src) + '"' +
+        (fi.pos ? ' style="object-position:' + UI.esc(fi.pos) + '"' : '') + '>' +
       '<span class="event-row__dot"></span>' +
       '<span class="event-row__body">' +
         '<span class="event-row__head">' +
@@ -369,7 +372,11 @@
           /* 深链进入时 item 是另取的副本，列表模型也要同步，重绘后才不会回到旧图 */
           items.forEach(function (it) { if (it.id === item.id) it.mainImage = url; });
           var rowImg = innerEl && innerEl.querySelector('.event-row[data-id="' + item.id + '"] .event-row__img');
-          if (rowImg) rowImg.src = url;
+          if (rowImg) {
+            var fi = UI.focusImage(UI.thumbSrc(url, 480), 480, 1);
+            rowImg.src = fi.src;
+            rowImg.style.objectPosition = fi.pos;
+          }
           UI.toast('已设为主图');
           openDetail(fresh || item, null);
         });

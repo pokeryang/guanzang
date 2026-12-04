@@ -309,6 +309,12 @@
   }
 
   /* ------------------------------ 切换 tab ---------------------------- */
+  /* 跨 tab 联动：壁画封面变了，引用这幅壁画的人物/寺庙/事件 tab 下次进入时重渲染 */
+  window.MuralMarkDirty = function (entity) {
+    Object.keys(NAV).forEach(function (key) {
+      if (NAV[key].entity === entity) dirty[key] = true;
+    });
+  };
   function setTab(key, instant) {
     if (!NAV[key]) key = 'deity';
     if (current === key && !instant) return;

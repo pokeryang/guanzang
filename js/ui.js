@@ -378,6 +378,17 @@
     var need = Math.round((boxW || 144) * dpr * ar);
     return thumbSrc(f && f.src, Math.max(480, Math.min(2048, need)));
   }
+  /* 一张图可能被人物/寺庙/事件等引用：按壁画图名找回该壁画的封面焦点 */
+  function coverFocusOfUrl(src) {
+    if (!src) return null;
+    return window.MuralAPI && window.MuralAPI.coverFocusOf ? window.MuralAPI.coverFocusOf(src) : null;
+  }
+  /* 卡片取图统一入口：命中壁画封面焦点就返回放大后的取图 URL + object-position，否则原样返回 */
+  function focusImage(src, boxW, aspect) {
+    var f = coverFocusOfUrl(src);
+    if (!f) return { src: src, pos: '' };
+    return { src: coverSrc(f, boxW), pos: focusPos(f, aspect) };
+  }
   /* aspect = 容器宽/高；返回 object-position 的两个百分比 */
   function focusPos(f, aspect) {
     var ar = f && +f.ar > 0 ? +f.ar : 1;
@@ -392,8 +403,14 @@
     return p(f.x, vw).toFixed(2) + '% ' + p(f.y, vh).toFixed(2) + '%';
   }
   function detailFocus(src) {
-    var f = detail.entity === 'mural' && detail.data ? coverFocusOf(detail.data) : null;
-    return f && src && f.src === src ? f : null;
+    if (!src) return null;
+    if (detail.entity === 'mural' && detail.data) {
+      /* 本幅壁画：优先用卡片上记录的焦点源；大图/缩略图变体再按图名匹配 */
+      var f = coverFocusOf(detail.data);
+      if (f && f.src === src) return f;
+    }
+    /* 其他实体（或变体图）引用的是壁画图：按图名沿用该壁画的封面裁切 */
+    return coverFocusOfUrl(src);
   }
   function heroAspect(img) {
     var clip = img && img.parentNode;
@@ -1116,6 +1133,10 @@
       closeCoverEdit();
       paintHero();
       refreshCoverCards(detail.entity, detail.data.id, f);
+      /* 其他 tab 的卡片图引用了这幅壁画，下次进入时重渲染才能换上新的封面裁切 */
+      if (window.MuralMarkDirty) {
+        ['person', 'temple', 'event'].forEach(function (e) { window.MuralMarkDirty(e); });
+      }
       toast('封面已更新');
     }, function (err) {
       st.saveBtn.disabled = false;
@@ -1212,9 +1233,13 @@
       }
       var html = '<div class="d-block"><div class="d-label">' + esc(b.label) + '</div>';
       html += '<div class="d-gallery">' + items.map(function (it) {
+        /* 关联壁画图在缩略图里也按该壁画的封面焦点裁切 */
+        var gf = detailFocus(it.img);
+        var gStyle = 'background-image:url(' + esc(gf ? coverSrc(gf, 96) : (it.img || PLACEHOLDER)) + ')';
+        if (gf) gStyle += ';background-position:' + esc(focusPos(gf, 1));
         return '<div class="d-gallery__cell' + (it.isMain ? ' is-main' : '') + '">' +
           '<button class="d-thumb" type="button" data-id="' + esc(it.id) + '">' +
-            '<span class="d-thumb__img" style="background-image:url(' + esc(it.img || PLACEHOLDER) + ')"></span>' +
+            '<span class="d-thumb__img" style="' + gStyle + '"></span>' +
             '<span class="d-thumb__name">' + esc(it.name) + '</span>' +
             (it.meta ? '<span class="d-thumb__meta">' + esc(it.meta) + '</span>' : '') +
           '</button>' +
@@ -2173,6 +2198,7 @@
     muralsImages: muralsImages, ownImages: ownImages, galleryImages: galleryImages,
     hasRealImage: hasRealImage,
     coverFocus: coverFocusOf, focusPos: focusPos, coverSrc: coverSrc,
+    coverFocusOfUrl: coverFocusOfUrl, focusImage: focusImage,
     placeholder: PLACEHOLDER,
     openDetail: openDetail, closeDetail: closeDetail, openRelated: openRelated, refLinks: refLinks, isDetailOpen: function () { return detail.open; },
     confirm: askConfirm,
