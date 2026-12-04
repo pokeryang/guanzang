@@ -128,7 +128,11 @@ input, textarea, select { font: inherit; color: inherit; }
 .nav::before {
   content: "";
   position: absolute;
-  inset: 0;
+  left: 0;
+  right: 0;
+  top: 0;
+  /* 实底黑只铺到 tab 按钮下边缘：nav 80 高、tab 38 高居中 → 40 + 19 */
+  height: calc(50% + 19px);
   background: #000;
   z-index: -1;
 }
@@ -137,9 +141,10 @@ input, textarea, select { font: inherit; color: inherit; }
   position: absolute;
   left: 0;
   right: 0;
-  top: 100%;
-  height: 40px;
-  background: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, .8) 50%, transparent 100%);
+  /* 渐变从 tab 下边缘一路铺到原终点（nav 下沿 + 40），纯黑 100% → 0%，更长更柔 */
+  top: calc(50% + 19px);
+  height: calc(50% + 21px);
+  background: linear-gradient(180deg, #000 0%, rgba(0, 0, 0, 0) 100%);
   pointer-events: none;
   z-index: -1;
 }
