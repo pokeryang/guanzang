@@ -308,15 +308,6 @@
     }
   }
 
-  /* 切换时玻璃框做一次「放大再收回」的呼吸 */
-  function pulseGlider() {
-    var g = $('#navGlider');
-    if (!g) return;
-    g.classList.remove('is-pulse');
-    void g.offsetWidth;
-    g.classList.add('is-pulse');
-  }
-
   /* ------------------------------ 切换 tab ---------------------------- */
   function setTab(key, instant) {
     if (!NAV[key]) key = 'deity';
@@ -352,7 +343,6 @@
     /* 渲染会改变导航可用控件宽度：先按优先级定下让位项，再量 tab 位置 */
     syncNavFit();
     moveGlider(instant);
-    if (!instant) pulseGlider();
     if (mod && mod.enter) mod.enter();
 
     var enterLabel = $('#enterLabel');

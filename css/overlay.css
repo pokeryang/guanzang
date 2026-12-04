@@ -1285,6 +1285,35 @@
     overscroll-behavior: auto;
   }
 
+  /* 上下排列时底部按钮的左右边距跟面板正文一致（正文左右 24） */
+  .d-actions { left: 24px; right: 24px; }
+
+  /* 图 + 描述 + 页码作为一个整体，翻页按钮改为浮在图片左右两侧 */
+  .detail__stage {
+    position: relative;
+    --hero-w: min(360px, 100% - 96px, 100vh - 206px);
+  }
+  .detail[data-variant="person"] .detail__stage {
+    --hero-w: min(360px, 100% - 96px, (100vh - 206px) * .75);
+  }
+  .detail__media-bar { gap: 6px; }
+
+  /* 按钮不占行：按图片宽度算左右外侧的间距，上下在图片区域内居中
+     （68 = 描述与页码间距 6 + 描述 26 + 页码 20 + 图片与描述间距 16） */
+  .detail__pager { height: auto; justify-content: center; }
+  .detail__pager .pager__btn {
+    position: absolute;
+    top: 0;
+    bottom: 68px;
+    margin: auto 0;
+  }
+  .detail__pager .pager__btn[data-step="-1"] {
+    left: max(4px, calc((100% - var(--hero-w)) / 2 - 48px));
+  }
+  .detail__pager .pager__btn[data-step="1"] {
+    right: max(4px, calc((100% - var(--hero-w)) / 2 - 48px));
+  }
+
   .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 16px; }
   .detail[data-variant="person"] .detail__hint { top: auto; bottom: 10px; }
 

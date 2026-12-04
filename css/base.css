@@ -223,32 +223,14 @@ body[data-tab="temple"] .nav-search { display: flex; }
   left: 0;
   height: 38px;
   border-radius: var(--r-pill);
+  /* 纯半透明填充 + 内描边：iOS 上毛玻璃跟着 transform 移动时会在圆角外溢出一圈虚边，
+     导航指示器不再用 backdrop-filter，切换时边缘保持清晰 */
   background: var(--glass);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .16);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
   transition: transform var(--dur-3) var(--ease-spring), width var(--dur-3) var(--ease-spring);
   pointer-events: none;
 }
 body.is-booting .nav__glider { transition: none; }
-
-/* 切换 tab 时玻璃框描边「放大再收回」 */
-.nav__glider-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  border: 1px solid rgba(255, 255, 255, .6);
-  opacity: 0;
-  pointer-events: none;
-}
-.nav__glider.is-pulse .nav__glider-ring {
-  animation: gliderPulse .66s var(--ease-out) both;
-}
-@keyframes gliderPulse {
-  0% { transform: scale(1); opacity: .55; }
-  46% { transform: scale(1.09); opacity: .34; }
-  100% { transform: scale(1); opacity: 0; }
-}
 
 /* glass buttons */
 .btn-glass {
@@ -789,9 +771,7 @@ body[data-role="guest"] .mural-batch { display: none; }
 }
 /* 提示条只让自身按钮可点，整条胶囊不得吞掉页面点击（弹窗内的删除按钮等） */
 .sync-warning.is-on { opacity: 1; transform: translate3d(-50%, 0, 0); }
-.sync-warning.is-on .sync-warning__link,
 .sync-warning.is-on .sync-warning__retry { pointer-events: auto; }
-.sync-warning__link,
 .sync-warning__retry {
   flex: none;
   font: inherit;
@@ -802,7 +782,6 @@ body[data-role="guest"] .mural-batch { display: none; }
   cursor: pointer;
   border-bottom: 1px solid rgba(255, 255, 255, .5);
 }
-.sync-warning__link:hover,
 .sync-warning__retry:hover { border-bottom-color: #fff; }
 
 /* utility */

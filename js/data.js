@@ -355,16 +355,14 @@
     bar = document.createElement('div');
     bar.id = 'syncWarning';
     bar.className = 'sync-warning';
-    var showLocalLink = location.hostname.indexOf('github.io') < 0;
     bar.innerHTML = '<span class="sync-warning__text"></span>' +
-      (showLocalLink ? '<a class="sync-warning__link" href="http://127.0.0.1:8777/" target="_blank" rel="noopener">打开 8777 端口版本</a>' : '') +
       '<button class="sync-warning__retry" type="button" hidden>重试同步</button>';
     bar.querySelector('.sync-warning__retry').addEventListener('click', function () {
       var btn = this;
       if (btn.disabled) return;
       btn.disabled = true;
       btn.textContent = '重试中…';
-      Promise.resolve(savePersist()).then(function () {
+      Promise.resolve(retrySync()).then(function () {
         btn.disabled = false;
         btn.textContent = '重试同步';
       }, function () {
@@ -788,29 +786,55 @@
         clearTimeout(timer);
         backend = 'supabase';
         window.MURAL_BACKEND = 'supabase';
-        supabaseFetch().then(function (remote) {
-          var touched = {};
-          var payload = remote.payload;
-          cloudRev = remote.rev || 0;
-          if (payload && payload.v === 1) {
-            ['adds', 'patches', 'dels'].forEach(function (k) {
-              Object.keys(payload[k] || {}).forEach(function (e) { touched[e] = 1; });
-            });
-            mergeDelta(persist, payload);
-            cacheCloud(payload);
-            applyPersist();
-            applyAssetBase();
-            emit();
-          }
-          if (hadLocalPending) savePersist();
-          fireReady(touched);
-        }).catch(function (err) {
-          console.warn('Supabase 读取失败', err);
-          /* 读不到远端时不要回写，否则会用旧视图覆盖云端 */
-          showSyncWarning('云端数据读取失败，修改会先暂存本机，下次打开自动重试。', true);
-          fireReady({});
-        });
+        pullCloud(0);
       });
+  }
+
+  /* 把远端增量合入当前视图；返回有变化的实体表 */
+  function applyRemote(remote) {
+    var touched = {};
+    var payload = remote.payload;
+    cloudRev = remote.rev || 0;
+    if (payload && payload.v === 1) {
+      ['adds', 'patches', 'dels'].forEach(function (k) {
+        Object.keys(payload[k] || {}).forEach(function (e) { touched[e] = 1; });
+      });
+      mergeDelta(persist, payload);
+      cacheCloud(payload);
+      applyPersist();
+      applyAssetBase();
+      emit();
+    }
+    return touched;
+  }
+
+  /* 拉云端增量：失败先静默重试一次（手机首屏图片占满连接时偶发超时），
+   * 仍失败才提示，且只提示能编辑的管理员——普通访客不能写入，继续用本机缓存渲染即可，
+   * 不该看到开发期才需要的同步提示。 */
+  function pullCloud(attempt) {
+    return supabaseFetch().then(function (remote) {
+      var touched = applyRemote(remote);
+      if (hadLocalPending) savePersist();
+      hideSyncWarning();
+      fireReady(touched);
+      return true;
+    }).catch(function (err) {
+      console.warn('Supabase 读取失败', err);
+      if (attempt < 1) {
+        return new Promise(function (resolve) { setTimeout(resolve, 3000); })
+          .then(function () { return pullCloud(attempt + 1); });
+      }
+      if (canEdit()) {
+        showSyncWarning('云端数据读取失败，当前显示本机缓存，稍后会自动重试。', true);
+      }
+      fireReady({});
+      return false;
+    });
+  }
+
+  /* 手动「重试同步」：先重读云端，再把本机暂存的改动推上去 */
+  function retrySync() {
+    return pullCloud(1).then(function () { return savePersist(); });
   }
 
   function applyPersist() {
