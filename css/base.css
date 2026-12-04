@@ -344,14 +344,13 @@ body.is-booting .nav__glider { transition: none; }
 .merit__ico {
   width: 20px;
   height: 20px;
-  /* 图标与「加功德」的间距比 6px 再收紧 2px（计数与文字仍按原间距） */
-  margin-right: -2px;
   color: #E3C07C;
   overflow: visible;
 }
 .merit__ico .pw-swing,
 .merit__ico .pw-tube { will-change: transform; }
-.merit__label { white-space: nowrap; }
+/* 图标与「加功德」间距比 6px 收紧 2px；计数与文字的间距保持原样 */
+.merit__label { margin-left: -2px; white-space: nowrap; }
 .merit__count {
   min-width: 1ch;
   font-weight: 400;
