@@ -517,7 +517,20 @@
     templeEl.appendChild(controls());
     templeEl.appendChild(UI.el('div', 'temple__credit', '© 高德地图'));
 
-    emptyEl = UI.el('div', 'temple__empty', '没有找到寺庙');
+    emptyEl = UI.emptyState(templeEl, {
+      title: '没有找到寺庙',
+      text: '试试更换搜索词。',
+      contact: true,
+      actionLabel: '清除搜索词',
+      actionIcon: false,
+      onAction: function () {
+        /* 清空导航搜索框，search('') 会退回进入搜索前的取景 */
+        if (window.NavSearch) { window.NavSearch.clear(); return; }
+        var input = document.getElementById('navSearchInput');
+        if (input) input.value = '';
+        search('');
+      }
+    });
     emptyEl.hidden = true;
     templeEl.appendChild(emptyEl);
 

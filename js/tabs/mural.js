@@ -558,25 +558,13 @@
     emptyNode = UI.emptyState(scrollEl, {
       title: state.q ? '没有找到相关壁画' : '没有符合条件的壁画',
       text: state.q ? '试试更换关键词，或清除全部条件。' : '试试放宽筛选条件，或重新选择分类。',
+      contact: true,
       actionLabel: (state.q || filtered) ? '清除全部条件' : '录入壁画',
       actionIcon: (state.q || filtered) ? false : undefined,
       onAction: function () {
         clearAllConditions();
       }
     });
-    /* 第二行末尾补合作与建议入口，与页脚邮箱一致 */
-    var textNode = emptyNode.querySelector('.state__text');
-    if (textNode) {
-      var contact = document.createElement('span');
-      contact.className = 'state__contact';
-      contact.appendChild(document.createTextNode('合作与建议：'));
-      var mail = document.createElement('a');
-      mail.className = 'state__mail';
-      mail.href = 'mailto:1103605705@qq.com';
-      mail.textContent = '1103605705@qq.com';
-      contact.appendChild(mail);
-      textNode.appendChild(contact);
-    }
     if (footEl && footEl.parentNode === scrollEl) scrollEl.insertBefore(emptyNode, footEl);
     /* 结果从长列表缩成空态时滚动位置会被夹到底部，回到顶部让空态居中 */
     if (scrollEl) scrollEl.scrollTop = 0;

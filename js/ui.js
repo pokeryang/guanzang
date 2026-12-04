@@ -67,6 +67,19 @@
       '<h3 class="state__title">' + esc(opts.title || '暂无数据') + '</h3>' +
       (opts.text ? '<p class="state__text">' + esc(opts.text) + '</p>' : '') +
       (opts.hint ? '<p class="state__hint">' + esc(opts.hint) + '</p>' : '');
+    if (opts.contact) {
+      var textNode = node.querySelector('.state__text');
+      if (textNode) {
+        var contact = el('span', 'state__contact');
+        contact.appendChild(document.createTextNode('合作与建议：'));
+        var mail = document.createElement('a');
+        mail.className = 'state__mail';
+        mail.href = 'mailto:1103605705@qq.com';
+        mail.textContent = '1103605705@qq.com';
+        contact.appendChild(mail);
+        textNode.appendChild(contact);
+      }
+    }
     if (opts.actionLabel) {
       var lead = opts.actionIcon === false ? '' : icon('i-add', 'ico--16');
       var btn = el('button', 'btn-glass', lead + '<span>' + esc(opts.actionLabel) + '</span>');

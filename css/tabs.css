@@ -467,19 +467,31 @@
   .mural__foot { font-size: 12px; padding-bottom: 108px; }
 }
 
-/* 壁画空态：两行文案收一号，第二行末尾带合作与建议 */
-.mural .state__title { font-size: 22px; }
-.mural .state__text { font-size: 13px; line-height: 22px; }
-.mural .state__contact { margin-left: 18px; white-space: nowrap; }
-.mural .state__mail {
+/* 壁画 / 寺庙空态：两行文案收一号，第二行末尾带合作与建议 */
+.mural .state__title,
+.temple .state__title { font-size: 22px; }
+.mural .state__text,
+.temple .state__text { font-size: 13px; line-height: 22px; }
+/* 与底部「批量修改」按钮同款：40 高、8×20 内边距、14 号字 */
+.mural .state .btn-glass,
+.temple .state .btn-glass { height: 40px; padding: 8px 20px; gap: 6px; font-size: 14px; }
+.state__contact { margin-left: 18px; white-space: nowrap; }
+.state__mail {
   color: rgba(255, 255, 255, .66);
   border-bottom: 1px solid rgba(255, 255, 255, .24);
 }
-.mural .state__mail:hover { color: #fff; border-color: rgba(255, 255, 255, .6); }
+.state__mail:hover { color: #fff; border-color: rgba(255, 255, 255, .6); }
+/* 寺庙搜索空态铺在整张地图上居中，只让按钮可点，不拦截拖拽/缩放 */
+.temple .state { z-index: 8; pointer-events: none; }
+.temple .state[hidden] { display: none; }
+.temple .state .btn-glass,
+.temple .state__mail { pointer-events: auto; }
 @media (max-width: 479px) {
-  .mural .state__title { font-size: 20px; }
-  .mural .state__text { font-size: 12px; line-height: 20px; }
-  .mural .state__contact { display: block; margin: 4px 0 0; }
+  .mural .state__title,
+  .temple .state__title { font-size: 20px; }
+  .mural .state__text,
+  .temple .state__text { font-size: 12px; line-height: 20px; }
+  .state__contact { display: block; margin: 4px 0 0; }
 }
 
 .mural-card {
@@ -1081,24 +1093,6 @@ body[data-tab="history"] .rail__list { pointer-events: auto; }
 }
 .temple__zoom:hover { background: var(--glass-hover); }
 .temple__zoom:active { transform: scale(.92); }
-/* 搜索无结果提示：浮在地图中央，不拦截拖拽 */
-.temple__empty {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  z-index: 8;
-  transform: translate(-50%, -50%);
-  padding: 14px 28px;
-  border-radius: var(--r-pill);
-  background: rgba(26, 26, 26, .9);
-  box-shadow: inset 0 0 0 1px var(--ink-10);
-  font-size: 14px;
-  line-height: 20px;
-  color: var(--ink-60);
-  white-space: nowrap;
-  pointer-events: none;
-}
-.temple__empty[hidden] { display: none; }
 /* 底图版权署名：高德瓦片要求保留，压到左下角最小可读字号 */
 .temple__credit {
   position: absolute;
