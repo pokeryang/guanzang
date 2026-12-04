@@ -144,7 +144,11 @@
     if (!m || !ROUTE_ENTITY[m[1]]) return null;
     return { tab: m[1], id: decodeURIComponent(m[2]) };
   }
-  function routeURL(tab, id) { return '#/' + tab + '/' + encodeURIComponent(id); }
+  /* 线上 index 注入了指向 OSS 的 <base>，'#'/相对路径会被解析到那个源，
+     history.pushState 直接抛 SecurityError 且被 catch 吞掉（深链、返回关闭全部失效）。
+     这里用当前文档地址去掉 hash 拼绝对 URL，http 与 file:// 本地打开都成立 */
+  function pageURL() { return (location.href || '').split('#')[0]; }
+  function routeURL(tab, id) { return pageURL() + '#/' + tab + '/' + encodeURIComponent(id); }
 
   function openRoute(route) {
     if (!route) return;
@@ -194,7 +198,7 @@
     }
     if (d.action === 'close') {
       /* 关闭只清掉地址里的深链，不退回历史：历史栈上一条可能是别的 tab 的详情路由 */
-      try { history.replaceState(null, '', location.pathname + location.search); } catch (err) {}
+      try { history.replaceState(null, '', pageURL()); } catch (err) {}
       /* 详情链内跳关联实体（壁画→绘制人物）会切 tab，关闭后回到进入详情前的 tab */
       if (d.originTab && d.originTab !== current) setTab(d.originTab);
     }
