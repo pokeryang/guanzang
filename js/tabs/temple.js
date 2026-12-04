@@ -20,6 +20,8 @@
   var searchTimer = 0;
   /* draw() 会销毁 Leaflet 实例重建；编辑/删除后按这里记录的中心与缩放恢复取景 */
   var viewState = null;
+  /* 进入搜索前的取景：清空搜索词后原样退回，而不是重新框选全部 */
+  var preSearchView = null;
 
   var CARD_W = 120;
   var CARD_H = 175;
@@ -117,13 +119,23 @@
       if (rec.match) matched.push(rec);
     });
     paint();
-    if (query) fitAll(true, matched);
-    else fitAll(true, mapList());
+    if (query) {
+      fitAll(true, matched);
+    } else if (preSearchView && map) {
+      /* 搜索词已清空：退回搜索前的位置与比例尺 */
+      map.setView(preSearchView.center, preSearchView.zoom, { animate: true });
+      preSearchView = null;
+    } else {
+      fitAll(true, mapList());
+    }
     if (emptyEl) emptyEl.hidden = !(query && !matched.length);
   }
 
   function search(q) {
-    query = normText(q);
+    var next = normText(q);
+    /* 从无搜索词进入搜索：记下当前取景，用于清空后复原 */
+    if (next && !query && map) preSearchView = { center: map.getCenter(), zoom: map.getZoom() };
+    query = next;
     clearTimeout(searchTimer);
     searchTimer = setTimeout(function () {
       if (!map) return;
