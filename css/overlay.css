@@ -639,6 +639,11 @@
   will-change: transform, opacity;
 }
 
+/* 首图就绪前不显示图片操作按钮：入场幽灵图还在飞行时按钮先落在遮罩上会被图盖住，
+   等图片出现（is-hero-pending 移除、morph 结束）再和图片同时显示 */
+.detail.is-hero-pending .detail__hero-tools,
+body.detail-morphing .detail__hero-tools { visibility: hidden; }
+
 /* 人物 3D 视口拖拽 */
 .detail[data-variant="person"] .detail__hero-clip { cursor: grab; touch-action: none; perspective: 1100px; }
 .detail[data-variant="person"] .detail__hero-clip:active { cursor: grabbing; }

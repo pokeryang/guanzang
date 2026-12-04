@@ -442,6 +442,23 @@
     };
     pre.src = disp;
   }
+  /* 打开详情时先进入 is-hero-pending（隐藏图片操作按钮），等首图真正可显示再一起露面；
+     带 morph 的入场还要等幽灵图落位，按钮不会先出现在黑底上 */
+  var heroReadyToken = 0;
+  function watchHeroReady(img) {
+    var node = $('#detail');
+    if (!img || !node) return;
+    var token = ++heroReadyToken;
+    function done() {
+      if (token !== heroReadyToken) return;
+      img.removeEventListener('load', done);
+      img.removeEventListener('error', done);
+      node.classList.remove('is-hero-pending');
+    }
+    img.addEventListener('load', done);
+    img.addEventListener('error', done);
+    if (img.complete && img.naturalWidth) done();
+  }
 
   /* ------------------------- 人物 3D 视频转台 ------------------------- */
   /* 360° 环绕视频当转台用：拖动距离换角度，角度按比例映射到 currentTime；
@@ -1236,6 +1253,13 @@
     }
     var ghost = el('img', 'morph-ghost');
     ghost.src = src;
+    /* 幽灵图要沿用卡片上的裁切：剪过长图的卡片靠 object-position 取焦点区域，
+       幽灵图缺了它就会先显示原图居中段（看起来像换了一张图），落位后才跳回焦点 */
+    if (sourceEl.tagName === 'IMG') {
+      var imgStyle = getComputedStyle(sourceEl);
+      ghost.style.objectFit = 'cover';
+      ghost.style.objectPosition = imgStyle.objectPosition || '50% 50%';
+    }
     ghost.style.left = to.left + 'px';
     ghost.style.top = to.top + 'px';
     ghost.style.width = to.width + 'px';
@@ -1472,7 +1496,10 @@
       });
     });
 
+    var heroImg = $('#detailHero');
+    node.classList.toggle('is-hero-pending', !!(detail.images.length && !detail.turntable));
     paintHero();
+    watchHeroReady(heroImg);
     $('#detailMedia').scrollTop = 0;
     /* 手机端详情整屏可滚动，再次打开时复位到顶部 */
     node.scrollTop = 0;
@@ -1498,6 +1525,8 @@
     var node = $('#detail');
     node.classList.remove('is-in');
     node.classList.remove('is-open');
+    node.classList.remove('is-hero-pending');
+    heroReadyToken++;
     node.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('detail-open');
     detail.open = false;
