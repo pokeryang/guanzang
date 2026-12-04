@@ -282,6 +282,7 @@
         '</footer>' +
         '<p class="auth-switch-line"><span id="authSwitchHint">还没有账号？</span>' +
           '<button class="auth-switch" id="authSwitch" type="button">注册</button></p>' +
+        '<p class="auth-contact">合作与建议：1103605705@qq.com</p>' +
       '</div>';
     document.body.appendChild(wrap);
     modal = wrap;

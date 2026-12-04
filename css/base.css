@@ -512,6 +512,13 @@ body.is-booting .nav__glider { transition: none; }
   text-underline-offset: 2px;
 }
 .auth-switch:hover { color: var(--ink); }
+.auth-contact {
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--ink-30);
+  text-align: center;
+}
 
 /* 宽度不足时的让位顺序（与显示优先级相反）：下载 → 录入 → 站名 → 搜索 → 筛选 → 加功德。
    由 js/main.js 的 NavFit 按实测宽度逐步加类；logo / 账号 / tab 永不隐藏，
