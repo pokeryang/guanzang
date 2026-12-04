@@ -25,7 +25,7 @@
   var CARD_H = 175;
   var TAIL_H = 30;     /* 卡片朝向落点一侧伸出的三角切图高度 */
   var GLOBAL_VIEW = [29.65, 89.6, 7];
-  /* 未填写经纬度的寺庙不落真实位置；搜索命中时统一落在拉萨，图片走占位图 */
+  /* 未填经纬度且无从按地区定位时，默认落在拉萨 */
   var LHASA = [29.65, 91.13];
 
   /* 卡片相对落点的候选偏移 [dx, dy, flip]：三角尖端直接落在圆点上，
@@ -58,17 +58,55 @@
     return normText([item.name, item.pinyin].join('|')).indexOf(query) >= 0;
   }
 
-  /* 默认上图集合：所有填写了经纬度的寺庙 */
+  /* 上图集合：真实坐标 + 按地区/拉萨兜底的近似坐标，全部寺庙都在图上 */
   function mapList() {
-    return records.filter(function (rec) { return !rec.noCoord; });
+    return records;
   }
 
-  /* 未填写经纬度的寺庙共用一个拉萨兜底点；多条同时命中时用小环错开，避免叠成一张卡 */
-  function fallbackLatLng(i) {
-    var ring = Math.ceil(i / 6);
-    var ang = (i % 6) * Math.PI / 3;
+  /* 未填经纬度：按地区层级取已定位寺庙的平均点（区县→市→省→国）；
+     同一点上的多座寺庙用小环错开，避免叠成一张卡 */
+  var regionIndex = {};
+  var regionCoord = {};
+  var regionPointCache = {};
+
+  function indexRegions() {
+    regionIndex = {};
+    regionCoord = {};
+    regionPointCache = {};
+    (window.MuralAPI.regions || []).forEach(function (r) { regionIndex[r.id] = r; });
+    items.forEach(function (it) {
+      var lat = parseFloat(it.lat);
+      var lng = parseFloat(it.lng);
+      if (!isFinite(lat) || !isFinite(lng)) return;
+      var id = it.regionId, guard = 0;
+      while (id && regionIndex[id] && guard++ < 6) {
+        var acc = regionCoord[id] || (regionCoord[id] = { lat: 0, lng: 0, n: 0 });
+        acc.lat += lat;
+        acc.lng += lng;
+        acc.n += 1;
+        id = regionIndex[id].parentId;
+      }
+    });
+  }
+
+  function regionPoint(regionId) {
+    if (regionId in regionPointCache) return regionPointCache[regionId];
+    var id = regionId, guard = 0, out = null;
+    while (id && guard++ < 6) {
+      var acc = regionCoord[id];
+      if (acc && acc.n) { out = window.L.latLng(acc.lat / acc.n, acc.lng / acc.n); break; }
+      var reg = regionIndex[id];
+      id = reg ? reg.parentId : '';
+    }
+    regionPointCache[regionId] = out;
+    return out;
+  }
+
+  function ringAround(base, n) {
+    var ring = Math.ceil(n / 6);
+    var ang = (n % 6) * Math.PI / 3;
     var r = 0.01 * ring;
-    return window.L.latLng(LHASA[0] + Math.sin(ang) * r, LHASA[1] + Math.cos(ang) * r * 1.15);
+    return window.L.latLng(base.lat + Math.sin(ang) * r, base.lng + Math.cos(ang) * r * 1.15);
   }
 
   /* 搜索时只保留命中的落点/标注，取景自动框住结果；命中的寺庙不论有无图片/壁画都上图 */
@@ -216,8 +254,7 @@
     var pad = 220;
     var pool = [];
     records.forEach(function (rec) {
-      /* 没填经纬度的寺庙只在搜索命中时以拉萨兜底点出现 */
-      if (!rec.match || (!query && rec.noCoord)) {
+      if (!rec.match) {
         rec.card.classList.add('is-hidden');
         return;
       }
@@ -438,12 +475,21 @@
     cardsEl = UI.el('div', 'temple__cards');
     templeEl.appendChild(cardsEl);
 
-    items.forEach(function (item, i) {
+    indexRegions();
+    var anchorUse = {};
+    items.forEach(function (item) {
       var real = latlngOf(item);
+      var latlng = real;
+      if (!real) {
+        var base = regionPoint(item.regionId) || window.L.latLng(LHASA[0], LHASA[1]);
+        var key = base.lat.toFixed(4) + ',' + base.lng.toFixed(4);
+        var n = anchorUse[key] || 0;
+        anchorUse[key] = n + 1;
+        latlng = n ? ringAround(base, n) : base;
+      }
       var rec = {
         item: item,
-        latlng: real || fallbackLatLng(i),
-        noCoord: !real,
+        latlng: latlng,
         dx: 0, dy: -(CARD_H + TAIL_H), cx: null, cy: null,
         match: templeHit(item)
       };
@@ -509,7 +555,9 @@
         render();
         if (!row) return;
         if (row.lng == null || row.lat == null || row.lng === '' || row.lat === '') {
-          UI.toast('已录入寺庙；尚未填写经纬度，地图暂不显示，搜索寺庙名称可找到');
+          UI.toast(row.regionId
+            ? '已录入寺庙；尚未填写经纬度，按所在地区显示位置'
+            : '已录入寺庙；尚未填写经纬度和地区，默认显示在拉萨附近');
         }
       }
     });
