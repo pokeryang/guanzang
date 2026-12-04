@@ -1189,28 +1189,24 @@
   color: var(--ink-30);
 }
 .profile__empty-grid[hidden] { display: none; }
-/* 底部两枚等宽胶囊：左「加功德 23」、右「退出」（设计稿 组 102） */
+/* 底部两枚等宽胶囊：左「加功德 23」、右「退出」，与详情页底部操作按钮同一套玻璃样式 */
 .profile__foot {
   flex: none;
   margin-top: 32px;
   display: flex;
-  gap: 12px;
+  gap: 16px;
 }
 .profile__merit,
 .profile__logout {
   flex: 1 1 0;
   height: 40px;
-  border-radius: 100px;
+  padding: 9px 0;
+  border-radius: var(--r-pill);
   font-size: 16px;
   line-height: 22px;
   font-weight: 500;
+  transition: background-color var(--dur-2) var(--ease-out), transform var(--dur-2) var(--ease-spring), box-shadow var(--dur-2), border-color var(--dur-2);
 }
-.profile__merit {
-  background: linear-gradient(180deg, rgba(255, 255, 255, .12) 0%, rgba(255, 255, 255, .05) 100%);
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .16), inset 0 1px 0 rgba(255, 255, 255, .2);
-}
-.profile__merit:hover { background: linear-gradient(180deg, rgba(255, 255, 255, .2) 0%, rgba(255, 255, 255, .08) 100%); }
-.profile__merit:active { transform: scale(.97); }
 .profile__merit-ico-wrap { position: relative; display: inline-flex; flex: none; }
 .profile__merit-ico { width: 20px; height: 20px; color: #E3C07C; overflow: visible; }
 .profile__merit-ico .pw-swing,
@@ -1227,11 +1223,12 @@
   z-index: 2;
 }
 .profile__logout {
-  color: var(--ink-80);
+  color: var(--ink);
   background: rgba(0, 0, 0, .45);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .14), inset 0 1px 0 rgba(255, 255, 255, .12);
 }
 .profile__logout:hover { background: rgba(0, 0, 0, .62); }
+.profile__logout:active { background: rgba(0, 0, 0, .7); }
 .profile-edit .modal__panel { width: 580px; }
 
 /* ==========================================================================
