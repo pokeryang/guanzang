@@ -643,9 +643,19 @@
 .morph-ghost {
   position: fixed;
   z-index: 130;
-  object-fit: cover;
+  overflow: hidden;
   pointer-events: none;
   will-change: transform, opacity;
+}
+.morph-ghost__img {
+  position: absolute;
+  left: 0;
+  top: 0;
+  display: block;
+  max-width: none;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 /* 首图就绪前不显示图片操作按钮：入场幽灵图还在飞行时按钮先落在遮罩上会被图盖住，

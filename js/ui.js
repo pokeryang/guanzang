@@ -1283,15 +1283,27 @@
       clip.style.opacity = '';
       return null;
     }
-    var ghost = el('img', 'morph-ghost');
-    ghost.src = src;
+    var ghost = el('div', 'morph-ghost');
+    /* 幽灵图不能再用单张 IMG 铺满：壁画卡片与详情都内缩裁掉 4px 白边，
+       直接铺满会把被裁掉的那圈白边重新露出来。改成容器裁切 + 内层放大 8px，
+       并让裁切量在飞行中从卡片尺度过渡到详情尺度，首尾都与真实图片重合 */
+    var gimg = el('img', 'morph-ghost__img');
+    gimg.src = src;
     /* 幽灵图要沿用卡片上的裁切：剪过长图的卡片靠 object-position 取焦点区域，
        幽灵图缺了它就会先显示原图居中段（看起来像换了一张图），落位后才跳回焦点 */
     if (sourceEl.tagName === 'IMG') {
       var imgStyle = getComputedStyle(sourceEl);
-      ghost.style.objectFit = 'cover';
-      ghost.style.objectPosition = imgStyle.objectPosition || '50% 50%';
+      gimg.style.objectFit = 'cover';
+      gimg.style.objectPosition = imgStyle.objectPosition || '50% 50%';
     }
+    if (mediaBox) {
+      /* 多出 8px 的一半在容器外侧，由 ghost 的 overflow:hidden 裁掉 */
+      gimg.style.left = '-4px';
+      gimg.style.top = '-4px';
+      gimg.style.width = 'calc(100% + 8px)';
+      gimg.style.height = 'calc(100% + 8px)';
+    }
+    ghost.appendChild(gimg);
     ghost.style.left = to.left + 'px';
     ghost.style.top = to.top + 'px';
     ghost.style.width = to.width + 'px';
@@ -1302,10 +1314,20 @@
     var sx = from.width / to.width, sy = from.height / to.height;
     var dx = from.left - to.left, dy = from.top - to.top;
     document.body.classList.add('detail-morphing');
+    var dur = duration || 880;
     var anim = ghost.animate([
       { transform: 'translate3d(' + dx + 'px,' + dy + 'px,0) scale(' + sx + ',' + sy + ')', borderRadius: (radiusFrom / sx) + 'px' },
       { transform: 'translate3d(0,0,0) scale(1,1)', borderRadius: radiusTo + 'px' }
-    ], { duration: duration || 880, easing: MORPH_EASE, fill: 'both' });
+    ], { duration: dur, easing: MORPH_EASE, fill: 'both' });
+    if (mediaBox) {
+      /* 起点按卡片尺度：屏幕上仍是 4px 裁切（local 4/sx），终点是详情里的 4px */
+      var gsx = (to.width + 8 / sx) / (to.width + 8);
+      var gsy = (to.height + 8 / sy) / (to.height + 8);
+      gimg.animate([
+        { transform: 'scale(' + gsx + ',' + gsy + ')' },
+        { transform: 'scale(1,1)' }
+      ], { duration: dur, easing: MORPH_EASE, fill: 'both' });
+    }
     anim.onfinish = function () {
       if (hero) hero.style.opacity = '1';
       ghost.remove();
