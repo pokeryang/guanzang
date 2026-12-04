@@ -55,8 +55,9 @@
   position: relative;
   /* 固定比例容器，不随图片原比例变化；图片在其内完整展示 */
   flex: 0 0 auto;
-  /* 容器比例与原卡片一致：人物 3:4，其余 1:1，打开详情的位移动画不二次变形 */
-  width: min(360px, calc(100% - 96px));
+  /* 容器比例与原卡片一致：人物 3:4，其余 1:1，打开详情的位移动画不二次变形。
+     高度不足时按视口收缩，保证图 + 名称 + 翻页整块能在媒体区上下居中 */
+  width: min(360px, calc(100% - 96px), calc(100vh - 206px));
   aspect-ratio: 1 / 1;
   border-radius: var(--r-lg);
   overflow: hidden;
@@ -65,7 +66,10 @@
   transform: scale(.985);
   transition: opacity var(--dur-3) var(--ease-out) .08s, transform var(--dur-4) var(--ease-out) .08s;
 }
-.detail[data-variant="person"] .detail__hero-clip { aspect-ratio: 3 / 4; }
+.detail[data-variant="person"] .detail__hero-clip {
+  aspect-ratio: 3 / 4;
+  width: min(360px, calc(100% - 96px), calc((100vh - 206px) * .75));
+}
 .detail.is-in .detail__hero-clip { opacity: 1; transform: none; }
 
 .detail__hero {
@@ -133,7 +137,8 @@
   -webkit-backdrop-filter: none;
 }
 .detail.is-turntable .detail__hero-clip {
-  width: min(540px, calc(100% - 96px));
+  /* 转台按视口高度封顶，矮屏也放得下并保持上下居中，不再贴顶裁切 */
+  width: min(540px, calc(100% - 96px), calc((100vh - 150px) * .75));
   border-radius: 0;
   background: transparent;
 }
@@ -1257,12 +1262,14 @@
     overscroll-behavior: contain;
   }
 
-  /* 媒体区高度封顶，图片整体可见；信息面板随内容自然增高，整屏一起滚动 */
+  /* 高度随内容且不低于 56vh；上下内边距对称，图像块在媒体区内上下居中，
+     高瘦图（人物 3:4）也不会超出后被裁 */
   .detail__media {
     width: 100%;
-    height: 56vh;
+    height: auto;
+    min-height: 56vh;
     flex: 0 0 auto;
-    padding: 52px 0 0;
+    padding: 52px 0;
     overflow: hidden;
   }
 
