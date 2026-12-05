@@ -1429,7 +1429,7 @@
     return anim;
   }
 
-  /* 详情图片栅格：手机端左右边距沿用面板内边距，卡间距固定 10，卡宽 96–140 弹性；
+  /* 详情图片栅格：手机端左右边距沿用面板内边距，卡间距固定 10，卡宽 88–140 弹性；
      列数与卡宽按容器实测宽计算，并把卡宽写进 --thumb-w 给「设为主图」胶囊定位 */
   function layoutGalleries(root) {
     if (!root) return;
@@ -1444,7 +1444,7 @@
       }
       var w = g.clientWidth;
       if (!w) continue;
-      var gap = 10, min = 96, max = 140;
+      var gap = 10, min = 88, max = 140;
       var n = Math.max(1, Math.floor((w + gap) / (min + gap)));
       var tw = Math.floor((w - (n - 1) * gap) / n);
       if (tw > max) {
