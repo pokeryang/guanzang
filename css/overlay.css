@@ -1515,6 +1515,22 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .profile-edit .modal__panel { width: 100%; }
 }
 
+/* 折叠屏横持等 800–1023 宽：整体仍是桌面分栏，但画廊/收藏栅格沿用手机规则——
+   间距 10、卡宽 88–140 弹性，列数与卡宽由 JS 按容器实测写入 */
+@media (min-width: 800px) and (max-width: 1023px) {
+  .d-gallery { gap: 10px; }
+  .d-gallery__cell,
+  .d-thumb,
+  .d-thumb__name,
+  .d-thumb__meta { width: 100%; }
+  .d-thumb__img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+  .d-thumb__main { top: calc(var(--thumb-w, 88px) - 26px); }
+  .profile__grid { display: grid; gap: 10px; }
+  .profile-card,
+  .profile-card__name { width: 100%; max-width: none; }
+  .profile-card__img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+}
+
 /* ============================ 封面剪裁 ============================ */
 .cover-edit {
   position: fixed;
