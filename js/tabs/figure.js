@@ -464,6 +464,7 @@
           if (window.PERF && window.PERF.batch) syncRowImgs(r);
         });
         applyStack(0);
+        capRailToIntro();
       }
       placeRailDot();
     });
@@ -481,6 +482,25 @@
     var gap = Math.max(10, Math.min(64, (avail - count * 24) / Math.max(1, count - 1)));
     list.style.setProperty('--rail-gap', gap.toFixed(1) + 'px');
     list.style.top = (h / 2).toFixed(1) + 'px';
+  }
+
+  /* 竖轨与卡片都垂直居中：窄屏上最后一项可能压到卡片简介。
+     间距先按可用高度放宽（CSS 上限 52/56），这里按实际重叠量再收一次 */
+  function capRailToIntro() {
+    var list = railEl && railEl.querySelector('.rail__list');
+    var row = rows[activeIndex];
+    var intro = row && row.el && row.el.querySelector('.figure-card__intro');
+    if (!list || !intro || list.children.length < 2) return;
+    var gap = parseFloat(getComputedStyle(list).rowGap);
+    if (!gap) return;
+    /* 列表居中：间距收 Δg，底部上移 Δg*(n-1)/2，所以按重叠量的 2 倍收 */
+    for (var i = 0; i < 3; i++) {
+      var overlap = list.getBoundingClientRect().bottom + 6 - intro.getBoundingClientRect().top;
+      if (overlap <= 0.5) break;
+      gap = Math.max(10, gap - overlap * 2 / (list.children.length - 1));
+      list.style.setProperty('--rail-gap', gap.toFixed(1) + 'px');
+    }
+    placeRailDot();
   }
 
   /* 身份行按「本体 + 同序副本」两段渲染（见 render），纵向首尾衔接靠副本过渡 */
@@ -649,6 +669,7 @@
         });
       }
       setActive(start, false);
+      capRailToIntro();
 
       bindGesture();
       bindRailResize();

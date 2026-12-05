@@ -116,17 +116,18 @@
     top: -11px;
     bottom: -11px;
   }
-  /* 小屏分类字号与间距一起收紧：16/22→13/18，激活 20/28→16/22；
-     JS 按视口算出的 --rail-gap 上限压到 40，避免窄屏竖轨拉得过长 */
+  /* 小屏分类字号收紧：16/22→13/18，激活 20/28→16/22。
+     间距跟随 fitRail：高度富余时最多 56（再宽最后一项会压到卡片简介），不够时自动压缩 */
   .rail__item { font-size: 13px; line-height: 18px; }
   .rail__item.is-active { font-size: 16px; line-height: 22px; }
-  .rail__list { gap: min(var(--rail-gap, 64px), 40px); }
+  .rail__list { gap: min(var(--rail-gap, 64px), 56px); }
 }
 
 @media (max-width: 479px) {
   .rail__item { font-size: 12px; line-height: 16px; }
   .rail__item.is-active { font-size: 14px; line-height: 19px; }
-  .rail__list { gap: min(var(--rail-gap, 64px), 32px); }
+  /* 12px 这一档行高更矮，留到 52 才不会压到卡片简介 */
+  .rail__list { gap: min(var(--rail-gap, 64px), 52px); }
 }
 
 /* ============================== 教派 tab ============================== */
@@ -501,15 +502,16 @@
   top: 0;
   display: block;
   text-align: left;
-  width: 144px;
-  height: 224px;
+  /* 卡宽由 JS 按视口写入：桌面 144；手机 130–200 弹性，边距 20 / 间距 12 固定 */
+  width: var(--mural-w, 144px);
+  height: calc(var(--mural-w, 144px) + 80px);
   /* 位移用 transform 交给合成层，滚动与筛选重排都不触发布局 */
   backface-visibility: hidden;
 }
 .mural-card__media {
   display: block;
-  width: 144px;
-  height: 144px;
+  width: 100%;
+  height: var(--mural-w, 144px);
   border-radius: var(--r-md);
   overflow: hidden;
   background: #101010;

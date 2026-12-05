@@ -1428,6 +1428,16 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   /* 图像放大层原本只铺左侧一半，手机改成整屏；自己接管拖动，不让页面滚动抢手势 */
   .detail-zoom { width: 100%; touch-action: none; }
 
+  /* 详情图片：左右边距沿用面板 24，卡间距固定 10，卡宽由 JS 按容器算 96–140 弹性；
+     名称/副标题限在卡宽内省略。--thumb-w 同时用于压住缩略图下沿的「设为主图」胶囊 */
+  .d-gallery { gap: 10px; }
+  .d-gallery__cell,
+  .d-thumb,
+  .d-thumb__name,
+  .d-thumb__meta { width: 100%; }
+  .d-thumb__img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
+  .d-thumb__main { top: calc(var(--thumb-w, 96px) - 26px); }
+
   /* 关闭按钮常驻视口右上角，避免落到 800px 画布之外 */
   .detail__close {
     position: fixed;

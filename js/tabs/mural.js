@@ -27,24 +27,27 @@
   var barTop = 0;
 
   var TOP = 120;
-  var CARD_W = 144;
+  var CARD_W = 144;               /* 桌面/平板卡宽（设计稿） */
   var GAP_X = 48;
   var PITCH_X = CARD_W + GAP_X;   /* 192，大/中屏按固定间距算列数 */
-  var PITCH_Y = 272;
+  var CARD_TEXT_H = 80;           /* 卡内文字区：名称 16+22、字段 8+34 */
+  var GAP_Y = 48;                 /* 行间距（与设计稿一致） */
+  /* 手机：左右边距 20、卡片间距 12 固定，卡宽随视口弹性，限制在这个区间 */
+  var PHONE_SIDE = 20;
+  var PHONE_GAP = 12;
+  var PHONE_CARD_MIN = 130;
+  var PHONE_CARD_MAX = 200;
   /* 左右安全边距：大屏 120 起（居中后余量自然更大）；800–1099 画布即视口宽、
-     按 48 间距铺满；手机（<800）画布收成视口宽，安全边距目标 56，
-     一行放不下时先压列间距、再把边距收到 20 多放一列，不再横向滑动 */
+     按 48 间距铺满；手机（<800）画布收成视口宽，边距固定 20、列间距固定 12 */
   var SIDE_LG = 120;
   var SIDE_MD = 40;
   var SIDE_SM = 56;
-  var MIN_GAP_SM = 16;   /* 手机列间距下限：为多放一列可以把 48 压到 16 */
-  var MIN_SIDE_SM = 20;  /* 手机边距下限：为在 390/375 宽放下两列，边距最多收到这里 */
   var SIDE_BREAK = 1100;
   var PHONE_BREAK = 800;
   function isPhone() { return window.innerWidth < PHONE_BREAK; }
   function sideMargin() {
     if (window.innerWidth >= SIDE_BREAK) return SIDE_LG;
-    return isPhone() ? SIDE_SM : SIDE_MD;
+    return isPhone() ? PHONE_SIDE : SIDE_MD;
   }
 
   /* ------------------------------ 数据映射 ------------------------------ */
@@ -125,7 +128,7 @@
     var f = UI.coverFocus(item);
     var media = f
       ? '<span class="mural-card__media"><img alt="" decoding="async" style="object-position:' +
-          UI.esc(UI.focusPos(f, 1)) + '" data-src="' + UI.esc(UI.coverSrc(f, 144)) + '"></span>'
+          UI.esc(UI.focusPos(f, 1)) + '" data-src="' + UI.esc(UI.coverSrc(f, Math.round(gridW))) + '"></span>'
       : '<span class="mural-card__media"><img alt="" decoding="async" data-src="' + UI.esc(UI.cardImage(item)) + '"></span>';
 
     return media +
@@ -323,39 +326,37 @@
     root.appendChild(batchBar);
   }
 
-  /* 当前列数 / 列间距 / 画布宽。手机端优先保两列（一屏看全），
-     边距从 56 往下让、列间距从 48 往下压到 16；实在放不下才单列居中 */
+  /* 当前列数 / 列间距 / 卡宽 / 画布宽。手机端边距 20、列间距 12 固定，
+     卡宽按可用宽弹性并限制在 130–200；宽到能放下更多列时自动增列 */
   var gridGap = GAP_X;
+  var gridW = CARD_W;
+  function pitchY() { return gridW + CARD_TEXT_H + GAP_Y; }
 
   function metrics() {
     var viewW = (scrollEl && scrollEl.clientWidth) || 1440;
-    var cols, gap;
+    var cols, gap, w = CARD_W;
     if (isPhone()) {
-      cols = Math.max(1, Math.floor((viewW - MIN_SIDE_SM * 2 + MIN_GAP_SM) / (CARD_W + MIN_GAP_SM)));
-      if (cols < 2) {
-        gridGap = GAP_X;
-        return { cols: 1, gap: GAP_X, width: CARD_W };
-      }
-      var spare = viewW - cols * CARD_W;
-      var side = Math.min(SIDE_SM, Math.floor((spare - MIN_GAP_SM * (cols - 1)) / 2));
-      if (side < MIN_SIDE_SM) side = MIN_SIDE_SM;
-      gap = Math.min(GAP_X, Math.floor((spare - side * 2) / (cols - 1)));
-      if (gap < MIN_GAP_SM) gap = MIN_GAP_SM;
+      cols = Math.max(1, Math.floor((viewW - PHONE_SIDE * 2 + PHONE_GAP) / (PHONE_CARD_MIN + PHONE_GAP)));
+      w = Math.floor((viewW - PHONE_SIDE * 2 - (cols - 1) * PHONE_GAP) / cols);
+      if (w > PHONE_CARD_MAX) w = PHONE_CARD_MAX;
+      if (w < PHONE_CARD_MIN) w = PHONE_CARD_MIN;
+      gap = PHONE_GAP;
     } else {
       var avail = Math.max(CARD_W, viewW - sideMargin() * 2);
       cols = Math.max(1, Math.floor((avail + GAP_X) / PITCH_X));
       gap = GAP_X;
     }
     gridGap = gap;
-    return { cols: cols, gap: gap, width: cols * CARD_W + (cols - 1) * gap };
+    gridW = w;
+    return { cols: cols, gap: gap, width: cols * w + (cols - 1) * gap, cardW: w };
   }
   function colsFor() { return metrics().cols; }
 
   function place(rec, index, cols) {
     var c = index % cols;
     var r = Math.floor(index / cols);
-    var x = c * (CARD_W + gridGap);
-    var y = TOP + r * PITCH_Y;
+    var x = c * (gridW + gridGap);
+    var y = TOP + r * pitchY();
     if (window.PERF && window.PERF.flat) {
       rec.el.style.transform = '';
       rec.el.style.left = x + 'px';
@@ -373,9 +374,10 @@
     var m = metrics();
     var cols = m.cols;
     var maxY = 0;
+    plane.style.setProperty('--mural-w', m.cardW + 'px');
     list.forEach(function (rec, i) {
       place(rec, i, cols);
-      maxY = Math.max(maxY, TOP + rec.r * PITCH_Y + 224);
+      maxY = Math.max(maxY, TOP + rec.r * pitchY() + m.cardW + CARD_TEXT_H);
     });
     plane.style.width = m.width + 'px';
     plane.style.height = (maxY + 200) + 'px';
@@ -392,6 +394,7 @@
   var mountedRows = {};    /* 行号 -> [rec]，窗口内已挂载的行 */
   var viewCols = 0;
   var viewGap = 0;         /* 当前已挂载卡片用的列间距，resize 后用它判断要不要重挂 */
+  var viewCardW = 0;       /* 当前已挂载卡片用的卡宽（手机随视口弹性） */
   var scrollRaf = 0;
 
   function isBatch() { return !!(window.PERF && window.PERF.batch); }
@@ -400,9 +403,11 @@
     var m = metrics();
     viewCols = m.cols;
     viewGap = m.gap;
+    viewCardW = m.cardW;
     var rows = Math.ceil(visibleItems.length / m.cols);
+    plane.style.setProperty('--mural-w', m.cardW + 'px');
     plane.style.width = m.width + 'px';
-    plane.style.height = (TOP + rows * PITCH_Y + 152) + 'px';
+    plane.style.height = (TOP + rows * pitchY() + 152) + 'px';
     syncBarSoon();
   }
 
@@ -453,8 +458,8 @@
     var rows = Math.ceil(visibleItems.length / cols);
     var scrollTop = scrollEl ? scrollEl.scrollTop : 0;
     var viewH = scrollEl ? scrollEl.clientHeight : 0;
-    var first = Math.floor((scrollTop - TOP) / PITCH_Y) - OVERSCAN_ROWS;
-    var last = Math.floor((scrollTop + viewH - TOP) / PITCH_Y) + OVERSCAN_ROWS;
+    var first = Math.floor((scrollTop - TOP) / pitchY()) - OVERSCAN_ROWS;
+    var last = Math.floor((scrollTop + viewH - TOP) / pitchY()) + OVERSCAN_ROWS;
     if (first < 0) first = 0;
     if (last > rows - 1) last = rows - 1;
     Object.keys(mountedRows).forEach(function (k) {
@@ -624,7 +629,7 @@
     if (!isBatch()) { applyViewAll(); return; }
     if (!visibleItems.length) { syncFilterClip(); syncBarSoon(); return; }
     var m = metrics();
-    if (m.cols !== viewCols || m.gap !== viewGap) {
+    if (m.cols !== viewCols || m.gap !== viewGap || m.cardW !== viewCardW) {
       unmountAll();
       plane.innerHTML = '';
       setPlaneSize();
@@ -663,6 +668,16 @@
   function openFilterMenu() {
     if (!filterToggle) return;
     if (filterMenu) { closeFilterMenu(); return; }
+    /* 筛选菜单与搜索下拉互斥：已有下拉先退场，再出新菜单，避免两层浮层叠在一起 */
+    if (UI.closeDropdown && UI.closeDropdown()) {
+      setTimeout(buildFilterMenu, 180);
+    } else {
+      buildFilterMenu();
+    }
+  }
+
+  function buildFilterMenu() {
+    if (!filterToggle || filterMenu) return;
     var pop = UI.el('div', 'filter-menu');
     defs().forEach(function (def) {
       if (def.key === 'person') withOther(def, countOf(function (m) { return !personIdsOf(m).length; }));
@@ -958,6 +973,7 @@
       visibleItems = [];
       viewCols = 0;
       viewGap = 0;
+      viewCardW = 0;
       scrollRaf = 0;
       plane = null;
       emptyNode = null;

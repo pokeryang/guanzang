@@ -184,7 +184,7 @@
   var curOpts = null;
 
   function closeDropdown() {
-    if (!curPop) return;
+    if (!curPop) return false;
     var pop = curPop;
     var opts = curOpts;
     curPop = null;
@@ -195,6 +195,7 @@
       if (pop.parentNode) pop.parentNode.removeChild(pop);
     }, 180);
     if (opts && opts.onClose) opts.onClose();
+    return true;
   }
 
   function norm(s) {
@@ -400,6 +401,7 @@
       var img = $('#detailHero');
       var f = detailFocus(mediaSrc());
       if (img && f) img.style.objectPosition = focusPos(f, heroAspect(img));
+      layoutGalleries($('#detail'));
     }
   });
 
@@ -1008,6 +1010,9 @@
     if (!z.el || !z.open) return;
     z.open = false;
     z.drag = null;
+    /* 记录关闭时刻：触摸抬起后系统补发的合成 click 会落到放大层下面的首图，
+       若不拦住会把刚关掉的放大层立刻又打开 */
+    z.closedAt = Date.now();
     z.el.classList.remove('is-open', 'is-panning');
     z.el.setAttribute('aria-hidden', 'true');
   }
@@ -1071,7 +1076,12 @@
       ov.classList.remove('is-panning');
       /* 手机上轻点的抖动常超过 6px，阈值放宽到 22，否则点空白退不出放大 */
       var slop = e && e.pointerType === 'touch' ? 22 : 6;
-      if (d.moved < slop) closeHeroZoom();
+      if (d.moved >= slop) return;
+      /* 点在图片本身不退出，只有点图片之外的空白才关闭 */
+      var r = z.img.getBoundingClientRect();
+      if (e && e.clientX >= r.left && e.clientX <= r.right &&
+          e.clientY >= r.top && e.clientY <= r.bottom) return;
+      closeHeroZoom();
     }
     ov.addEventListener('pointerup', endDrag);
     ov.addEventListener('pointercancel', function () {
@@ -1088,6 +1098,8 @@
     clip.addEventListener('click', function (e) {
       if (!detail.open) return;
       if (detail.turntable) return;
+      /* 刚点空白关掉放大时，合成 click 会落到首图上，忽略它，避免放大层被立刻重开 */
+      if (heroZoom.closedAt && Date.now() - heroZoom.closedAt < 450) return;
       if (!$('#detailHero').getAttribute('src')) return;
       e.preventDefault();
       openHeroZoom();
@@ -1417,6 +1429,34 @@
     return anim;
   }
 
+  /* 详情图片栅格：手机端左右边距沿用面板内边距，卡间距固定 10，卡宽 96–140 弹性；
+     列数与卡宽按容器实测宽计算，并把卡宽写进 --thumb-w 给「设为主图」胶囊定位 */
+  function layoutGalleries(root) {
+    if (!root) return;
+    var galleries = root.querySelectorAll('.d-gallery');
+    var phone = window.innerWidth < 800;
+    for (var i = 0; i < galleries.length; i++) {
+      var g = galleries[i];
+      if (!phone) {
+        g.style.gridTemplateColumns = '';
+        g.style.removeProperty('--thumb-w');
+        continue;
+      }
+      var w = g.clientWidth;
+      if (!w) continue;
+      var gap = 10, min = 96, max = 140;
+      var n = Math.max(1, Math.floor((w + gap) / (min + gap)));
+      var tw = Math.floor((w - (n - 1) * gap) / n);
+      if (tw > max) {
+        var tw2 = Math.floor((w - n * gap) / (n + 1));
+        if (tw2 >= min) { n += 1; tw = tw2; }
+        if (tw > max) tw = max;
+      }
+      g.style.gridTemplateColumns = 'repeat(' + n + ', ' + tw + 'px)';
+      g.style.setProperty('--thumb-w', tw + 'px');
+    }
+  }
+
   function blockHTML(b) {
     if (b.type === 'text') {
       return '<div class="d-block"><div class="d-label">' + esc(b.label) + '</div><p class="d-text">' + (b.html || esc(b.value || '—')) + '</p></div>';
@@ -1605,6 +1645,7 @@
         '<h1 class="d-title">' + esc(opts.title || '') + '</h1>' +
       '</div>' +
       (opts.blocks || []).filter(Boolean).map(blockHTML).filter(Boolean).join('');
+    layoutGalleries(panel);
 
     hideThumbTip();
 
