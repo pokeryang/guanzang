@@ -251,6 +251,8 @@
         openEntity(current());
       });
     });
+    /* 手机端收藏栅格与详情画廊同一套：按容器实测列数列宽（间距 10、卡宽 88–140） */
+    if (UI.layoutGalleries) UI.layoutGalleries(root);
   }
 
   function render() {

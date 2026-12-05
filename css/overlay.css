@@ -1489,6 +1489,12 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .profile__main { margin-top: 24px; }
   .profile__tabs { gap: 24px; }
   .profile__foot { margin-top: 24px; }
+  /* 收藏栅格与详情画廊同一套手机规则：间距 10、卡宽 88–140 弹性，
+     列数与卡宽由 JS（layoutGalleries）按容器实测写入 */
+  .profile__grid { display: grid; gap: 10px; }
+  .profile-card,
+  .profile-card__name { width: 100%; max-width: none; }
+  .profile-card__img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
   /* 关闭按钮常驻视口右上角 */
   .profile__close {
     position: fixed;

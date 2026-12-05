@@ -403,6 +403,8 @@
       if (img && f) img.style.objectPosition = focusPos(f, heroAspect(img));
       layoutGalleries($('#detail'));
     }
+    var prof = $('#profile');
+    if (prof && prof.getAttribute('aria-hidden') === 'false') layoutGalleries(prof);
   });
 
   /* ============================== DETAIL =============================== */
@@ -1429,11 +1431,12 @@
     return anim;
   }
 
-  /* 详情图片栅格：手机端左右边距沿用面板内边距，卡间距固定 10，卡宽 88–140 弹性；
-     列数与卡宽按容器实测宽计算，并把卡宽写进 --thumb-w 给「设为主图」胶囊定位 */
+  /* 图片栅格（详情画廊与个人主页收藏同一套）：手机端左右边距沿用容器内边距，
+     卡间距固定 10，卡宽 88–140 弹性；列数与卡宽按容器实测宽计算，
+     并把卡宽写进 --thumb-w 给「设为主图」胶囊定位 */
   function layoutGalleries(root) {
     if (!root) return;
-    var galleries = root.querySelectorAll('.d-gallery');
+    var galleries = root.querySelectorAll('.d-gallery, .profile__grid');
     var phone = window.innerWidth < 800;
     for (var i = 0; i < galleries.length; i++) {
       var g = galleries[i];
@@ -2483,6 +2486,7 @@
     coverFocusOfUrl: coverFocusOfUrl, focusImage: focusImage,
     placeholder: PLACEHOLDER,
     openDetail: openDetail, closeDetail: closeDetail, openRelated: openRelated, refLinks: refLinks, isDetailOpen: function () { return detail.open; },
+    layoutGalleries: layoutGalleries,
     confirm: askConfirm,
     openForm: openModal,
     openBatch: openBatch,
