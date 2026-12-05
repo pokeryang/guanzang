@@ -274,8 +274,8 @@
   .sect-stat abbr, .sect-stat b { font-size: 13px; line-height: 18px; }
 }
 
-/* 仅手机竖屏走竖排正方形（pad / pad mini 竖屏高度 > 999，仍走上面的横排） */
-@media (max-width: 799px) and (max-height: 999px), (max-width: 599px) {
+/* 竖排正方形只给窄屏手机（宽度 ≤ 599）；折叠屏内屏 626、pad / pad mini 等仍走上面的横排 */
+@media (max-width: 599px) {
   /* 首卡距顶 40px；轨道底色压成纯黑，2px 间隙不再透出浅灰缝 */
   .sect__track {
     flex-direction: column;
