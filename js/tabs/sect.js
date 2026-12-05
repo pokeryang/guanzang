@@ -108,6 +108,8 @@
         onDrag: function (dx) { track.scrollLeft -= dx; }
       });
       track.addEventListener('wheel', function (e) {
+        /* 手机竖排时交回浏览器原生纵向滚动；只有横向可滚才把滚轮转成横滑 */
+        if (track.scrollWidth <= track.clientWidth + 1) return;
         if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
           track.scrollLeft += e.deltaY;
           e.preventDefault();

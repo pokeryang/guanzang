@@ -260,12 +260,22 @@
   .sect-stat { width: auto !important; }
 }
 
-/* 手机：教派卡按视口收窄（最多 320，窄屏 60vw），与桌面最窄档 320 对齐，
-   跨 800 时卡宽不跳；
-   对应收小卡内边距、名称与字段，避免三列统计挤出卡片 */
+/* 手机：改为竖排正方形卡——卡宽撑满屏宽、高随宽度，上下滚动，卡片间距沿用 2px；
+   文字字号与底部间距保持原有手机档位（正文仍贴卡底） */
 @media (max-width: 799px) {
   body[data-tab="sect"] { min-width: 0; }
-  .sect-card { flex-basis: min(320px, 60vw); width: min(320px, 60vw); }
+  .sect__track {
+    flex-direction: column;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .sect-card {
+    flex: 0 0 auto;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 1 / 1;
+  }
   .sect-card__body { left: 20px; right: 20px; bottom: 56px; gap: 12px; }
   .sect-card__name { font-size: 24px; line-height: 34px; }
   .sect-card__stats { gap: 16px; }
