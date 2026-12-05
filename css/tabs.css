@@ -281,7 +281,6 @@
     flex-direction: column;
     overflow-x: hidden;
     overflow-y: auto;
-    -webkit-overflow-scrolling: touch;
     padding-top: 40px;
     background: #000;
   }
@@ -432,10 +431,11 @@
   scrollbar-width: none;
 }
 .mural::-webkit-scrollbar { display: none; }
-/* 手机：壁画 / 历史按可见视口排版，body 不再撑到 800，一屏放得下，不用右滑 */
+/* 手机：壁画 / 历史 / 寺庙按可见视口排版，body 不再撑到 800，一屏放得下，不用右滑 */
 @media (max-width: 799px) {
   body[data-tab="mural"],
-  body[data-tab="history"] { min-width: 0; }
+  body[data-tab="history"],
+  body[data-tab="temple"] { min-width: 0; }
 }
 .mural__plane {
   position: relative;

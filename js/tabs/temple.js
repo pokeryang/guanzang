@@ -26,6 +26,9 @@
   var CARD_W = 120;
   var CARD_H = 175;
   var TAIL_H = 30;     /* 卡片朝向落点一侧伸出的三角切图高度 */
+  /* 透明 GIF：卡片图只给当前标注集合挂 src，移出集合立即摘掉释放解码位图。
+     iPhone Safari 整页解码位图有硬上限，173 张卡一次性下发会直接把进程杀掉 */
+  var BLANK_SRC = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
   var GLOBAL_VIEW = [29.65, 89.6, 7];
   /* 未填经纬度且无从按地区定位时，默认落在拉萨 */
   var LHASA = [29.65, 91.13];
@@ -233,6 +236,13 @@
     node.style.transform = 'translate3d(' + x + 'px,' + y + 'px,0)';
   }
 
+  function setCardImg(rec, on) {
+    var img = rec.img;
+    if (!img) return;
+    var want = on ? img.getAttribute('data-src') : BLANK_SRC;
+    if (img.getAttribute('src') !== want) img.setAttribute('src', want);
+  }
+
   /* 154 座寺庙：按当前 zoom 的世界像素网格抽稀，避免标注卡/名称在低缩放级挤成一团。
      网格与排序只依赖世界坐标/id，平移时选中的卡片稳定不跳 */
   function thin(list, cellW, cellH, maxN) {
@@ -268,6 +278,7 @@
     records.forEach(function (rec) {
       if (!rec.match) {
         rec.card.classList.add('is-hidden');
+        setCardImg(rec, false);
         return;
       }
       var p = map.latLngToContainerPoint(rec.latlng);
@@ -291,9 +302,11 @@
     records.forEach(function (rec) {
       if (cardSet.indexOf(rec) < 0) {
         rec.card.classList.add('is-hidden');
+        setCardImg(rec, false);
         return;
       }
       rec.card.classList.remove('is-hidden');
+      setCardImg(rec, true);
       rec.card.classList.toggle('is-flip', !!rec.flip);
       /* 直接跟随落点：不在绘制时二次钳位，避免平移后多张卡被钉在同一侧边互相叠压 */
       var x = rec.ax + rec.dx;
@@ -324,7 +337,7 @@
         '<span class="temple-card__year"><span>修建时间：</span><b>' + UI.esc(year) + '</b></span>' +
       '</span>' +
       '<span class="temple-card__frame">' +
-        '<img class="temple-card__img" alt="" loading="lazy" decoding="async" src="' + UI.esc(fi.src) + '"' +
+        '<img class="temple-card__img" alt="" decoding="async" src="' + BLANK_SRC + '" data-src="' + UI.esc(fi.src) + '"' +
           (fi.pos ? ' style="object-position:' + UI.esc(fi.pos) + '"' : '') + '>' +
         /* 设计稿尾部切图：三角形突出于图框外，尖端指向落点 */
         '<span class="temple-card__tail"></span>' +
@@ -336,8 +349,9 @@
     btn.type = 'button';
     btn.setAttribute('aria-label', rec.item.name);
     btn.innerHTML = cardHTML(rec.item);
+    rec.img = btn.querySelector('.temple-card__img');
     btn.addEventListener('click', function () {
-      openDetail(rec.item, btn.querySelector('.temple-card__img'));
+      openDetail(rec.item, rec.img);
     });
     return btn;
   }
@@ -446,9 +460,12 @@
       return;
     }
     var bounds = window.L.latLngBounds(pts);
+    /* 桌面 200px 留白给标注卡让位；屏宽不足 800（手机/小平板已取消 800 最小宽）
+       时左右各 200 会超过屏宽，Leaflet 会算出异常比例尺，按真实屏宽收窄 */
+    var narrow = map.getSize().x < 800;
     map.fitBounds(bounds, {
-      paddingTopLeft: [200, 200],
-      paddingBottomRight: [200, 180],
+      paddingTopLeft: narrow ? [24, 110] : [200, 200],
+      paddingBottomRight: narrow ? [24, 90] : [200, 180],
       maxZoom: 11,
       animate: !!animate
     });
