@@ -164,7 +164,8 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  transform: translateZ(0) scale(1);
+  /* 轻微放大裁掉封面自带的白色描边（甲方原图上下各有约 9px 白边），2% 肉眼无感 */
+  transform: translateZ(0) scale(1.02);
   transition: transform .8s var(--ease-out), filter var(--dur-2);
   will-change: transform;
 }
@@ -260,27 +261,41 @@
   .sect-stat { width: auto !important; }
 }
 
-/* 手机：改为竖排正方形卡——卡宽撑满屏宽、高随宽度，上下滚动，卡片间距沿用 2px；
-   文字字号与底部间距保持原有手机档位（正文仍贴卡底） */
+/* 手机（竖屏）：改为竖排正方形卡——卡宽撑满屏宽、高随宽度，上下滚动，卡片间距沿用 2px；
+   文字字号与底部间距保持原有手机档位（正文仍贴卡底）。
+   同时用高度条件排除 pad / pad mini 等中小屏，它们保持横排（见下方独立媒体查询） */
 @media (max-width: 799px) {
   body[data-tab="sect"] { min-width: 0; }
+  .sect-card { flex-basis: min(320px, 60vw); width: min(320px, 60vw); }
+  .sect-card__body { left: 20px; right: 20px; bottom: 56px; gap: 12px; }
+  .sect-card__name { font-size: 24px; line-height: 34px; }
+  .sect-card__stats { gap: 16px; }
+  .sect-stat { width: auto !important; }
+  .sect-stat abbr, .sect-stat b { font-size: 13px; line-height: 18px; }
+}
+
+/* 仅手机竖屏走竖排正方形（pad / pad mini 竖屏高度 > 999，仍走上面的横排） */
+@media (max-width: 799px) and (max-height: 999px), (max-width: 599px) {
+  /* 首卡距顶 40px；轨道底色压成纯黑，2px 间隙不再透出浅灰缝 */
   .sect__track {
     flex-direction: column;
     overflow-x: hidden;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
+    padding-top: 40px;
+    background: #000;
   }
   .sect-card {
     flex: 0 0 auto;
     width: 100%;
     height: auto;
     aspect-ratio: 1 / 1;
+    background: #000;
   }
-  .sect-card__body { left: 20px; right: 20px; bottom: 56px; gap: 12px; }
-  .sect-card__name { font-size: 24px; line-height: 34px; }
-  .sect-card__stats { gap: 16px; }
-  .sect-stat { width: auto !important; }
-  .sect-stat abbr, .sect-stat b { font-size: 13px; line-height: 18px; }
+  /* 竖排只要下边渐变，顶部正常露出图像 */
+  .sect-card__veil {
+    background: linear-gradient(180deg, rgba(0, 0, 0, 0) 35%, rgba(0, 0, 0, .55) 62%, #000 92%);
+  }
 }
 
 /* 小手机（卡宽 < 300）：标题/字段与卡内边距再压一档 */
