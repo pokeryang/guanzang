@@ -2229,7 +2229,7 @@
     body.innerHTML = '';
 
     fields.forEach(function (f) {
-      var row = el('div', 'form-row' + (f.type === 'textarea' || f.type === 'images' ? ' form-row--tall' : ''));
+      var row = el('div', 'form-row' + (f.type === 'textarea' || f.type === 'images' ? ' form-row--tall' : '') + (f.type === 'images' ? '' : ' form-row--inline'));
       var label = '<label class="form-row__label' + (f.required ? ' is-req' : '') + '">' + esc(f.label) + '</label>';
       var value = item ? item[f.key] : '';
       if (value == null && item) {
@@ -2419,7 +2419,7 @@
     var body = $('#modalBody');
     body.innerHTML = '';
     (opts.fields || []).forEach(function (f) {
-      var row = el('div', 'form-row');
+      var row = el('div', 'form-row form-row--inline');
       row.innerHTML = '<label class="form-row__label">' + esc(f.label) + '</label>' +
         dropdownHTML({ key: f.key, placeholder: f.placeholder || '不修改' }, f.options || [], '');
       body.appendChild(row);

@@ -436,6 +436,7 @@ body.is-booting .nav__glider { transition: none; }
 /* 头部与底部按钮固定，中间表单区在高度不足时自身滚动 */
 .modal__body.auth-body { margin-top: 32px; }
 .auth-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -443,13 +444,18 @@ body.is-booting .nav__glider { transition: none; }
 }
 .auth-row:last-of-type { margin-bottom: 0; }
 .auth-row[hidden] { display: none; }
+/* 标签移入输入框左侧：输入框占满整行，标签 12px、值 92px 起，与录入弹窗一致 */
 .auth-row__label {
-  width: 56px;
-  flex: none;
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 1;
   font-size: 14px;
   line-height: 20px;
   color: var(--ink);
   white-space: nowrap;
+  pointer-events: none;
 }
 .auth-row__label i { font-style: normal; color: var(--req); }
 .auth-input { position: relative; display: block; flex: 1 1 auto; min-width: 0; }
@@ -459,7 +465,7 @@ body.is-booting .nav__glider { transition: none; }
   border: 1px solid transparent;
   border-radius: var(--r-sm);
   background: rgba(0, 0, 0, .5);
-  padding: 11px 12px;
+  padding: 11px 12px 11px 92px;
   font-size: 14px;
   line-height: 18px;
   color: var(--ink);
