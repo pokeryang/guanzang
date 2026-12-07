@@ -1031,7 +1031,9 @@
     var hint = el('span', 'detail-zoom__hint', '滚轮缩放 · 拖动查看 · 点击空白退出');
     ov.appendChild(img);
     ov.appendChild(hint);
-    $('#detail').appendChild(ov);
+    /* 放大层挂在媒体区里：宽高直接跟随左栏（手机上就是上方图片区），
+       永远不会盖到右侧信息面板；点击空白关闭仍由 #detail 的 allow 列表放行 */
+    $('#detailMedia').appendChild(ov);
     z.el = ov;
     z.img = img;
 

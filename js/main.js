@@ -359,9 +359,18 @@
     if (enterLabel) enterLabel.textContent = UI.entityEnter(meta.entity);
   }
 
-  /* 双指缩放只允许出现在地图内：其余 tab / 详情 / 弹窗一律阻止整页缩放 */
+  /* 双指缩放只允许组件内部自己处理：寺庙地图（Leaflet）与人物 3D 转台。
+     其余任何页面 / 任何端都不允许浏览器缩放整页。 */
   function pinchAllowed(target) {
     return current === 'temple' && !!(target && target.closest && target.closest('.temple'));
+  }
+  function componentPinchAllowed(target) {
+    if (!target || !target.closest) return false;
+    /* 地图：Leaflet 用 touch 事件自己算捏合缩放（容器已 touch-action:none） */
+    if (target.closest('.temple__map-view, .leaflet-container')) return true;
+    /* 人物 3D 转台：两指距离缩放模型，同样自己接管 */
+    if (target.closest('.detail__hero-clip') && target.closest('.detail.is-turntable')) return true;
+    return false;
   }
 
   /* 手机 tap 兜底：手指轻点常带 10~30px 抖动，越过浏览器 ~10px 的 tap 阈值后
@@ -429,6 +438,14 @@
         e.preventDefault();  /* Safari 手势缩放一律拦下：地图的双指缩放由 Leaflet 触摸事件处理，不靠页面缩放 */
       }, { passive: false });
     });
+    /* iOS Safari 会忽略 user-scalable=no，gesture* 在个别版本也不可靠：
+       两指及以上的 touchmove 直接拦掉默认行为（必须 passive:false 才拦得住），
+       只放行地图与 3D 转台这类自己处理捏合的组件 */
+    document.addEventListener('touchmove', function (e) {
+      if (!e.touches || e.touches.length < 2) return;
+      if (componentPinchAllowed(e.target)) return;
+      if (e.cancelable) e.preventDefault();
+    }, { capture: true, passive: false });
   }
 
   /* 防保存：屏蔽图片/视频的右键菜单与拖拽；截图、录屏、开发者工具无法从网页侧阻止 */

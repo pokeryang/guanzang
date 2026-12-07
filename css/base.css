@@ -65,6 +65,10 @@ html, body {
      这里锁定为设计尺寸，保持 1 设计 px = 1 CSS px */
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
+  /* 任何页面、任何端都禁止双指缩放整页（滚动照常）：
+     地图 / 3D 转台 / 放大层在各自组件上用 touch-action:none 自行接管手势，
+     交集后仍是 none，不受这里影响 */
+  touch-action: pan-x pan-y;
 }
 /* 视口比设计稿窄时横向可滚，不做缩小 */
 html { overflow-x: auto; overflow-y: hidden; }

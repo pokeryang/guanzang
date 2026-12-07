@@ -7,6 +7,12 @@
 
 /* ============================== 详情浮层 ============================== */
 
+/* 浮层内同样禁止双指缩放整页；滚动仍可用。放大层 / 3D 转台用 touch-action:none 自行接管 */
+.detail,
+.profile,
+.modal,
+.confirm { touch-action: pan-x pan-y; }
+
 .detail {
   position: absolute;
   inset: 0;
@@ -14,8 +20,8 @@
   display: flex;
   justify-content: space-between;
   background: rgba(0, 0, 0, .5);
-  backdrop-filter: blur(100px);
-  -webkit-backdrop-filter: blur(100px);
+  /* 浮层自身不带 filter：否则会为关闭键这种 position:fixed 子元素创建包含块，
+     手机端滚动时按钮会被一起卷走。虚化交给 ::before（见下） */
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -26,6 +32,18 @@
   visibility: visible;
   pointer-events: auto;
   transition: opacity var(--dur-3) var(--ease-out), visibility 0s;
+}
+/* 整层背景虚化：固定定位，浮层内容（含手机端整屏滚动）滚走时依然铺满视口；
+   不随内容滚动，也不会像曾放在浮层本身上的 filter 那样破坏子元素的 fixed */
+.detail::before,
+.profile::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  backdrop-filter: blur(100px);
+  -webkit-backdrop-filter: blur(100px);
 }
 
 /* ---------- 左侧媒体区（720 / 50%） ---------- */
@@ -258,20 +276,19 @@
 .detail__fav:hover span { opacity: .9; }
 .detail__fav:active { transform: scale(.96); }
 
-/* 点击左侧图像进入全区域放大：滚轮缩放 / 拖动平移 / 点击空白退出 */
+/* 点击左侧图像进入放大：容器就是整块媒体区（桌面/折叠屏横持为左栏，手机为上方图片区），
+   既不会伸进右侧信息面板，也不会被首图卡片的尺寸限制。滚轮缩放 / 拖动平移 / 点击空白退出 */
 .detail:not([data-variant="person"]) .detail__hero-clip { cursor: zoom-in; }
 .detail-zoom {
   position: absolute;
-  left: 0;
-  top: 0;
-  bottom: 0;
-  width: 50%;
+  inset: 0;
   z-index: 6;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
-  background: rgba(0, 0, 0, .45);
+  touch-action: none;
+  background: rgba(0, 0, 0, .88);
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -1019,8 +1036,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   display: flex;
   justify-content: space-between;
   background: rgba(0, 0, 0, .7);
-  backdrop-filter: blur(100px);
-  -webkit-backdrop-filter: blur(100px);
+  /* 同详情：虚化交给固定定位的 ::before，浮层本身不带 filter，关闭键才能在手机上常驻 */
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
@@ -1170,6 +1186,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   align-items: flex-start;
   justify-content: space-between;
   gap: 24px;
+  /* 关闭键绝对定位在右栏右上角后，给昵称留出它的宽度，避免长名字压到按钮下 */
+  padding-right: 24px;
 }
 .profile__ident { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 /* 用户名 + 紧贴其后的编辑铅笔（与「批量修改」用同一 #i-edit） */
@@ -1210,15 +1228,20 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* 与详情关闭键同一套交互：固定在浮层右上角、不随面板滚动，悬停旋转、按下回弹 */
 .profile__close {
-  flex: none;
+  position: absolute;
+  top: 32px;
+  right: 48px;
+  z-index: 4;
   width: 24px;
   height: 24px;
   color: var(--ink);
   opacity: .5;
+  transition: opacity var(--dur-1), transform var(--dur-2) var(--ease-spring), background-color var(--dur-1);
 }
 .profile__close .ico { width: 24px; height: 24px; }
-.profile__close:hover { background: transparent; opacity: .9; }
+.profile__close:hover { background: transparent; opacity: 1; transform: rotate(90deg); }
 .profile__main {
   flex: 1 0 auto;
   min-height: 0;
@@ -1425,9 +1448,6 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .detail__media-bar { width: min(400px, calc(100% - 48px)); margin-top: 6px; }
   .detail[data-variant="person"] .detail__hint { top: auto; bottom: 10px; }
 
-  /* 图像放大层原本只铺左侧一半，手机改成整屏；自己接管拖动，不让页面滚动抢手势 */
-  .detail-zoom { width: 100%; touch-action: none; }
-
   /* 详情图片：左右边距沿用面板 24，卡间距固定 10，卡宽由 JS 按容器算 88–140 弹性；
      名称/副标题限在卡宽内省略。--thumb-w 同时用于压住缩略图下沿的「设为主图」胶囊 */
   .d-gallery { gap: 10px; }
@@ -1485,6 +1505,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .profile__title { min-height: 26px; line-height: 26px; }
   .profile__panel { width: 100%; height: auto; flex: 0 0 auto; transform: none; opacity: 1; }
   .profile__scroll { height: auto; padding: 20px 24px 40px; overflow: visible; overscroll-behavior: auto; }
+  .profile__head { padding-right: 0; }
   .profile__name { font-size: 22px; line-height: 30px; }
   .profile__main { margin-top: 24px; }
   .profile__tabs { gap: 24px; }
@@ -1512,6 +1533,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
     backdrop-filter: blur(12px);
     opacity: .9;
   }
+  .profile__close:hover { transform: none; }
+  .profile__close:active { transform: scale(.94); }
   .profile-edit .modal__panel { width: 100%; }
 }
 
