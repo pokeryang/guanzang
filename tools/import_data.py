@@ -86,6 +86,10 @@ MODEL3D = {
     '观世音菩萨': 'assets/3d/guanyin-360.mp4',
     '文殊菩萨': 'assets/3d/wenshu-360.mp4',
     '阿弥陀佛': 'assets/3d/amituo-360.mp4',
+    '吉祥天母': 'assets/3d/paldenlhamo-360.mp4',
+    '大黑天': 'assets/3d/mahakala-360.mp4',
+    '密集金刚': 'assets/3d/guhyasamaja-360.mp4',
+    '白财神': 'assets/3d/jambhala-360.mp4',
 }
 LARGE_MAX = 720
 LARGE_Q = 72

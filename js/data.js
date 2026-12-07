@@ -889,7 +889,15 @@
       Object.keys(byId).forEach(function (id) {
         var idx = store[entity].findIndex(function (r) { return r.id === id; });
         if (idx < 0) return;
-        store[entity][idx] = Object.assign({}, store[entity][idx], byId[id], { id: id });
+        var patch = byId[id];
+        /* 补丁是整行快照：早于转台视频接入时保存的旧补丁会把空 model3dUrl 一并存到云端，
+           从而盖掉基础数据里随代码下发的视频。转台视频不经编辑表单维护，
+           空串按「未设置」处理，继承基础数据；下次保存时会把实际地址补进补丁。 */
+        if (entity === 'person' && patch && patch.model3dUrl === '' && store[entity][idx].model3dUrl) {
+          patch = Object.assign({}, patch);
+          delete patch.model3dUrl;
+        }
+        store[entity][idx] = Object.assign({}, store[entity][idx], patch, { id: id });
         if (entity === 'mural') syncMuralPersons(store[entity][idx]);
         if (entity === 'event') syncEventPersons(store[entity][idx]);
       });
