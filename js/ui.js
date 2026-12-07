@@ -573,7 +573,7 @@
   /* 360° 环绕视频当转台用：拖动距离换角度，角度按比例映射到 currentTime；
    * 双指/滚轮缩放、双击（含快速双击触摸）复位。 */
   var tt = {
-    video: null, url: '', dur: 0, angle: 0, vel: 0, target: 0, scale: 1,
+    video: null, url: '', dur: 0, angle: 0, vel: 0, target: 0, scale: 1, tx: 0, ty: 0,
     raf: 0, seekRaf: 0, drag: null, pinch: null, pointers: {}, bound: false, lastTap: null,
     blobUrl: '', blobTried: false, framed: false
   };
@@ -611,7 +611,25 @@
     if (!tt.seekRaf) tt.seekRaf = requestAnimationFrame(ttPump);
   }
   function ttPaintScale() {
-    if (tt.video) tt.video.style.transform = tt.scale > 1.001 ? 'scale(' + tt.scale + ')' : '';
+    if (!tt.video) return;
+    var on = tt.scale > 1.001;
+    tt.video.style.transform = on
+      ? 'translate3d(' + tt.tx + 'px,' + tt.ty + 'px,0) scale(' + tt.scale + ')'
+      : '';
+    /* 缩放时解除首图框裁切：放大后的画面以整个媒体区为容器（见 overlay.css） */
+    var node = document.getElementById('detail');
+    if (node) node.classList.toggle('is-tt-zoom', on);
+  }
+  /* 平移边界按媒体区（手机为上方图片区）计算，不按 540×720 预览框 */
+  function ttClampPan() {
+    if (tt.scale <= 1.001) { tt.tx = 0; tt.ty = 0; return; }
+    var clip = document.querySelector('#detailMedia .detail__hero-clip');
+    var media = document.getElementById('detailMedia');
+    if (!clip || !media) return;
+    var mx = Math.max(0, (clip.offsetWidth * tt.scale - media.clientWidth) / 2);
+    var my = Math.max(0, (clip.offsetHeight * tt.scale - media.clientHeight) / 2);
+    tt.tx = clamp(tt.tx, -mx, mx);
+    tt.ty = clamp(tt.ty, -my, my);
   }
   function ttStopInertia() {
     if (tt.raf) cancelAnimationFrame(tt.raf);
@@ -637,6 +655,8 @@
     ttStopInertia();
     tt.vel = 0;
     tt.scale = 1;
+    tt.tx = 0;
+    tt.ty = 0;
     ttPaintScale();
     var from = ttNorm(tt.angle);
     if (from > 180) from -= 360;
@@ -710,6 +730,8 @@
     tt.angle = 0;
     tt.vel = 0;
     tt.scale = 1;
+    tt.tx = 0;
+    tt.ty = 0;
     tt.pointers = {};
     tt.drag = null;
     tt.pinch = null;
@@ -768,7 +790,15 @@
         tt.drag = { id: e.pointerId, x: e.clientX, t: performance.now(), vel: 0 };
       } else if (ids.length === 2) {
         tt.drag = null;
-        tt.pinch = { d0: twoDist(), s0: tt.scale };
+        /* 双指：以两指中点为缩放中心，同时记录平移起点，
+           拖中点的两指平移也走同一套公式 */
+        var a = tt.pointers[ids[0]], b = tt.pointers[ids[1]];
+        var rect = clip.getBoundingClientRect();
+        tt.pinch = {
+          d0: twoDist(), s0: tt.scale, tx0: tt.tx, ty0: tt.ty,
+          mx: (a.x + b.x) / 2 - rect.left - rect.width / 2,
+          my: (a.y + b.y) / 2 - rect.top - rect.height / 2
+        };
       }
       /* iOS 上暂停态视频需在手势内 play 一次才会缓冲，随即暂停 */
       if (v.readyState < 2) {
@@ -788,7 +818,20 @@
       p.y = e.clientY;
       if (tt.pinch) {
         if (tt.pinch.d0 > 0) {
-          tt.scale = clamp(tt.pinch.s0 * twoDist() / tt.pinch.d0, 1, 3.5);
+          var ids = Object.keys(tt.pointers);
+          if (ids.length < 2) return;
+          var a = tt.pointers[ids[0]], b = tt.pointers[ids[1]];
+          var rect = clip.getBoundingClientRect();
+          var mx = (a.x + b.x) / 2 - rect.left - rect.width / 2;
+          var my = (a.y + b.y) / 2 - rect.top - rect.height / 2;
+          var s2 = clamp(tt.pinch.s0 * twoDist() / tt.pinch.d0, 1, 3.5);
+          /* 捏合起点下的图像点始终贴着两指中点：缩放 + 平移一体 */
+          var px = (tt.pinch.mx - tt.pinch.tx0) / tt.pinch.s0;
+          var py = (tt.pinch.my - tt.pinch.ty0) / tt.pinch.s0;
+          tt.scale = s2;
+          tt.tx = mx - px * s2;
+          tt.ty = my - py * s2;
+          ttClampPan();
           ttPaintScale();
         }
         return;
@@ -844,7 +887,17 @@
     clip.addEventListener('wheel', function (e) {
       if (!ttActive()) return;
       e.preventDefault();
-      tt.scale = clamp(tt.scale * Math.exp(-e.deltaY * 0.0016), 1, 3.5);
+      var s1 = tt.scale;
+      var s2 = clamp(s1 * Math.exp(-e.deltaY * 0.0016), 1, 3.5);
+      if (s2 === s1) return;
+      /* 以光标为缩放中心，再按媒体区边界夹住平移 */
+      var r = clip.getBoundingClientRect();
+      var px = e.clientX - r.left - r.width / 2;
+      var py = e.clientY - r.top - r.height / 2;
+      tt.tx = px - (px - tt.tx) * (s2 / s1);
+      tt.ty = py - (py - tt.ty) * (s2 / s1);
+      tt.scale = s2;
+      ttClampPan();
       ttPaintScale();
     }, { passive: false });
 
@@ -952,7 +1005,7 @@
   var MORPH_EASE = 'cubic-bezier(.22,.61,.36,1)';
 
   /* ------------------------- 左侧图像全区域放大 ------------------------- */
-  var heroZoom = { el: null, img: null, open: false, s: 1, tx: 0, ty: 0, w: 0, h: 0, drag: null, touched: false };
+  var heroZoom = { el: null, img: null, open: false, s: 1, tx: 0, ty: 0, w: 0, h: 0, drag: null, touched: false, pointers: {}, pinch: null };
 
   function applyHeroZoom() {
     var z = heroZoom;
@@ -966,6 +1019,15 @@
     var my = Math.max(0, (z.h * z.s - ov.clientHeight) / 2);
     z.tx = clamp(z.tx, -mx, mx);
     z.ty = clamp(z.ty, -my, my);
+  }
+
+  /* 双指：距离决定缩放倍率，中点决定缩放中心/平移（手机端放大层） */
+  function heroZoomSpan() {
+    var z = heroZoom;
+    var ids = Object.keys(z.pointers);
+    var a = z.pointers[ids[0]], b = z.pointers[ids[1]];
+    var dx = a.x - b.x, dy = a.y - b.y;
+    return { d: Math.max(1, Math.sqrt(dx * dx + dy * dy)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
   }
 
   function fitHeroZoom() {
@@ -1012,6 +1074,8 @@
     if (!z.el || !z.open) return;
     z.open = false;
     z.drag = null;
+    z.pinch = null;
+    z.pointers = {};
     /* 记录关闭时刻：触摸抬起后系统补发的合成 click 会落到放大层下面的首图，
        若不拦住会把刚关掉的放大层立刻又打开 */
     z.closedAt = Date.now();
@@ -1028,7 +1092,9 @@
     var img = el('img', 'detail-zoom__img');
     img.alt = '';
     img.draggable = false;
-    var hint = el('span', 'detail-zoom__hint', '滚轮缩放 · 拖动查看 · 点击空白退出');
+    var coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    var hint = el('span', 'detail-zoom__hint',
+      coarse ? '双指缩放 · 拖动查看 · 点击空白退出' : '滚轮缩放 · 拖动查看 · 点击空白退出');
     ov.appendChild(img);
     ov.appendChild(hint);
     /* 放大层挂在媒体区里：宽高直接跟随左栏（手机上就是上方图片区），
@@ -1057,11 +1123,47 @@
     ov.addEventListener('pointerdown', function (e) {
       if (e.button !== 0) return;
       z.touched = true;
-      z.drag = { x: e.clientX, y: e.clientY, tx: z.tx, ty: z.ty, moved: 0 };
+      z.pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       ov.setPointerCapture && ov.setPointerCapture(e.pointerId);
-      if (z.s > 1.001) ov.classList.add('is-panning');
+      var ids = Object.keys(z.pointers);
+      if (ids.length === 1) {
+        z.drag = { x: e.clientX, y: e.clientY, tx: z.tx, ty: z.ty, moved: 0 };
+        if (z.s > 1.001) ov.classList.add('is-panning');
+      } else if (ids.length === 2) {
+        /* 第二指落下即进入双指缩放；单指拖动随之取消，松手也不会误关 */
+        z.drag = null;
+        ov.classList.remove('is-panning');
+        var span = heroZoomSpan();
+        var r = ov.getBoundingClientRect();
+        z.pinch = {
+          d0: span.d, s0: z.s, tx0: z.tx, ty0: z.ty,
+          mx: span.x - r.left - r.width / 2,
+          my: span.y - r.top - r.height / 2
+        };
+      }
     });
     ov.addEventListener('pointermove', function (e) {
+      var p = z.pointers[e.pointerId];
+      if (!p) return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (z.pinch && Object.keys(z.pointers).length >= 2) {
+        var span = heroZoomSpan();
+        var r = ov.getBoundingClientRect();
+        var s2 = clamp(z.pinch.s0 * span.d / z.pinch.d0, 1, 6);
+        var mx = span.x - r.left - r.width / 2;
+        var my = span.y - r.top - r.height / 2;
+        /* 捏合起点下的图像点始终贴着两指中点：缩放 + 平移一体 */
+        var px = (z.pinch.mx - z.pinch.tx0) / z.pinch.s0;
+        var py = (z.pinch.my - z.pinch.ty0) / z.pinch.s0;
+        z.s = s2;
+        z.tx = mx - px * s2;
+        z.ty = my - py * s2;
+        if (s2 <= 1.001) { z.tx = 0; z.ty = 0; }
+        clampHeroZoom();
+        applyHeroZoom();
+        return;
+      }
       var d = z.drag;
       if (!d) return;
       var dx = e.clientX - d.x;
@@ -1074,6 +1176,15 @@
       applyHeroZoom();
     });
     function endDrag(e) {
+      delete z.pointers[e.pointerId];
+      if (z.pinch) {
+        if (Object.keys(z.pointers).length < 2) {
+          z.pinch = null;
+          z.drag = null;
+          ov.classList.remove('is-panning');
+        }
+        return;
+      }
       var d = z.drag;
       if (!d) return;
       z.drag = null;
@@ -1088,8 +1199,10 @@
       closeHeroZoom();
     }
     ov.addEventListener('pointerup', endDrag);
-    ov.addEventListener('pointercancel', function () {
+    ov.addEventListener('pointercancel', function (e) {
+      delete z.pointers[e.pointerId];
       z.drag = null;
+      if (Object.keys(z.pointers).length < 2) z.pinch = null;
       ov.classList.remove('is-panning');
     });
     return z;
@@ -1634,6 +1747,7 @@
 
     node.dataset.variant = opts.variant || 'media';
     node.classList.toggle('is-turntable', !!detail.turntable);
+    if (!detail.turntable) node.classList.remove('is-tt-zoom');
     $('#detailMediaBar').style.display = 'flex';
     var hint = $('#detailHint');
     hint.hidden = !opts.hint;
@@ -1748,11 +1862,15 @@
       tt.drag = null;
       tt.pinch = null;
       tt.pointers = {};
+      tt.scale = 1;
+      tt.tx = 0;
+      tt.ty = 0;
+      ttPaintScale();
       if (tt.video) {
         try { tt.video.pause(); tt.video.currentTime = 0; } catch (e) {}
       }
       detail.turntable = '';
-      node.classList.remove('is-turntable');
+      node.classList.remove('is-turntable', 'is-tt-zoom');
     }
 
     /* 只做整体渐隐：图片不飞回卡片、不留残影，关闭后立刻复位。

@@ -188,6 +188,13 @@
 }
 .detail.is-turntable .detail__pager { display: none; }
 .detail.is-turntable .detail__hint { top: auto; bottom: 28px; }
+/* 3D 放大：解除首图框自身的裁切，缩放后的画面以整个媒体区为容器，
+   只受左栏边界裁剪（.detail__media overflow:hidden），永远不会盖到右侧面板 */
+.detail.is-turntable.is-tt-zoom .detail__hero-clip {
+  overflow: visible;
+  border-radius: 0;
+  background: transparent;
+}
 /* 人物 3D：舞台变高后提示行不能再钉在 652px，压到底部的空白区 */
 .detail.is-turntable[data-variant="person"] .detail__hint { top: auto; bottom: 28px; }
 

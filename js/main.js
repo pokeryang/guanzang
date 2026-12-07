@@ -359,8 +359,8 @@
     if (enterLabel) enterLabel.textContent = UI.entityEnter(meta.entity);
   }
 
-  /* 双指缩放只允许组件内部自己处理：寺庙地图（Leaflet）与人物 3D 转台。
-     其余任何页面 / 任何端都不允许浏览器缩放整页。 */
+  /* 双指缩放只允许组件内部自己处理：寺庙地图（Leaflet）、人物 3D 转台、
+     详情放大层（双指放大图片）。其余任何页面 / 任何端都不允许浏览器缩放整页。 */
   function pinchAllowed(target) {
     return current === 'temple' && !!(target && target.closest && target.closest('.temple'));
   }
@@ -370,6 +370,8 @@
     if (target.closest('.temple__map-view, .leaflet-container')) return true;
     /* 人物 3D 转台：两指距离缩放模型，同样自己接管 */
     if (target.closest('.detail__hero-clip') && target.closest('.detail.is-turntable')) return true;
+    /* 详情放大层：pointer 双指缩放图片 */
+    if (target.closest('.detail-zoom')) return true;
     return false;
   }
 
