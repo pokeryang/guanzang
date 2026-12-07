@@ -1465,7 +1465,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .d-thumb__img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
   .d-thumb__main { top: calc(var(--thumb-w, 88px) - 26px); }
 
-  /* 关闭按钮常驻视口右上角，避免落到 800px 画布之外 */
+  /* 关闭按钮常驻视口右上角，避免落到 800px 画布之外；
+     外观沿用设计稿：无底色、24px 白色 X、opacity .5 */
   .detail__close {
     position: fixed;
     top: calc(12px + env(safe-area-inset-top));
@@ -1473,16 +1474,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
     z-index: 150;
     width: 40px;
     height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, .42);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    opacity: .9;
   }
-  .detail__close:hover { transform: none; }
+  .detail__close:hover { transform: none; background: transparent; }
   .detail__close:active { transform: scale(.94); }
 
   .modal,
@@ -1523,7 +1516,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   .profile-card,
   .profile-card__name { width: 100%; max-width: none; }
   .profile-card__img { width: 100%; height: auto; aspect-ratio: 1 / 1; }
-  /* 关闭按钮常驻视口右上角 */
+  /* 关闭按钮常驻视口右上角；外观同详情：无底色、24px 白色 X、opacity .5 */
   .profile__close {
     position: fixed;
     top: calc(12px + env(safe-area-inset-top));
@@ -1531,16 +1524,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
     z-index: 150;
     width: 40px;
     height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, .42);
-    -webkit-backdrop-filter: blur(12px);
-    backdrop-filter: blur(12px);
-    opacity: .9;
   }
-  .profile__close:hover { transform: none; }
+  .profile__close:hover { transform: none; background: transparent; }
   .profile__close:active { transform: scale(.94); }
   .profile-edit .modal__panel { width: 100%; }
 }
