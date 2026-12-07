@@ -444,10 +444,10 @@ body.is-booting .nav__glider { transition: none; }
 }
 .auth-row:last-of-type { margin-bottom: 0; }
 .auth-row[hidden] { display: none; }
-/* 标签移入输入框左侧：输入框占满整行，标签 12px、值 92px 起，与录入弹窗一致 */
+/* 标签移入输入框左侧：输入框占满整行，标签 16px、值 80px 起，与录入弹窗一致 */
 .auth-row__label {
   position: absolute;
-  left: 12px;
+  left: 16px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 1;
@@ -465,7 +465,7 @@ body.is-booting .nav__glider { transition: none; }
   border: 1px solid transparent;
   border-radius: var(--r-sm);
   background: rgba(0, 0, 0, .5);
-  padding: 11px 12px 11px 92px;
+  padding: 11px 12px 11px 80px;
   font-size: 14px;
   line-height: 18px;
   color: var(--ink);

@@ -2037,9 +2037,9 @@
         { key: 'birthYear', label: '出生时间', type: 'year' },
         { key: 'sectId', label: '所属教派', type: 'select', source: 'sect', placeholder: '请选择教派' },
         { key: 'intro', label: '人物简介', type: 'textarea', max: 2000, placeholder: '请输入' },
-        { key: 'muralStyle', label: '壁画绘制特点', type: 'textarea', max: 500, placeholder: '请输入' },
+        { key: 'muralStyle', label: '绘制特点', type: 'textarea', max: 500, placeholder: '请输入' },
         { key: 'visible', label: '首页展示', type: 'toggle', options: VISIBLE_OPTIONS },
-        { key: 'model3dUrl', label: '人物3D建模', type: 'text', placeholder: '粘贴 360° 环绕视频 URL' },
+        { key: 'model3dUrl', label: '3D建模', type: 'text', placeholder: '粘贴 360° 环绕视频 URL' },
         { key: 'images', label: '人物图片', type: 'images', max: 5 }
       ];
       case 'event': return [
@@ -2244,7 +2244,7 @@
 
       if (f.type === 'text') {
         var max = f.max || 100;
-        control = '<span class="field"><input type="text" data-key="' + f.key + '" maxlength="' + max + '" placeholder="' + esc(f.placeholder || '请输入') + '" value="' + esc(value == null ? '' : value) + '">' +
+        control = '<span class="field' + (f.max ? ' field--counted' : '') + '"><input type="text" data-key="' + f.key + '" maxlength="' + max + '" placeholder="' + esc(f.placeholder || '请输入') + '" value="' + esc(value == null ? '' : value) + '">' +
           (f.max ? '<i class="field__count">' + String(value || '').length + '/' + max + '</i>' : '') + '</span>';
       } else if (f.type === 'number') {
         control = '<span class="field"><input type="number" step="' + (f.step || '1') + '" data-key="' + f.key + '" placeholder="' + esc(f.placeholder || '请输入数字') + '" value="' + esc(value == null ? '' : value) + '"></span>';
@@ -2253,7 +2253,7 @@
       } else if (f.type === 'textarea') {
         var tmax = f.max || 500;
         /* 简介与图片组件等高（80px），其余多行字段保持原高 */
-        control = '<span class="field field--area' + (f.key === 'intro' ? ' field--intro' : '') + '"><textarea data-key="' + f.key + '" rows="2" maxlength="' + tmax + '" placeholder="' + esc(f.placeholder || '请输入') + '">' + esc(value || '') + '</textarea>' +
+        control = '<span class="field field--area field--counted' + (f.key === 'intro' ? ' field--intro' : '') + '"><textarea data-key="' + f.key + '" rows="2" maxlength="' + tmax + '" placeholder="' + esc(f.placeholder || '请输入') + '">' + esc(value || '') + '</textarea>' +
           '<i class="field__count">' + String(value || '').length + '/' + tmax + '</i></span>';
       } else if (f.type === 'enum') {
         var eopts = enumOptions(f.enumType);

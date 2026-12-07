@@ -753,8 +753,11 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   flex: 0 1 auto;
   min-height: 0;
   margin-top: 12px;
-  padding: 0;
+  /* 右侧预留 12px 滑条槽并向外借面板内边距：滑条只压留白，不压输入框右缘 */
+  margin-right: -12px;
+  padding: 0 12px 0 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
@@ -780,15 +783,17 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
 }
 .form-row.is-req .form-row__label { padding-top: 11px; }
 .form-row--tall .form-row__label { padding-top: 0; }
+/* 图片行（非内联）标签同样右移 16px，与内联标签左缘对齐 */
+.form-row--tall:not(.form-row--inline) .form-row__label { transform: translateX(16px); }
 .form-row__label.is-req::after { content: "*"; color: var(--req); }
 .form-row .field { flex: 1 1 auto; max-width: none; }
 
 /* 标签移入输入框/选择框左侧：控件占满整行（左右各贴弹窗内边距，水平居中），
-   标签统一左内边距 12px，所有值统一从 92px 起排 */
+   标签统一左内边距 16px，所有值统一从 80px 起排（标签最长 4 字 = 48px + 12px 间距） */
 .form-row--inline { position: relative; }
 .form-row--inline .form-row__label {
   position: absolute;
-  left: 12px;
+  left: 16px;
   top: 50%;
   transform: translateY(-50%);
   z-index: 1;
@@ -802,8 +807,11 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   transform: none;
 }
 .form-row--inline .field input,
-.form-row--inline .field textarea { padding-left: 92px; }
-.form-row--inline .field__picker { padding-left: 92px; }
+.form-row--inline .field textarea { padding-left: 80px; }
+.form-row--inline .field__picker { padding-left: 80px; }
+/* 带字数限制的输入框/多行框：右侧留出计数器（如 2000/2000）的安全边距 */
+.field--counted input,
+.field--counted textarea { padding-right: 78px; }
 
 .field {
   position: relative;
