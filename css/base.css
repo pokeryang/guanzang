@@ -414,6 +414,24 @@ body.is-booting .nav__glider { transition: none; }
    580×334：32 内边距、标题与表单 32、行间 12、标签 56 + 输入 448、
    输入 40 高、底部 100 圆角玻璃按钮 */
 .auth-modal .modal__panel { width: 580px; }
+/* 标题居中：左右各留 20px 给关闭按钮，标题落在中列 */
+.auth-modal .modal__head {
+  display: grid;
+  grid-template-columns: 20px 1fr 20px;
+  align-items: center;
+}
+.auth-modal .modal__title {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 18px;
+  line-height: 26px;
+  text-align: center;
+}
+.auth-modal .modal__close {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+}
 .auth-body { display: block; }
 /* 头部与底部按钮固定，中间表单区在高度不足时自身滚动 */
 .modal__body.auth-body { margin-top: 32px; }

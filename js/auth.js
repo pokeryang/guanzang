@@ -321,7 +321,7 @@
   function setMode(next) {
     mode = next === 'signup' ? 'signup' : 'login';
     var signup = mode === 'signup';
-    titleNode.textContent = signup ? '注册' : '登录';
+    titleNode.textContent = signup ? '注册' : '欢迎登录 观藏·壁画';
     submitBtn.textContent = signup ? '完成' : '登录';
     nickRow.hidden = !signup;
     switchHint.textContent = signup ? '已有账号？' : '还没有账号？';

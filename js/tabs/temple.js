@@ -476,7 +476,7 @@
     wrap.innerHTML =
       '<button class="temple__zoom" type="button" data-map="in" aria-label="放大">' + UI.icon('i-zoom', 'ico') + '</button>' +
       '<button class="temple__zoom" type="button" data-map="out" aria-label="缩小">' + UI.icon('i-zoom-out', 'ico') + '</button>' +
-      '<button class="temple__zoom" type="button" data-map="fit" aria-label="查看全部">' + UI.icon('i-rotate', 'ico') + '</button>';
+      '<button class="temple__zoom" type="button" data-map="fit" aria-label="查看全部">' + UI.icon('i-fit', 'ico') + '</button>';
     UI.$$('[data-map]', wrap).forEach(function (btn) {
       btn.addEventListener('click', function () {
         if (!map) return;
