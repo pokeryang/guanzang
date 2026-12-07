@@ -810,8 +810,8 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
 .form-row--inline .field textarea { padding-left: 80px; }
 .form-row--inline .field__picker { padding-left: 80px; }
 /* 带字数限制的输入框/多行框：右侧留出计数器（如 2000/2000）的安全边距 */
-.field--counted input,
-.field--counted textarea { padding-right: 78px; }
+.form-row--inline .field--counted input,
+.form-row--inline .field--counted textarea { padding-right: 78px; }
 
 .field {
   position: relative;
