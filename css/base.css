@@ -415,7 +415,8 @@ body.is-booting .nav__glider { transition: none; }
    输入 40 高、底部 100 圆角玻璃按钮 */
 .auth-modal .modal__panel { width: 580px; }
 .auth-body { display: block; }
-.modal__body.auth-body { margin-top: 32px; overflow: visible; }
+/* 头部与底部按钮固定，中间表单区在高度不足时自身滚动 */
+.modal__body.auth-body { margin-top: 32px; }
 .auth-row {
   display: flex;
   align-items: center;
@@ -493,6 +494,7 @@ body.is-booting .nav__glider { transition: none; }
   font-weight: 500;
 }
 .auth-switch-line {
+  flex: none;
   margin: 16px 0 0;
   font-size: 12px;
   line-height: 17px;
@@ -509,6 +511,7 @@ body.is-booting .nav__glider { transition: none; }
 }
 .auth-switch:hover { color: var(--ink); }
 .auth-contact {
+  flex: none;
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 17px;

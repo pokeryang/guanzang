@@ -738,6 +738,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
 .modal.is-in .modal__panel { transform: none; opacity: 1; }
 
 .modal__head {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -755,6 +756,7 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   padding: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .form-row {
@@ -975,6 +977,15 @@ body.detail-morphing .detail__hero-tools { visibility: hidden; }
   gap: 12px;
   margin-top: 32px;
   padding: 0;
+}
+/* 视口高度不足：压缩固定区域（内边距/标题下间距/按钮上间距），
+   把有限高度尽量留给可滚动的表单区 */
+@media (max-height: 560px) {
+  .modal { padding: 16px; }
+  .modal__panel { padding: 20px; }
+  .modal__body.auth-body { margin-top: 12px; }
+  .modal__foot { margin-top: 16px; }
+  .auth-switch-line { margin-top: 10px; }
 }
 .modal__submit {
   flex: 1 1 0;
