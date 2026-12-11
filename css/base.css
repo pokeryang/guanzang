@@ -548,6 +548,7 @@ body.is-booting .nav__glider { transition: none; }
    「文字收成图标」「筛选收成胶囊」等既有适配照旧由媒体查询负责。 */
 .nav.is-drop-export .btn-export,
 .nav.is-drop-enter .btn-enter,
+.nav.is-drop-contrib .btn-contrib,
 .nav.is-drop-merit .merit,
 .nav.is-drop-name .brand__name,
 .nav.is-drop-search .nav-search,

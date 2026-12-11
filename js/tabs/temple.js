@@ -699,6 +699,7 @@
       UI.openDetail({
         title: item.name,
         pinyin: item.pinyin,
+        entity: 'temple',
         mediaLabel: mainMural ? mainMural.name : item.name,
         images: images,
         imageLabels: imageLabels,

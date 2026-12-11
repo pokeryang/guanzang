@@ -1698,6 +1698,14 @@
       });
       return Object.assign({}, b, { items: items });
     });
+    /* 只读访客/普通用户：给一条「提议修改」入口，提交后进投稿审核队列 */
+    var contrib = window.MuralContrib;
+    if (contrib && contrib.enabled() && opts.entity && opts.data) {
+      out.actions = [{
+        label: '提议修改',
+        onClick: function () { contrib.openEdit(opts.entity, opts.data); }
+      }];
+    }
     return out;
   }
 
@@ -2148,6 +2156,10 @@
   function storeImage(file) {
     return compressImage(file).then(function (blob) {
       if (!blob) return '';
+      /* 投稿/审核模式：图片先随投稿暂存（试用版走本机压缩，正式版走账号上传） */
+      if (modalState.opts && (modalState.opts.mode === 'contribute' || modalState.opts.mode === 'review') && window.MuralContrib) {
+        return window.MuralContrib.captureImage(blob);
+      }
       /* 纯静态托管只有 Supabase 通道：/api/upload 必然 404，而 guanzang.com
        * 在国内握手就要好几秒，先撞一次再回退会让每次上传凭空多等数秒。 */
       if (window.MURAL_BACKEND === 'supabase') return window.MuralAPI.uploadImage(blob);
@@ -2188,6 +2200,13 @@
   /* 删除已入库实体的一张图片：确认后立即写库（即使随后取消表单也生效），
    * 未保存的新记录只从表单本地移除。 */
   function deleteImageAt(index, body) {
+    /* 投稿只提交草稿：从表单里移除即可，不直接删库、也不弹「彻底删除」确认 */
+    if (modalState.opts && modalState.opts.mode === 'contribute') {
+      modalState.images.splice(index, 1);
+      modalState.imagesDirty = true;
+      refreshImages(body);
+      return;
+    }
     askConfirm({
       title: '删除图片',
       text: '确认后该图片将从数据库中彻底删除，不可恢复。',
@@ -2214,8 +2233,8 @@
   function renderForm(entity, item, muralImgSet) {
     modalState.entity = entity;
     modalState.item = item || null;
-    /* 只有编辑已存在的数据才有可删除的对象 */
-    $('#modalDelete').hidden = !modalState.item;
+    /* 只有编辑已存在的数据才有可删除的对象；投稿/审核模式不允许删除 */
+    $('#modalDelete').hidden = !modalState.item || !!(modalState.opts && modalState.opts.mode);
     /* 图片与关联壁画是两套数据：实体图库里不展示关联壁画带来的图片（旧版设主图曾写入 images） */
     var formImages = (item && item.images ? item.images.slice() : []);
     if (muralImgSet && entity !== 'mural') {
@@ -2223,6 +2242,8 @@
     }
     modalState.images = formImages;
     modalState.uploading = 0;
+    /* 投稿模式要区分「用户动过图片」和「表单一进来自带的图」，后者不该算改动 */
+    modalState.imagesDirty = false;
     modalState.fieldOpts = {};
     var fields = fieldSet(entity);
     var body = $('#modalBody');
@@ -2276,6 +2297,16 @@
       row.innerHTML = label + control;
       body.appendChild(row);
     });
+
+    /* 投稿模式：给提交者留一段说明（审核时一起看） */
+    if (modalState.opts && modalState.opts.mode === 'contribute') {
+      var noteRow = el('div', 'form-row form-row--tall');
+      var noteVal = modalState.opts.note || '';
+      noteRow.innerHTML = '<label class="form-row__label">补充说明</label>' +
+        '<span class="field field--area field--counted"><textarea data-key="__note" rows="2" maxlength="200" placeholder="选填：说明改动原因或资料来源">' + esc(noteVal) + '</textarea>' +
+        '<i class="field__count">' + String(noteVal).length + '/200</i></span>';
+      body.appendChild(noteRow);
+    }
 
     // counters
     $$('.field__count', body).forEach(function (c) {
@@ -2332,7 +2363,10 @@
           refreshImages(body);
           storeImage(file).then(function (src) {
             modalState.uploading -= 1;
-            if (src && modalState.images.length < max) modalState.images.push(src);
+            if (src && modalState.images.length < max) {
+              modalState.images.push(src);
+              modalState.imagesDirty = true;
+            }
             refreshImages(body);
           }, function (err) {
             modalState.uploading -= 1;
@@ -2371,12 +2405,19 @@
   }
 
   function openModal(entity, item, opts) {
-    if (!canEdit()) { toastReadOnly(); return; }
+    opts = opts || {};
+    /* 投稿/审核模式给非管理员开放表单；写入目标不是 overrides，而是投稿表 */
+    var contribMode = opts.mode === 'contribute' || opts.mode === 'review';
+    if (!canEdit() && !contribMode) { toastReadOnly(); return; }
     modalState.batch = null;
-    $('#modalSubmit').textContent = '保存';
-    modalState.opts = opts || {};
+    modalState.opts = opts;
     var meta = ENTITY_META[entity];
-    $('#modalTitle').textContent = meta.label;
+    var title = meta.label;
+    if (opts.mode === 'contribute') title = (item ? '提议修改 · ' : '提交收录 · ') + meta.label;
+    if (opts.mode === 'review') title = '审核编辑 · ' + meta.label;
+    $('#modalTitle').textContent = title;
+    $('#modalSubmit').textContent =
+      opts.mode === 'contribute' ? '提交审核' : opts.mode === 'review' ? '通过并发布' : '保存';
     $('#modal').classList.add('is-open');
     $('#modal').setAttribute('aria-hidden', 'false');
     document.body.classList.add('modal-open');
@@ -2550,6 +2591,31 @@
     }
     if (entity === 'mural') data.period = data.period || null;
 
+    var opts = modalState.opts || {};
+    if (opts.mode === 'contribute') {
+      var note = '';
+      if (data.__note !== undefined) { note = String(data.__note || '').trim(); delete data.__note; }
+      window.MuralContrib.submitForm(entity, modalState.item, data, note, modalState.imagesDirty).then(function (res) {
+        closeModal();
+        if (opts.onSubmitted) opts.onSubmitted(res);
+      }).catch(function (err) {
+        console.error(err);
+        toast('提交失败：' + ((err && err.message) || err));
+      });
+      return;
+    }
+    if (opts.mode === 'review') {
+      delete data.__note;
+      window.MuralContrib.approveWithData(opts.contribution, data).then(function () {
+        closeModal();
+        if (opts.onApproved) opts.onApproved();
+      }).catch(function (err) {
+        console.error(err);
+        toast('发布失败：' + ((err && err.message) || err));
+      });
+      return;
+    }
+
     var p = modalState.item
       ? window.MuralAPI.update(entity, modalState.item.id, data)
       : window.MuralAPI.create(entity, data);
@@ -2612,6 +2678,7 @@
     openBatch: openBatch,
     openDropdown: openDropdown,
     closeDropdown: closeDropdown,
+    fieldSet: fieldSet,
     entityLabel: function (e) { return ENTITY_META[e].label; },
     entityEnter: function (e) { return ENTITY_META[e].enter; }
   };

@@ -1220,6 +1220,48 @@
       return store.temple.filter(function (t) { return seen[t.id]; });
     },
 
+    /* 云端投稿审核通过后重拉 overrides：新记录/补丁落库后，列表和关联行立即生效 */
+    reload: function () { return pullCloud(1); },
+
+    /* 试用版投稿「通过」后的本地覆盖：只合并到当前内存视图，不写 pending、不写云端。
+       刷新后由 js/contrib.js 读取本地已通过的投稿再次注入（真上线走 promote_contribution RPC）。 */
+    applyLocalOverlay: function (delta) {
+      if (!delta) return;
+      function safe(entity) { return !!(entity && store[entity]); }
+      Object.keys(delta.dels || {}).forEach(function (entity) {
+        if (!safe(entity)) return;
+        (delta.dels[entity] || []).forEach(function (id) { removeRow(entity, id); });
+      });
+      Object.keys(delta.adds || {}).forEach(function (entity) {
+        if (!safe(entity)) return;
+        (delta.adds[entity] || []).forEach(function (row) {
+          if (!row || !row.id) return;
+          if (store[entity].some(function (r) { return r.id === row.id; })) return;
+          store[entity].push(Object.assign({}, row));
+          if (entity === 'mural') syncMuralPersons(row);
+          if (entity === 'event') syncEventPersons(row);
+        });
+      });
+      Object.keys(delta.patches || {}).forEach(function (entity) {
+        if (!safe(entity)) return;
+        var byId = delta.patches[entity] || {};
+        Object.keys(byId).forEach(function (id) {
+          var idx = store[entity].findIndex(function (r) { return r.id === id; });
+          if (idx < 0) return;
+          var patch = byId[id];
+          if (entity === 'person' && patch && patch.model3dUrl === '' && store[entity][idx].model3dUrl) {
+            patch = Object.assign({}, patch);
+            delete patch.model3dUrl;
+          }
+          store[entity][idx] = Object.assign({}, store[entity][idx], patch, { id: id });
+          if (entity === 'mural') syncMuralPersons(store[entity][idx]);
+          if (entity === 'event') syncEventPersons(store[entity][idx]);
+        });
+      });
+      focusIndexCache = null;
+      emit();
+    },
+
     stats: function () {
       return {
         sects: store.sect.length, temples: store.temple.length, persons: store.person.length,

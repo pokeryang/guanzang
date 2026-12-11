@@ -185,6 +185,7 @@
       UI.openDetail({
         title: item.name,
         pinyin: item.pinyin,
+        entity: 'sect',
         mediaLabel: item.name,
         images: images,
         source: sourceEl || null,

@@ -1,7 +1,10 @@
-/* 上传入口：校验当前 Supabase 登录用户就是管理员，签发一个只能用 5 分钟的 OSS 预签名 PUT URL。
+/* 上传入口：校验当前 Supabase 登录用户（管理员或已注册投稿用户），
+ * 签发一个只能用 5 分钟的 OSS 预签名 PUT URL。
  * 浏览器拿到 URL 后直传华东 OSS，AccessKey 永远不出服务端；数据里只保存公开 URL。
+ * 投稿图片与后台上传共用 uploads/ 前缀：对象公共读、键名带 uid 片段且不可猜；
+ * 「审核前不可见」需要改为私有前缀 + 签名读取（改桶策略），暂缓。
  * Secrets（项目 → Edge Functions → Secrets）：OSS_ACCESS_KEY_ID / OSS_ACCESS_KEY_SECRET /
- * OSS_ENDPOINT / OSS_BUCKET / ADMIN_UID；SUPABASE_URL 与 SUPABASE_ANON_KEY 由平台自动注入。 */
+ * OSS_ENDPOINT / OSS_BUCKET；SUPABASE_URL 与 SUPABASE_ANON_KEY 由平台自动注入。 */
 const SUPABASE_URL = (Deno.env.get('SUPABASE_URL') || '').replace(/\/+$/, '');
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY') || '';
 const AK = Deno.env.get('OSS_ACCESS_KEY_ID') || '';
@@ -9,7 +12,6 @@ const SK = Deno.env.get('OSS_ACCESS_KEY_SECRET') || '';
 const ENDPOINT = (Deno.env.get('OSS_ENDPOINT') || 'https://oss-cn-hangzhou.aliyuncs.com')
   .replace(/^https?:\/\//, '').replace(/\/+$/, '');
 const BUCKET = Deno.env.get('OSS_BUCKET') || 'zangmi-assets';
-const ADMIN_UID = Deno.env.get('ADMIN_UID') || '';
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const CORS = {
@@ -46,7 +48,8 @@ Deno.serve(async (req) => {
   });
   if (!userRes.ok) return json({ error: '登录已失效，请重新登录' }, 401);
   const user = await userRes.json();
-  if (!ADMIN_UID || user?.id !== ADMIN_UID) return json({ error: '没有上传权限' }, 403);
+  /* 任意已登录用户都可上传（投稿需要）；真正的发布权限仍由 overrides 的 RLS 拦住 */
+  if (!user?.id) return json({ error: '没有上传权限' }, 403);
 
   let body: { type?: string; size?: number } = {};
   try { body = await req.json(); } catch { /* 空 body 按 jpeg 处理 */ }
@@ -55,7 +58,10 @@ Deno.serve(async (req) => {
   if (Number(body.size) > MAX_BYTES) return json({ error: '图片超过 8MB' }, 400);
 
   const ext = type.endsWith('png') ? 'png' : type.endsWith('webp') ? 'webp' : 'jpg';
-  const key = 'uploads/u' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10) + '.' + ext;
+  /* 键名带用户片段，便于按账号追溯/清理投稿图片 */
+  const uidPart = String(user.id).replace(/-/g, '').slice(0, 8);
+  const key = 'uploads/u' + uidPart + '-' + Date.now().toString(36) +
+    Math.random().toString(36).slice(2, 10) + '.' + ext;
   const expires = Math.floor(Date.now() / 1000) + 300;
   /* OSS V1 签名把请求头 Content-Type 纳入校验，前端 PUT 必须带同一个值 */
   const stringToSign = 'PUT\n\n' + type + '\n' + expires + '\n/' + BUCKET + '/' + key;

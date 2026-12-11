@@ -29,6 +29,7 @@
 <link rel="stylesheet" href="css/base.css">
 <link rel="stylesheet" href="css/tabs.css">
 <link rel="stylesheet" href="css/overlay.css">
+<link rel="stylesheet" href="css/contrib.css">
 </head>
 <body class="is-booting">
 
@@ -96,6 +97,11 @@
       <svg class="ico nav-search__ico" aria-hidden="true"><use href="#i-search"></use></svg>
       <input class="nav-search__input" id="navSearchInput" type="text" placeholder="搜索" autocomplete="off" spellcheck="false" aria-label="搜索">
     </div>
+    <button class="btn-glass btn-contrib" id="contribBtn" type="button" title="提交收录 / 提议修改" hidden>
+      <svg class="ico ico--16"><use href="#i-edit"></use></svg>
+      <span>投稿</span>
+      <b class="btn-contrib__count" id="contribCount" hidden>0</b>
+    </button>
     <button class="btn-glass merit" id="meritBtn" type="button" title="加功德" aria-label="加功德">
       <svg class="ico merit__ico" viewBox="0 0 32 32" aria-hidden="true">
         <g transform="translate(16 15)">
@@ -222,6 +228,41 @@
   </div>
 </div>
 
+<div class="contrib" id="contrib" aria-hidden="true" role="dialog" aria-modal="true" aria-label="投稿中心">
+  <div class="contrib__panel">
+    <header class="contrib__head">
+      <h2 class="contrib__title" id="contribTitle">投稿中心</h2>
+      <button class="btn-icon contrib__close" id="contribClose" type="button" aria-label="关闭">
+        <svg class="ico ico--28"><use href="#i-close"></use></svg>
+      </button>
+    </header>
+    <div class="contrib__bar" id="contribBar">
+      <button class="contrib__tab is-active" data-ctab="mine" type="button">我的提交</button>
+      <button class="contrib__tab" data-ctab="review" type="button" hidden>审核队列<b class="contrib__badge" id="contribReviewCount" hidden>0</b></button>
+      <button class="contrib__role" id="contribRole" type="button" hidden>身份：用户</button>
+    </div>
+    <div class="contrib__body" id="contribBody"></div>
+    <footer class="contrib__foot" id="contribFoot">
+      <button class="btn-glass contrib__new" id="contribNew" type="button">
+        <svg class="ico ico--16"><use href="#i-add"></use></svg>
+        <span>提交新条目</span>
+      </button>
+    </footer>
+  </div>
+</div>
+
+<div class="contrib-ask" id="contribAsk" aria-hidden="true" role="alertdialog" aria-modal="true">
+  <div class="contrib-ask__panel">
+    <h3 class="contrib-ask__title">驳回投稿</h3>
+    <p class="contrib-ask__text">请写明原因，提交者会在「我的提交」里看到。</p>
+    <textarea class="contrib-ask__input" id="contribReason" maxlength="200" rows="3" placeholder="例如：资料来源不可考，请补充出处"></textarea>
+    <div class="contrib-ask__actions">
+      <button class="btn-glass btn-glass--quiet" id="contribAskCancel" type="button">取消</button>
+      <button class="btn-glass btn-glass--danger" id="contribAskOk" type="button">确认驳回</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
 <script src="js/config.js"></script>
@@ -233,6 +274,7 @@
 <script src="js/merit.js"></script>
 <script src="js/favorites.js"></script>
 <script src="js/profile.js"></script>
+<script src="js/contrib.js"></script>
 <script src="js/tabs/sect.js"></script>
 <script src="js/tabs/event.js"></script>
 <script src="assets/vendor/leaflet/leaflet.js"></script>

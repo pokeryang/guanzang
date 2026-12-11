@@ -61,7 +61,7 @@
    * 显示优先级（高→低）：logo ＞ 账号 ＞ tab ＞ 加功德 ＞ 筛选 ＞ 搜索 ＞ 站名 ＞ 录入 ＞ 下载
    * 宽度不足时按相反顺序收起；「文字收成图标」「筛选收成胶囊」等既有适配保留。
    * 每收一项重新量一次，直到 tab 条不再被挤压为止。 */
-  var NAV_DROP = ['export', 'enter', 'name', 'search', 'filters', 'merit'];
+  var NAV_DROP = ['export', 'enter', 'name', 'contrib', 'search', 'filters', 'merit'];
   var navFitSig = '';
 
   function navSqueezed() {
@@ -508,6 +508,8 @@
       if (mods.temple) mods.temple.render();
       if (mods.mural) mods.mural.render();
     }
+    /* 投稿审核通过后由 js/contrib.js 调一次，让列表拿到本地合并后的数据 */
+    window.MuralShell = { repaint: renderAll };
     function firstPaint() {
       if (painted) return;
       painted = true;

@@ -409,6 +409,7 @@
       UI.openDetail({
         title: item.name,
         pinyin: item.pinyin,
+        entity: 'event',
         variant: 'event',
         mediaLabel: mainMural ? mainMural.name : (item.name || (murals[0] ? murals[0].name : '')),
         images: images,
