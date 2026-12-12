@@ -501,6 +501,7 @@
     /* 首屏等后端探测/云端增量合入完成后再渲染一次，避免先用种子数据渲染、
      * 之后云端补丁（如设主图）合入却不刷新列表；超时则先渲染再按实体补渲染。 */
     var painted = false;
+    var backendAuthSynced = false;
     function renderAll() {
       if (mods.sect) mods.sect.render();
       if (mods.event) mods.event.render();
@@ -519,6 +520,8 @@
     }
     if (window.MuralAPI && MuralAPI.onReady) {
       MuralAPI.onReady(function (touched) {
+        /* 后端探测晚于 boot：本地后端在线时免登录可编辑，就绪后补一次权限 UI */
+        if (!backendAuthSynced) { backendAuthSynced = true; applyAuthUI(); }
         if (!painted) { firstPaint(); return; }
         Object.keys(NAV).forEach(function (key) {
           if (!touched || !touched[NAV[key].entity]) return;
