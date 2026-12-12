@@ -176,7 +176,14 @@ begin
   if v_delta is null then
     raise exception '发布数据行不存在（先执行 schema.sql）';
   end if;
-  v_delta := v_delta || '{"v":1,"adds":{},"patches":{},"dels":{}}'::jsonb;
+  /* jsonb 的 || 是浅合并且右侧优先，不能拿空模板兜底：会把已有 adds/patches/dels 整体覆盖成空。
+     逐键兜底，只补缺失的顶层键，保留全部已有增量。 */
+  v_delta := jsonb_build_object(
+    'v', coalesce(v_delta -> 'v', '1'::jsonb),
+    'adds', coalesce(v_delta -> 'adds', '{}'::jsonb),
+    'patches', coalesce(v_delta -> 'patches', '{}'::jsonb),
+    'dels', coalesce(v_delta -> 'dels', '{}'::jsonb)
+  );
 
   if c.kind = 'new' then
     v_prefix := case c.entity
