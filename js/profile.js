@@ -17,6 +17,68 @@
   function auth() { return window.MuralAuth; }
   function fav() { return window.MuralFav; }
 
+  /* 收藏行存的是收藏当时的快照（name/img）。记录后来被删/改名/换图/删图，
+     快照不会跟着变：直接渲染会出现「点进去内容已不存在」的死卡。
+     所以渲染前用当前数据核对存在性，孤儿收藏静默清掉，名称以现记录为准。 */
+  var liveMaps = { person: null, mural: null };
+  var liveOk = { person: false, mural: false };
+  var liveLoading = null;
+  var deadSrc = {};
+  var probed = {};
+
+  function recOf(it) { return (liveMaps[it.entity] || {})[it.id] || null; }
+  function liveImg(it) {
+    var rec = recOf(it);
+    if (!rec) return '';
+    if (it.entity === 'mural') return UI.cardImage(rec);
+    return rec.mainImage || (rec.images || [])[0] || '';
+  }
+  function imgOf(it) {
+    var src = it.img || liveImg(it);
+    if (src && deadSrc[src]) src = liveImg(it);
+    if (src && deadSrc[src]) src = '';
+    return src || UI.placeholder;
+  }
+  /* 快照图可能已被删（OSS 404）：探一次，失败就换现记录的图，再失败用占位图 */
+  function probe(items) {
+    items.forEach(function (it) {
+      var src = it.img || liveImg(it);
+      if (!src || probed[src] || src === UI.placeholder) return;
+      probed[src] = true;
+      var im = new Image();
+      im.onerror = function () { deadSrc[src] = true; render(); };
+      im.src = src;
+    });
+  }
+  function refreshLive() {
+    if (liveLoading) return liveLoading;
+    liveLoading = Promise.all(['person', 'mural'].map(function (e) {
+      return window.MuralAPI.list(e).then(function (r) {
+        var m = {};
+        (r.items || []).forEach(function (row) { m[row.id] = row; });
+        liveMaps[e] = m;
+        liveOk[e] = true;
+      }, function () {
+        liveMaps[e] = liveMaps[e] || {};
+        liveOk[e] = false;
+      });
+    })).then(function () {
+      liveLoading = null;
+      prune();
+      render();
+    });
+    return liveLoading;
+  }
+  /* 只清「确认拉到了全量列表」的实体，列表请求失败时不动收藏，避免误删 */
+  function prune() {
+    var f = fav();
+    if (!f) return;
+    f.list().forEach(function (x) {
+      if (!liveOk[x.entity] || !liveMaps[x.entity] || liveMaps[x.entity][x.id]) return;
+      f.remove(x, true).catch(function () {});
+    });
+  }
+
   function node() { return document.getElementById('profile'); }
 
   function esc(s) { return UI.esc(s == null ? '' : s); }
@@ -163,7 +225,14 @@
   }
 
   function list() {
-    return (fav() ? fav().list() : []).filter(function (x) { return x.entity === state.kind; });
+    var items = (fav() ? fav().list() : []).filter(function (x) { return x.entity === state.kind; });
+    var m = liveMaps[state.kind];
+    if (!m) return [];                 /* 现记录还没拉回来：先空白，不闪死卡也不闪「还没有收藏」 */
+    if (!liveOk[state.kind]) return items;  /* 列表拉取失败：退回快照，至少不丢收藏 */
+    return items.filter(function (x) { return !!m[x.id]; }).map(function (x) {
+      var rec = m[x.id];
+      return { entity: x.entity, id: x.id, name: rec.name || x.name, img: x.img, createdAt: x.createdAt };
+    });
   }
 
   function current() {
@@ -195,7 +264,7 @@
       img.classList.remove('profile__hero--mural');
       img.removeAttribute('src');
       img.style.visibility = 'hidden';
-      empty.style.display = 'flex';
+      empty.style.display = liveMaps[state.kind] ? 'flex' : 'none';
       favBtn.hidden = true;
       title.textContent = '';
       pager.style.visibility = 'hidden';
@@ -203,7 +272,7 @@
     }
     img.classList.toggle('profile__hero--mural', item.entity === 'mural');
     img.style.visibility = 'visible';
-    img.src = item.img || UI.placeholder;
+    img.src = imgOf(item);
     empty.style.display = 'none';
     favBtn.hidden = false;
     title.textContent = item.name || '';
@@ -225,14 +294,14 @@
     });
     if (!items.length) {
       grid.innerHTML = '';
-      empty.hidden = false;
+      empty.hidden = !liveMaps[state.kind];
       return;
     }
     empty.hidden = true;
     grid.innerHTML = items.map(function (it, i) {
       /* 壁画截图带白边：收藏缩略图同样放大 8px，容器四边各裁 4px */
       var isMural = it.entity === 'mural';
-      var src = it.img || UI.placeholder;
+      var src = imgOf(it);
       return '<button class="profile-card' + (i === state.index ? ' is-active' : '') + '" type="button" data-index="' + i + '" title="' + esc(it.name) + '">' +
         '<span class="profile-card__img' + (isMural ? ' profile-card__img--mural' : '') + '"' +
           (isMural ? '' : ' style="background-image:url(' + esc(src) + ')"') + '>' +
@@ -253,6 +322,7 @@
     });
     /* 手机端收藏栅格与详情画廊同一套：按容器实测列数列宽（间距 10、卡宽 88–140） */
     if (UI.layoutGalleries) UI.layoutGalleries(root);
+    probe(items);
   }
 
   function render() {
@@ -277,7 +347,7 @@
     document.body.classList.add('profile-open');
     state.open = true;
     window.requestAnimationFrame(function () { root.classList.add('is-in'); });
-    fav().load(true).then(render, render);
+    fav().load(true).then(refreshLive, refreshLive);
   }
 
   function close() {
@@ -311,6 +381,7 @@
     build();
     var root = node();
     render();
+    refreshLive();
     root.classList.add('is-instant');
     root.classList.add('is-open');
     root.classList.add('is-in');

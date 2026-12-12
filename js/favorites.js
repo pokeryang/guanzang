@@ -123,13 +123,13 @@
     });
   }
 
-  function remove(item) {
+  function remove(item, silent) {
     var path = '?entity=eq.' + encodeURIComponent(item.entity) +
       '&item_id=eq.' + encodeURIComponent(item.id);
     return request(path, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }).then(function () {
       cache = (cache || []).filter(function (x) { return !(x.entity === item.entity && x.id === item.id); });
       emit();
-      toast('已取消收藏');
+      if (!silent) toast('已取消收藏');
       return false;
     });
   }
