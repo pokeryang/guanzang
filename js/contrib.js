@@ -151,9 +151,33 @@
       if (channel === 'cloud') {
         if (!cloudReady) return [];
         return sb('/rest/v1/contributions?select=*&order=created_at.desc&limit=200')
-          .then(function (rows) { return (rows || []).map(fromRow); });
+          .then(function (rows) { return fillTargetNames((rows || []).map(fromRow)); });
       }
       return mock.items.slice().sort(function (a, b) { return b.ts - a.ts; });
+    });
+  }
+
+  /* 云端行不存名称，而修改提案的 payload 常不含 name：回查目标记录补名称，
+     否则列表与详情只能显示「（未命名）」 */
+  function fillTargetNames(items) {
+    var need = {};
+    items.forEach(function (c) {
+      if (c.kind === 'edit' && c.targetId && !c.payload.name) need[c.entity] = true;
+    });
+    var ents = Object.keys(need);
+    if (!ents.length) return items;
+    return Promise.all(ents.map(function (e) {
+      return API.list(e).then(function (r) { return [e, r.items || []]; });
+    })).then(function (pairs) {
+      var map = {};
+      pairs.forEach(function (p) {
+        map[p[0]] = {};
+        p[1].forEach(function (row) { map[p[0]][row.id] = row.name || row.title || row.id; });
+      });
+      items.forEach(function (c) {
+        if (!c.payload.name && map[c.entity]) c.name = map[c.entity][c.targetId] || '';
+      });
+      return items;
     });
   }
 
