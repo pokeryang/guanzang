@@ -603,8 +603,8 @@
         UI.emptyState(root, {
           title: '暂无人物',
           text: '人物数据尚未接入，接入接口后将按身份分类横向陈列。',
-          hint: '可先用「录入人物」添加第一条记录',
-          actionLabel: '录入人物',
+          hint: '可先用「人物」添加第一条记录',
+          actionLabel: '人物',
           onAction: create
         });
         return;

@@ -256,8 +256,8 @@
         UI.emptyState(root, {
           title: '暂无历史事件',
           text: '事件数据尚未接入，接入接口后将沿时间轴纵向陈列。',
-          hint: '可先用「录入事件」添加第一条记录',
-          actionLabel: '录入事件',
+          hint: '可先用「事件」添加第一条记录',
+          actionLabel: '事件',
           onAction: create
         });
         return;

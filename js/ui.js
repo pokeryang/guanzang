@@ -2004,11 +2004,11 @@
   var VISIBLE_OPTIONS = [{ id: 'true', label: '展示' }, { id: 'false', label: '隐藏' }];
 
   var ENTITY_META = {
-    sect:   { label: '教派', enter: '录入教派' },
-    event:  { label: '事件', enter: '录入事件' },
-    temple: { label: '寺庙', enter: '录入寺庙' },
-    person: { label: '人物', enter: '录入人物' },
-    mural:  { label: '壁画', enter: '录入壁画' }
+    sect:   { label: '教派', enter: '教派' },
+    event:  { label: '事件', enter: '事件' },
+    temple: { label: '寺庙', enter: '寺庙' },
+    person: { label: '人物', enter: '人物' },
+    mural:  { label: '壁画', enter: '壁画' }
   };
 
   function normName(s) {

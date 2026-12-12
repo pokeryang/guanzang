@@ -566,8 +566,8 @@
       UI.emptyState(templeEl, {
         title: '暂无寺庙',
         text: '寺庙数据尚未接入，接入后将落点在地图上。',
-        hint: '可先用「录入寺庙」添加第一条记录',
-        actionLabel: '录入寺庙',
+        hint: '可先用「寺庙」添加第一条记录',
+        actionLabel: '寺庙',
         onAction: create
       });
     }

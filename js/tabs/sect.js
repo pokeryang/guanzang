@@ -92,8 +92,8 @@
         UI.emptyState(root, {
           title: '暂无教派',
           text: '教派数据尚未接入，接入接口后将在此以横向卡片陈列。',
-          hint: '可先用「录入教派」添加第一条记录',
-          actionLabel: '录入教派',
+          hint: '可先用「教派」添加第一条记录',
+          actionLabel: '教派',
           onAction: function () { create(); }
         });
         return;

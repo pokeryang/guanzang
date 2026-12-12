@@ -564,7 +564,7 @@
       title: state.q ? '没有找到相关壁画' : '没有符合条件的壁画',
       text: state.q ? '试试更换关键词，或清除全部条件。' : '试试放宽筛选条件，或重新选择分类。',
       contact: true,
-      actionLabel: (state.q || filtered) ? '清除全部条件' : '录入壁画',
+      actionLabel: (state.q || filtered) ? '清除全部条件' : '壁画',
       actionIcon: (state.q || filtered) ? false : undefined,
       onAction: function () {
         clearAllConditions();
@@ -997,8 +997,8 @@
         emptyNode = UI.emptyState(scrollEl, {
           title: '暂无壁画',
           text: '壁画数据尚未接入，接入后将以等距卡片网格陈列。',
-          hint: '可先用「录入壁画」添加第一条记录',
-          actionLabel: '录入壁画',
+          hint: '可先用「壁画」添加第一条记录',
+          actionLabel: '壁画',
           onAction: create
         });
         buildFoot();

@@ -19,7 +19,6 @@
 }
 .btn-contrib:hover { background: rgba(255, 255, 255, .06); }
 .btn-contrib:active { background: rgba(255, 255, 255, .12); }
-.btn-contrib .ico { width: 14px; height: 14px; }
 .btn-contrib__count {
   position: absolute;
   top: -4px;
