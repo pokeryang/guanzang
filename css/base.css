@@ -282,7 +282,7 @@ body.is-booting .nav__glider { transition: none; }
   flex: none;
   pointer-events: auto;
   height: 36px;
-  padding: 8px 20px;
+  padding: 8px 20px 8px 18px;
   gap: 4px;
   font-size: 14px;
   line-height: 20px;
@@ -317,7 +317,7 @@ body.is-booting .nav__glider { transition: none; }
   flex: none;
   pointer-events: auto;
   height: 36px;
-  padding: 8px 20px 8px 18px;
+  padding: 8px 20px 8px 16px;
   gap: 4px;
   border-radius: var(--r-pill);
   background: transparent;
@@ -360,6 +360,12 @@ body.is-booting .nav__glider { transition: none; }
 .merit__ico .pw-tube { will-change: transform; }
 /* 图标与「加功德」间距比 6px 收紧 2px；计数与文字的间距保持原样 */
 .merit__label { margin-left: -2px; white-space: nowrap; }
+/* icon+文字同在（≥1100）：左内边距与 icon→文字间距各再收 2px；+1/黄圈锚点随 icon 中心左移 */
+@media (min-width: 1100px) {
+  .nav__actions .merit { padding-left: 12px; }
+  .merit__label { margin-left: -4px; }
+  .nav__actions .merit__fx { left: 22px; }
+}
 .merit__count {
   min-width: 1ch;
   font-weight: 400;
@@ -569,7 +575,7 @@ body.is-booting .nav__glider { transition: none; }
 @media (max-width: 1100px) {
   .nav__tab { padding-left: 12px; padding-right: 12px; }
   .nav__left { gap: 16px; }
-  .btn-enter { padding-left: 16px; padding-right: 16px; }
+  .btn-enter { padding-left: 14px; padding-right: 16px; }
 }
 /* 视口小于 800（内容保留 800 最小宽横向滚动）时，导航固定在视口上，
    右侧「录入」按钮始终贴视口右缘 48px，不被 body 最小宽挤出屏幕 */
@@ -595,6 +601,10 @@ body.is-booting .nav__glider { transition: none; }
   body[data-tab="mural"] .nav__filters { visibility: visible; }
   /* 手机宽度下搜索框沿用旧适配直接隐藏，宽度让给 tab；800px 以上才按优先级让位 */
   .nav-search { display: none !important; }
+  /* 手机不展示投稿 / 录入 / 下载，宽度全部让给 tab 与账号 */
+  .nav__actions .btn-contrib,
+  .nav__actions .btn-enter,
+  .nav__actions .btn-export { display: none !important; }
   /* 录入 / 下载 / 站名不在这里写死，统一交给 NavFit 按优先级让位 */
   /* 账号收成 36px 图标，访客只看到它，不挤占 tab 条 */
   .nav__actions .btn-account { width: 36px; padding-left: 0; padding-right: 0; justify-content: center; }
