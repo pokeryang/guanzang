@@ -55,6 +55,8 @@ LARGE_DIR = ROOT / 'assets' / 'murals' / 'large'
 PLACEHOLDER = ROOT / 'assets' / 'design' / 'placeholder.jpg'
 CONDITION_LABELS = ('良好', '一般', '较差', '其他')
 REPORT = ROOT / 'tools' / 'import-report.json'
+# 藏文名兜底表：甲方 Excel 没加「藏文名」列时，按 person id 补第一批神明藏文名。
+TIB_NAMES = ROOT / 'tools' / 'tibetan_names.tsv'
 
 # 卡片与详情 hero 都是 1:1 方框（144px / 360px，2x 屏即 288 / 720），
 # 方裁派生图才能避免「长图缩到 400 后短边只剩几十像素再被放大」的模糊。
@@ -130,6 +132,42 @@ def rows_of(wb, sheet):
     return out
 
 
+def column_index(wb, sheet, needles):
+    """按表头文字（前 3 行）找列序号，找不到返回 -1。"""
+    try:
+        for row in wb[sheet].iter_rows(min_row=1, max_row=3, values_only=True):
+            for i, v in enumerate(row):
+                s = str(v or '').strip().lower()
+                if s and any(n.lower() in s for n in needles):
+                    return i
+    except Exception:
+        pass
+    return -1
+
+
+def cell(row, i):
+    if i is None or i < 0 or i >= len(row):
+        return None
+    return row[i]
+
+
+def load_tibetan_names():
+    """读 tools/tibetan_names.tsv（id / name / tibetan）；Excel 自带列有值时以 Excel 为准。"""
+    out = {}
+    if not TIB_NAMES.exists():
+        return out
+    for line in TIB_NAMES.read_text(encoding='utf-8').splitlines():
+        if not line.strip() or line.lstrip().startswith('#'):
+            continue
+        parts = line.split('\t')
+        if len(parts) < 3 or parts[0].strip() == 'id':
+            continue
+        pid, tib = parts[0].strip(), parts[2].strip()
+        if pid and tib:
+            out[pid] = tib
+    return out
+
+
 def load(wb):
     return {
         'person': rows_of(wb, '人物表'),
@@ -172,6 +210,9 @@ def parse_xlsx(xlsx=XLSX):
     wb = openpyxl.load_workbook(xlsx, read_only=True, data_only=True)
     raw = load(wb)
     idx = build_indexes(raw)
+    # 藏文名是后加列：按「人物表」表头文字识别，找不到就全部留空。
+    # 新增时请把该列追加在人物表最右侧，避免打乱既有的固定列序。
+    tib_col = column_index(wb, '人物表', ('藏文名', '藏文名称', 'tibetan'))
 
     enums = {
         'identity': [{'id': r[0], 'label': clean(r[1])} for r in raw['identity']],
@@ -350,6 +391,7 @@ def parse_xlsx(xlsx=XLSX):
         persons.append({
             'id': r[0],
             'name': clean(r[1]),
+            'tibetanName': clean(cell(r, tib_col)),
             'pinyin': '',
             'identityId': resolve(idx['identityName'], r[4], '身份类型'),
             'aliases': clean(r[2]),
@@ -367,6 +409,10 @@ def parse_xlsx(xlsx=XLSX):
             'sources': slist,
             'note': clean(r[12]),
         })
+    tib_fallback = load_tibetan_names()
+    for p in persons:
+        if not p['tibetanName'] and p['id'] in tib_fallback:
+            p['tibetanName'] = tib_fallback[p['id']]
     person_by_id = {p['id']: p for p in persons}
 
     # ---------------- 事件 ----------------

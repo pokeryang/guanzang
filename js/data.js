@@ -28,9 +28,9 @@
  *   temple { id, name*, pinyin, builtYear, eraText, eraPrecision, regionId,
  *            lng, lat, builder, sectId, intro, images[], thumb,
  *            sourceId, sources[], note }
- *   person { id, name*, pinyin, identityId*, aliases, honorific, birthYear,
- *            eraText, eraPrecision, sectId, intro, muralStyle, model3dUrl,
- *            images[], thumb, sourceId, sources[], note }
+ *   person { id, name*, tibetanName, pinyin, identityId*, aliases, honorific,
+ *            birthYear, eraText, eraPrecision, sectId, intro, muralStyle,
+ *            model3dUrl, images[], thumb, sourceId, sources[], note }
  *   event  { id, name*, pinyin, year*, eraText, eraPrecision, regionId,
  *            personIds[], intro, images[], thumb, sourceId, sources[], note }
  *   mural  { id, name*, pinyin, images[]*, thumb, subjectId, personIds[],

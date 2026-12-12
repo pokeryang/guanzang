@@ -94,7 +94,7 @@
     var PERSON = [
       '人物编号*', '人物名称*', '人物别名', '封号/尊号', '身份类型*', '所属教派',
       '出生年代原文', '出生年代排序值', '出生年代精度', '人物简介', '壁画绘画特点',
-      '资料来源', '备注', '人物3d建模', '人物3d建模缩略图', '主图来源', '', '更新时间'
+      '资料来源', '备注', '人物3d建模', '人物3d建模缩略图', '主图来源', '', '更新时间', '藏文名'
     ];
     var SECT = [
       '教派编号*', '教派名称*', '创派人', '创派年代原文', '创派年代排序值', '创派年代精度',
@@ -119,13 +119,13 @@
     return [
       {
         name: '人物表', headers: PERSON,
-        widths: [10, 18, 20, 14, 10, 12, 16, 12, 10, 50, 40, 24, 20, 26, 22, 22, 6, 20],
+        widths: [10, 18, 20, 14, 10, 12, 16, 12, 10, 50, 40, 24, 20, 26, 22, 22, 6, 20, 24],
         rows: ctx.persons.map(function (p) {
           return [
             p.id, p.name, p.aliases, p.honorific, API.enumLabel('identity', p.identityId),
             L.nameOf(ctx.sectIndex, p.sectId), p.eraText, p.birthYear, p.eraPrecision,
             p.intro, p.muralStyle, arr(p.sources).join('、'), p.note, p.model3dUrl, '',
-            L.mainSourceOf('person', p), '', ts
+            L.mainSourceOf('person', p), '', ts, p.tibetanName || ''
           ];
         })
       },

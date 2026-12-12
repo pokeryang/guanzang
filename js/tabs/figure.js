@@ -82,9 +82,12 @@
       '<img class="figure-card__img" alt="" draggable="false" decoding="async" src="' + BLANK_SRC + '" data-src="' + UI.esc(fi.src) + '"' +
         (fi.pos ? ' style="object-position:' + UI.esc(fi.pos) + '"' : '') +
         (alt ? ' data-alt-src="' + UI.esc(altFi.src) + '"' : '') + '>' +
-      '<span class="figure-card__title">' +
-        '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
-        (item.model3dUrl ? '<span class="figure-card__3d">360°旋转</span>' : '') +
+      '<span class="figure-card__head">' +
+        '<span class="figure-card__title">' +
+          '<span class="figure-card__name">' + UI.esc(item.name) + '</span>' +
+          (item.model3dUrl ? '<span class="figure-card__3d">360°旋转</span>' : '') +
+        '</span>' +
+        (item.tibetanName ? '<span class="figure-card__tib" lang="bo">' + UI.esc(item.tibetanName) + '</span>' : '') +
       '</span>' +
       '<span class="figure-card__intro">' + UI.esc(item.intro || '') + '</span>';
     var img = el.querySelector('.figure-card__img');
@@ -1050,6 +1053,7 @@
         title: item.name,
         entity: 'person',
         pinyin: item.pinyin,
+        tibetan: item.tibetanName || '',
         mediaLabel: mainMural ? mainMural.name : item.name,
         variant: 'person',
         hint: hasModel ? '拖动 360° 旋转，双指缩放，双击复位' : '',

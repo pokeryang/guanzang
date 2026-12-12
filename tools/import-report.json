@@ -25,7 +25,7 @@
     "muralsWithoutCondition": 1406,
     "eventsWithoutYear": 9,
     "personsWithoutSect": 172,
-    "personsWithout3d": 292
+    "personsWithout3d": 288
   },
   "derived": {
     "eventPersons": "人物-事件关联表 ∪ 事件表「关联人物」列",
@@ -48,5 +48,5 @@
     "failures": []
   },
   "placeholderBytes": 23152,
-  "dataBytes": 2147052
+  "dataBytes": 2155218
 }

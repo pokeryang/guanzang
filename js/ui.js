@@ -1770,6 +1770,7 @@
       '<div class="d-head' + (opts.pinyin ? '' : ' d-head--solo') + '">' +
         (opts.pinyin ? '<div class="d-kicker">' + esc(opts.pinyin) + '</div>' : '') +
         '<h1 class="d-title">' + esc(opts.title || '') + '</h1>' +
+        (opts.tibetan ? '<div class="d-tib" lang="bo">' + esc(opts.tibetan) + '</div>' : '') +
       '</div>' +
       (opts.blocks || []).filter(Boolean).map(blockHTML).filter(Boolean).join('');
     layoutGalleries(panel);
@@ -2039,6 +2040,7 @@
       ];
       case 'person': return [
         { key: 'name', label: '人物名称', required: true, type: 'text', max: 50, placeholder: '请输入' },
+        { key: 'tibetanName', label: '藏文名', type: 'text', max: 100, placeholder: '请输入藏文名' },
         { key: 'identityId', label: '身份分类', required: true, type: 'enum', enumType: 'identity', placeholder: '请选择身份' },
         { key: 'aliases', label: '人物别名', type: 'text', placeholder: '请输入' },
         { key: 'honorific', label: '人物封号', type: 'text', placeholder: '请输入' },

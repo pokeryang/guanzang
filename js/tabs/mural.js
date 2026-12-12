@@ -1113,8 +1113,7 @@
     }
     blocks.push(
       { type: 'text', label: '存放位置', value: item.location || '—' },
-      { type: 'text', label: '绘画流派简介', value: API.artSchoolIntro(item.artSchoolId) || '—' },
-      { type: 'text', label: '壁画来源', value: item.imageSource || '—' }
+      { type: 'text', label: '绘画流派简介', value: API.artSchoolIntro(item.artSchoolId) || '—' }
     );
     UI.openDetail({
       title: item.name,

@@ -375,6 +375,13 @@
   will-change: transform;
 }
 .figure-card:hover .figure-card__img { transform: scale(1.035); filter: brightness(1.06); }
+.figure-card__head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: var(--fig-w);
+}
 .figure-card__title {
   display: flex;
   align-items: center;
@@ -406,6 +413,17 @@
   font-weight: 500;
   text-align: center;
   white-space: nowrap;
+}
+/* 神明藏文名：卡片名称下方一行，未录入时不渲染 */
+.figure-card__tib {
+  font-family: "Kailasa", "Microsoft Himalaya", "Noto Serif Tibetan", "Jomolhari", serif;
+  font-size: 16px;
+  line-height: 22px;
+  color: var(--ink-50);
+  max-width: var(--fig-w);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .figure-card__intro {
   font-size: var(--fig-intro-s);
@@ -1205,6 +1223,8 @@ html.perf-nodrift * { animation: none !important; }
   .figure-card { width: var(--fig-w); }
   .figure-card__img { width: var(--fig-w); height: auto; aspect-ratio: 3 / 4; }
   .figure-card__title, .figure-card__name, .figure-card__intro { max-width: var(--fig-w); }
+  .figure-card__head { max-width: var(--fig-w); gap: 4px; }
+  .figure-card__tib { font-size: 14px; line-height: 20px; max-width: var(--fig-w); }
   .figure__track {
     left: 72px;
     gap: 24px;
